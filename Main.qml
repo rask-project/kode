@@ -298,6 +298,23 @@ Item {
     }
 
     Alert {
+        id: formatAlert
+
+        window: app.lastActiveWindow
+        style: Alert.Warning
+        text: qsTr("The document could not be formatted.")
+    }
+
+    Connections {
+        target: OpenDocuments.formatters
+
+        function onFormatFailed(document: Document, message: string) {
+            formatAlert.informativeText = message;
+            formatAlert.open();
+        }
+    }
+
+    Alert {
         id: changedAlert
 
         property Document document: null

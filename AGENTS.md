@@ -274,6 +274,20 @@ Guidance for AI agents working in this repository.
     document), dropped when the document was edited meanwhile, then decoded
     into `TextDocument::setSemanticTokens()`;
     through `OpenDocuments` (which exposes `languageServers`).
+- `src/format/` — formatting (`docs/FORMAT-AND-LINT.md`): `Formatters`
+  (owned by `OpenDocuments`, exposed as `formatters`): a table of each
+  language's formatter by syntax (clang-format, qmlformat, ruff/black,
+  prettier/biome, swift-format, shfmt, stylua, taplo, gersemi, rustfmt,
+  gofmt, terraform, google-java-format, ktfmt), found on
+  `LanguageServers::searchPath()` (then Xcode's toolchain); where a syntax
+  has two, the one whose configuration file is nearest the document; the
+  placeholders `{file}`, `{first}`/`{last}` (a range), `{config}`,
+  `{edition}` (Cargo.toml's), `{temp}` (a temporary copy, for qmlformat);
+  `format()` (Edit > Format Document / Selection, ⌃⇧I; Settings >
+  Formatters). `Formatter`: one run (text and diff on workers, the command,
+  one undo step; dropped when the text changes meanwhile; stdout ignored on
+  a nonzero exit). `TextDiff`: `textDiff()`, the changes from one text to
+  another (Myers by lines, bounded, narrowed to characters).
 - `remote/` — `kode-remote`, the agent Kode runs on a host over SSH
   (`docs/REMOTE.md`: the plan, its stages marked as done). C++23, POSIX and
   yyjson (`external/yyjson`, a submodule), no Qt, `-fno-exceptions`;
@@ -573,7 +587,9 @@ Guidance for AI agents working in this repository.
 - `tests/` — QtTest (`tst_document`, `tst_textbuffer` with randomized edits
   against a `QString`, `tst_editorview`, `tst_syntaxhighlighter` with
   randomized edits against highlighting from scratch, `tst_matching`, `tst_textsearch`, `tst_indentation`, `tst_commenting`, `tst_wrapindex`, `tst_folding`,
-  `tst_preferences`, `tst_filetree`, `tst_lsp` (framing, diagnostics
+  `tst_preferences`, `tst_filetree`, `tst_format` (`TextDiff` randomized,
+  `Formatters` with stand-in formatters, the project's configuration
+  choosing, clang-format's style and range when installed), `tst_lsp` (framing, diagnostics
   following edits, semantic tokens (clangd's legend, decoding, deltas,
   moving with edits), and with clangd installed real round trips: an
   error, a member completed, a type styled, a missing ';' fixed),

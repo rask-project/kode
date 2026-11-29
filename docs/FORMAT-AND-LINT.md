@@ -134,8 +134,8 @@ Where a language has two (ruff/black, prettier/biome), the project's
 configuration chooses: the formatter whose configuration file (the Config
 column) is nearest from the document's folder up; with none, the first in
 the table that is installed. `pyproject.toml` counts only with its section.
-The lookup is cached per folder and dropped when a configuration file
-changes.
+The lookup is made when formatting (a few `stat`s up the folders, the file
+read only for a `pyproject.toml` or `package.json`): nothing to keep in step.
 
 Linux hosts get each formatter's package by distribution, as the servers do
 (`HostInstall`'s `LinuxPackages`).
@@ -163,8 +163,10 @@ and version CI runs.
 
 - `format::Formatter` runs one command: a `QProcess` with the document's
   text on stdin (in its encoding as UTF-8; the line endings as `\n`), in
-  the document's folder (an untitled one: the window's folder, without
-  `{file}`), with the search path Kode uses for servers. stdout is the
+  the document's folder (an untitled one: the home folder, the arguments
+  with `{file}` left out), with the search path Kode uses for servers and
+  then the system's folders (`/usr/bin`…: a formatter may be a script using
+  their tools) as its PATH. stdout is the
   result; a nonzero exit or more than 5 s fails, the first lines of stderr
   told in an alert on the window; nothing is changed.
 - The command is split as a shell would (the custom servers' parser), then
@@ -212,9 +214,9 @@ Again.
 
 - **Edit > Format Document** (⌃⇧I, `Meta+Shift+I`: free today, and Xcode's
   Format File; Re-Indent stays ⌃I) and **Format Selection** (the same
-  shortcut with a selection). The item names the formatter: "Format
-  Document (clang-format)". Also in the editor's right-click menu, beside
-  Quick Fix.
+  shortcut with a selection), enabled where a formatter found formats the
+  document's syntax. Also in the editor's right-click menu, beside
+  Re-Indent.
 - **Format on save** (Settings > Editor): Off (the default, as
   `reindentOnSave`), Edited Lines, Whole Document. Edited Lines formats
   `TextDocument::editedLines()`' ranges where the formatter takes a range,
@@ -316,7 +318,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 | Stage | Status |
 |---|---|
 | F0 — Survey | ✅ |
-| F1 — The formatters' table | ⬜ |
+| F1 — The formatters' table | ✅ |
 | F2 — Custom formatters and the server's fallback | ⬜ |
 | F3 — Format on save | ⬜ |
 | F4 — Formatting on a host | ⬜ |
@@ -348,7 +350,26 @@ answer (formatting, code-action kinds). Section 3 corrected from it.
 
 **Done when:** every row of section 3 comes from a run.
 
-### F1 — The formatters' table
+### F1 — The formatters' table ✅
+
+Done: `src/format/` — `Formatters` (owned by `OpenDocuments`, beside
+`LanguageServers`, whose search path it uses: the table, each program
+found, the choice for a document by the project's configuration, the
+placeholders; `formatted()`/`formatFailed()`), `Formatter` (one run: the
+text read and encoded on a worker, the command, its output diffed on a
+worker, applied as one `replaceEach()`; dropped when the text changes
+meanwhile), `TextDiff` (`textDiff()`: Myers by lines, iterative, at most
+1000 line edits, each run narrowed to the characters). Edit > Format
+Document / Format Selection (⌃⇧I) and the right-click menu; an alert with
+the formatter's message when it fails. Settings > Formatters: each
+formatter found (its path) or its install command (press and hold to
+copy), qmlformat's note; Detect Again. The menu item does not name the
+formatter: which one runs may depend on the file's folder (ruff or black).
+Measured (`tst_format`, Debug): formatting 10 MB whose every line changes
+returns at once and holds the GUI thread ~32 ms in all, applying the one
+edit; everything else is on workers or the process.
+
+Planned:
 
 `src/format/`: `Formatters` (the table, found on the search path, the
 choice for a document), `Formatter` (the process), `TextDiff` (free

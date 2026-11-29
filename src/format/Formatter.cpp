@@ -1,0 +1,183 @@
+#include "Formatter.h"
+
+#include "Document.h"
+#include "TextDiff.h"
+
+#include <QFile>
+#include <QFuture>
+#include <QProcessEnvironment>
+#include <QPromise>
+#include <QRegularExpression>
+#include <QThreadPool>
+
+#include <algorithm>
+#include <utility>
+
+namespace kode::format
+{
+
+namespace
+{
+
+using namespace Qt::StringLiterals;
+
+constexpr qint32 timeoutMs{5000};
+// The lines of stderr an error shows.
+constexpr qsizetype errorLines{8};
+
+// Its first lines, without the colors some print.
+QString firstLines(const QByteArray &bytes)
+{
+    QString text{QString::fromUtf8(bytes)};
+    static const QRegularExpression escapes{u"\x1b\\[[0-9;]*m"_s};
+    text.remove(escapes);
+    QStringList lines{text.split(u'\n', Qt::SkipEmptyParts)};
+    if (lines.size() > errorLines) {
+        lines.resize(errorLines);
+        lines.append(u"…"_s);
+    }
+    return lines.join(u'\n').trimmed();
+}
+
+// The command's output as the document's text: lines end with '\n' only.
+QString outputText(const QByteArray &bytes)
+{
+    QString text{QString::fromUtf8(bytes)};
+    text.replace(u"\r\n"_s, u"\n"_s);
+    return text;
+}
+
+} // namespace
+
+Formatter::Formatter(Document &document, Command command, QObject *parent)
+    : QObject(parent)
+    , m_document{&document}
+    , m_command{std::move(command)}
+{
+    connect(document.textDocument(), &TextDocument::textChanged, this, [this]() { m_flags |= Stale; });
+    m_timeout.setSingleShot(true);
+    connect(&m_timeout, &QTimer::timeout, this, [this]() {
+        m_process.disconnect(this);
+        m_process.kill();
+        fail(tr("It did not finish in %1 seconds.").arg(timeoutMs / 1000));
+    });
+    QString tempFile;
+    if (!m_command.tempName.isEmpty()) {
+        m_temp = std::make_unique<QTemporaryDir>();
+        tempFile = m_temp->filePath(m_command.tempName);
+    }
+    // Reading the whole text is the worker's: the buffer's copy shares its pieces.
+    QPromise<Input> promise;
+    QFuture<Input> future{promise.future()};
+    QThreadPool::globalInstance()->start(
+        [promise = std::move(promise), buffer = document.textDocument()->buffer(), tempFile]() mutable {
+            promise.start();
+            Input input{.text = buffer.toString(), .bytes = {}, .writeError = {}};
+            input.bytes = input.text.toUtf8();
+            if (!tempFile.isEmpty()) {
+                QFile file{tempFile};
+                if (!file.open(QIODevice::WriteOnly) || file.write(input.bytes) != input.bytes.size()) {
+                    input.writeError = file.errorString();
+                }
+            }
+            promise.addResult(std::move(input));
+            promise.finish();
+        }
+    );
+    future.then(this, [this](Input input) { run(std::move(input)); });
+}
+
+Formatter::~Formatter()
+{
+    m_process.disconnect(this);
+    if (m_process.state() != QProcess::NotRunning) {
+        m_process.kill();
+        m_process.waitForFinished();
+    }
+}
+
+void Formatter::run(Input input)
+{
+    if (stale() || m_document == nullptr) {
+        emit finished({});
+        return;
+    }
+    if (!input.writeError.isEmpty()) {
+        fail(input.writeError);
+        return;
+    }
+    m_before = std::move(input.text);
+    QStringList arguments{m_command.arguments};
+    if (m_temp != nullptr) {
+        const QString file{m_temp->filePath(m_command.tempName)};
+        std::ranges::for_each(arguments, [&file](QString &argument) { argument.replace(u"{temp}"_s, file); });
+    }
+    QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
+    environment.insert(u"PATH"_s, m_command.path);
+    m_process.setProcessEnvironment(environment);
+    m_process.setWorkingDirectory(m_command.workingDirectory);
+    connect(&m_process, &QProcess::finished, this, &Formatter::processFinished);
+    connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            m_timeout.stop();
+            fail(m_process.errorString());
+        }
+    });
+    m_process.start(m_command.program, arguments);
+    m_timeout.start(timeoutMs);
+    if (m_temp == nullptr) {
+        m_process.write(input.bytes);
+    }
+    m_process.closeWriteChannel();
+}
+
+void Formatter::processFinished(qint32 exitCode, QProcess::ExitStatus status)
+{
+    m_timeout.stop();
+    if (stale() || m_document == nullptr) {
+        emit finished({});
+        return;
+    }
+    // On a failure stdout may hold anything (black writes the input back).
+    if (status != QProcess::NormalExit || exitCode != 0) {
+        const QString error{firstLines(m_process.readAllStandardError())};
+        fail(error.isEmpty() ? tr("It ended with code %1.").arg(exitCode) : error);
+        return;
+    }
+    QByteArray output{m_process.readAllStandardOutput()};
+    if (output.isEmpty() && !m_before.isEmpty()) {
+        fail(tr("It wrote nothing."));
+        return;
+    }
+    QPromise<QList<TextDocument::Change>> promise;
+    QFuture<QList<TextDocument::Change>> future{promise.future()};
+    QThreadPool::globalInstance()->start([promise = std::move(promise), before = m_before, output = std::move(output)](
+                                         ) mutable {
+        promise.start();
+        promise.addResult(textDiff(before, outputText(output)));
+        promise.finish();
+    });
+    future.then(this, [this](const QList<TextDocument::Change> &changes) { apply(changes); });
+}
+
+void Formatter::apply(const QList<TextDocument::Change> &changes)
+{
+    if (stale() || m_document == nullptr) {
+        emit finished({});
+        return;
+    }
+    if (!changes.isEmpty()) {
+        TextDocument *const text{m_document->textDocument()};
+        text->disconnect(this);
+        text->replaceEach(changes, text->place().caret);
+    }
+    emit finished({});
+}
+
+void Formatter::fail(const QString &error)
+{
+    // The command's problem, unless the text changed and it no longer matters.
+    emit finished(stale() ? QString{} : error);
+}
+
+} // namespace kode::format

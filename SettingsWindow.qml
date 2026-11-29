@@ -103,6 +103,10 @@ Window {
                 iconSource: Qt.resolvedUrl("assets/settings/languageservers.svg")
             },
             {
+                title: qsTr("Formatters"),
+                iconSource: Qt.resolvedUrl("assets/settings/formatters.svg")
+            },
+            {
                 title: qsTr("Remote"),
                 iconSource: Qt.resolvedUrl("assets/settings/remote.svg")
             },
@@ -672,6 +676,85 @@ Window {
 
                 title: qsTr("Search Folder for Language Servers")
                 onAccepted: Preferences.addLanguageServerFolder(selectedFolder)
+            }
+
+            Item {
+                Layout.fillHeight: true
+            }
+        }
+        // Formatters: each language's, found in the language servers' search path or how to install it.
+        ColumnLayout {
+            spacing: 6
+
+            FormGroup {
+                FormRow {
+                    label: qsTr("Formatters")
+                    detail: qsTr("Edit > Format Document (⌃⇧I) runs the language's formatter with the project's settings (.clang-format, pyproject.toml, .prettierrc…). Where a language has two, the one the project configures.")
+                    showSeparator: false
+
+                    Button {
+                        focusPolicy: Qt.TabFocus
+                        text: qsTr("Detect Again")
+                        onClicked: OpenDocuments.formatters.detect()
+                    }
+                }
+
+                Repeater {
+                    model: OpenDocuments.formatters.tools
+
+                    // A FormRow's children go to its controls: the handlers sit over it instead.
+                    delegate: Item {
+                        id: formatterRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool found: modelData.path !== ""
+                        readonly property bool installable: modelData.install !== ""
+                        // Just copied: the row says so for a moment.
+                        property bool copied: false
+
+                        Layout.fillWidth: true
+                        implicitHeight: formatterForm.implicitHeight
+
+                        FormRow {
+                            id: formatterForm
+
+                            anchors.fill: parent
+                            label: qsTr("%1 (%2)").arg(formatterRow.modelData.name).arg(formatterRow.modelData.languages)
+                            detail: formatterRow.found ? formatterRow.modelData.path : formatterRow.copied ? qsTr("Copied: paste it in a terminal and run it") : formatterRow.installable ? qsTr("Not found. To install: %1").arg(formatterRow.modelData.install) : formatterRow.modelData.note
+                            monospaceDetail: formatterRow.found
+                            highlighted: formatterRow.copied
+                            leading: IconImage {
+                                name: formatterRow.copied ? "doc.on.clipboard" : formatterRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                                sourceSize.width: 14
+                                sourceSize.height: 14
+                                color: formatterRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                            }
+                        }
+
+                        // Press and hold a missing one: its install command on the clipboard.
+                        TapHandler {
+                            enabled: !formatterRow.found && formatterRow.installable
+                            onLongPressed: {
+                                OpenDocuments.formatters.copyInstallCommand(formatterRow.index);
+                                formatterRow.copied = true;
+                                formatterCopiedTimer.restart();
+                            }
+                        }
+
+                        Timer {
+                            id: formatterCopiedTimer
+
+                            interval: 2500
+                            onTriggered: formatterRow.copied = false
+                        }
+
+                        HelpTag {
+                            text: formatterRow.found || !formatterRow.installable ? "" : qsTr("Press and hold to copy “%1”").arg(formatterRow.modelData.install)
+                            delay: 500
+                        }
+                    }
+                }
             }
 
             Item {

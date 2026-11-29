@@ -52,6 +52,15 @@ set(remote_sources
     ../src/remote/Ssh.cpp
 )
 
+set(format_sources
+    ../src/format/Formatter.h
+    ../src/format/Formatter.cpp
+    ../src/format/Formatters.h
+    ../src/format/Formatters.cpp
+    ../src/format/TextDiff.h
+    ../src/format/TextDiff.cpp
+)
+
 set(lsp_sources
     ../src/lsp/LanguageServer.h
     ../src/lsp/LanguageServer.cpp
@@ -198,10 +207,11 @@ qt_add_executable(tst_splits
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
+    ${format_sources}
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_splits PRIVATE ../src ../src/editor ../src/lsp)
+target_include_directories(tst_splits PRIVATE ../src ../src/editor ../src/format ../src/lsp)
 target_link_libraries(tst_splits PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
 target_compile_definitions(tst_splits PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_splits PROPERTIES COMPILE_OPTIONS -fobjc-arc)
@@ -299,3 +309,21 @@ target_compile_definitions(tst_remote PRIVATE
 add_dependencies(tst_remote kode-remote kode-askpass)
 add_test(NAME tst_remote COMMAND tst_remote)
 set_tests_properties(tst_remote PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+qt_add_executable(tst_format
+    tst_format.h
+    tst_format.cpp
+    ../src/Document.h
+    ../src/Document.cpp
+    ../src/TextCodec.h
+    ../src/TextCodec.cpp
+    ${editor_sources}
+    ${format_sources}
+    ${lsp_sources}
+    ${remote_sources}
+)
+target_include_directories(tst_format PRIVATE ../src ../src/editor ../src/format ../src/lsp)
+target_link_libraries(tst_format PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
+target_compile_definitions(tst_format PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
+add_test(NAME tst_format COMMAND tst_format)
+set_tests_properties(tst_format PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -148,6 +148,12 @@ qt_add_qml_module(kode
         src/editor/Matching.cpp
         src/editor/Minimap.h
         src/editor/Minimap.cpp
+        src/format/Formatter.h
+        src/format/Formatter.cpp
+        src/format/Formatters.h
+        src/format/Formatters.cpp
+        src/format/TextDiff.h
+        src/format/TextDiff.cpp
         src/lsp/Completion.h
         src/lsp/Completion.cpp
         src/lsp/LanguageServer.h
@@ -196,6 +202,7 @@ qt_add_qml_module(kode
         assets/settings/appearance.svg
         assets/settings/editor.svg
         assets/settings/files.svg
+        assets/settings/formatters.svg
         assets/settings/languageservers.svg
         assets/settings/remote.svg
         assets/settings/updates.svg
@@ -212,12 +219,13 @@ qt_add_resources(kode syntax_themes
 )
 
 # The generated QML type registrations include the headers by their bare name.
-target_include_directories(kode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/editor ${CMAKE_CURRENT_SOURCE_DIR}/src/lsp ${CMAKE_CURRENT_SOURCE_DIR}/src/remote)
+target_include_directories(kode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/editor ${CMAKE_CURRENT_SOURCE_DIR}/src/format ${CMAKE_CURRENT_SOURCE_DIR}/src/lsp ${CMAKE_CURRENT_SOURCE_DIR}/src/remote)
 
 # Flag padded class layouts in Debug (the member ordering rule in AGENTS.md),
 # on our sources only: Qt's generated code and rask's trip it.
 set_property(SOURCE main.cpp src/Document.cpp src/DocumentHistory.cpp src/FileIcons.cpp src/FileKinds.cpp src/FileOperations.cpp src/FileSearch.cpp src/FileTree.cpp src/Preferences.cpp src/Session.cpp src/Syntaxes.cpp src/OpenDocuments.cpp src/Splits.cpp src/TextCodec.cpp src/editor/TextBuffer.cpp src/editor/TextDocument.cpp src/editor/EditorView.cpp src/editor/Commenting.cpp src/editor/Folding.cpp src/editor/EditorAccessible.cpp
     src/editor/SyntaxHighlighter.cpp src/editor/Matching.cpp src/editor/Minimap.cpp src/editor/TextSearch.cpp src/lsp/Completion.cpp src/lsp/LanguageServer.cpp src/lsp/LanguageServers.cpp src/lsp/HostInstall.cpp src/lsp/Protocol.cpp src/lsp/SemanticTokens.cpp src/editor/Indentation.cpp src/editor/WrapIndex.cpp
+    src/format/Formatter.cpp src/format/Formatters.cpp src/format/TextDiff.cpp
     remote/protocol/Frame.cpp src/remote/Connection.cpp src/remote/Files.cpp src/remote/Host.cpp src/remote/Hosts.cpp src/remote/RemoteFolder.cpp src/remote/RemoteProcess.cpp src/remote/RemoteTree.cpp src/remote/Ssh.cpp src/remote/SshKey.cpp
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Debug>:-Wpadded>)
 

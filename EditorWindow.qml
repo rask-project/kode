@@ -253,6 +253,9 @@ ApplicationWindow {
         MenuItem {
             action: reindentAction
         }
+        MenuItem {
+            action: formatAction
+        }
         MenuSeparator {}
         MenuItem {
             action: foldAction
@@ -650,6 +653,17 @@ ApplicationWindow {
                     enabled: root.editor !== null
                     shortcut: "Meta+I"
                     onTriggered: root.editor.reindent()
+                }
+            }
+            MenuItem {
+                // ⌃⇧I, as Xcode's Format File: the language's formatter (clang-format, ruff, prettier…).
+                action: Action {
+                    id: formatAction
+
+                    text: root.editor?.hasSelection ? qsTr("Format Selection") : qsTr("Format Document")
+                    enabled: root.activeDocument !== null && OpenDocuments.formatters.syntaxes.includes(root.activeDocument.textDocument.syntax) && !OpenDocuments.isRemote(root.activeDocument.fileUrl)
+                    shortcut: "Meta+Shift+I"
+                    onTriggered: OpenDocuments.formatters.format(root.activeDocument, root.editor.selectionStart, root.editor.selectionEnd)
                 }
             }
             MenuItem {

@@ -1,0 +1,29 @@
+#pragma once
+
+#include <QObject>
+#include <QTemporaryDir>
+
+// TextDiff against applying its changes; Formatters with stand-in
+// formatters (and clang-format, when installed).
+class TestFormat : public QObject
+{
+    Q_OBJECT
+private slots:
+    void initTestCase();
+    void diffOfTheSameIsEmpty();
+    void diffNarrowsToCharacters();
+    void randomDiffsRebuildTheText();
+    void tooManyEditsStillRebuildTheText();
+    void formatsAsOneUndoStep();
+    void unchangedOutputMakesNoUndoStep();
+    void failureKeepsTheText();
+    void editWhileFormattingDropsTheResult();
+    void slowFormatterTimesOut();
+    void projectConfigurationChooses();
+    void nothingFormatsWithoutAFormatter();
+    void largeTextDoesNotBlock();
+    void clangFormatUsesTheProjectStyle();
+
+private:
+    QTemporaryDir m_bin;
+};

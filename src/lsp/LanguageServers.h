@@ -94,6 +94,8 @@ public:
     void setClangdThreads(qint32 threads);
     [[nodiscard]] QVariantList servers() const { return m_found; }
     [[nodiscard]] QStringList shellPath() const;
+    // Where servers (and formatters) are looked for, in order: searchFolders, then the shell's PATH.
+    [[nodiscard]] QStringList searchPath() const;
     [[nodiscard]] QVariantList customServers() const { return m_customServers; }
     void setCustomServers(const QVariantList &servers);
     [[nodiscard]] QVariantList custom() const { return m_customFound; }
@@ -249,8 +251,6 @@ private:
     void applyEdit(const QJsonObject &edit, const QString &destination = {});
     // Stops the servers and opens the documents again with the settings.
     void restart();
-    // Where servers are looked for, in order: searchFolders, then the shell's PATH.
-    [[nodiscard]] QStringList searchPath() const;
 
     std::vector<std::unique_ptr<LanguageServer>> m_servers;
     QHash<const Document *, Entry> m_entries;
