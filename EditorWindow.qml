@@ -1104,6 +1104,8 @@ ApplicationWindow {
 
         PaneLayout {
             SplitView.fillWidth: true
+            // The sidebar gives way before the editor gets too narrow to read.
+            SplitView.minimumWidth: 240
             splits: windowSplits
             // Those at the top fill the title bar; at its left, after the sidebar button.
             topInset: content.titleBarHeight

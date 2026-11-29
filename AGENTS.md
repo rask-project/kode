@@ -56,7 +56,8 @@ Guidance for AI agents working in this repository.
   page; launched without a folder, one window without one, nothing
   restored), the quit review (`QuitGuard`) and the
   app-wide Settings and About windows.
-- `EditorWindow.qml` — a window without a title: the `Sidebar` with the
+- `EditorWindow.qml` — a window without a title (its splits at least 240
+  wide: the sidebar gives way first): the `Sidebar` with the
   window's `folder` (hidden without one; the sidebar button after the
   window buttons, ⌃⌘S), its splits reach the top
   (the bars of the splits there fill the title bar, the top-left one after
@@ -141,7 +142,8 @@ Guidance for AI agents working in this repository.
   the insets of the bars in the title bar.
 - `StartPage.qml` — what a split without a document shows, as in Qt
   Creator: "Open a document" and how (closing the last document leaves
-  the windows open on it); beside it (under it when narrow) Open Recent's
+  the windows open on it; its buttons in a row, two columns or one as the
+  split narrows; scrolled when shorter than it); beside it (under it when narrow) Open Recent's
   folders, a host's too (`OpenDocuments.entryName()`/`recentLocation()`):
   a click opens one in the window, one on a host connecting first (its row
   busy with the host's status) and added to Settings > Remote; × (on hover)
