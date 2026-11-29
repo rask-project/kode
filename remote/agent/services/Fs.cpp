@@ -675,6 +675,8 @@ void Fs::trash(yyjson_val *params, Reply reply)
     };
     const std::string files{trash + "/files"};
     const std::string info{trash + "/info"};
+    // A user who never had a desktop session has no ~/.local/share either.
+    makeFolders(folderOf(trash));
     ::mkdir(trash.c_str(), 0700);
     ::mkdir(info.c_str(), 0700);
 #endif
