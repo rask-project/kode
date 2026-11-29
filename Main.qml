@@ -26,7 +26,8 @@ Item {
     // EditorWindow.state()), else one split with a new document (none in a
     // window opened on a folder: the start page).
     function openWindow(state: var): EditorWindow {
-        const folder = state && OpenDocuments.isFolder(state.folder ?? "") ? state.folder : "";
+        // A host's folder cannot be checked from here: kept.
+        const folder = state && (OpenDocuments.isFolder(state.folder ?? "") || OpenDocuments.isRemote(state.folder ?? "")) ? state.folder : "";
         const window = windowComponent.createObject(app, {
             folder: folder,
             sidebarVisible: folder !== "" && (state.sidebar ?? true),
@@ -39,10 +40,12 @@ Item {
             window.width = state.width;
             window.height = state.height;
         }
+        // A folder's window, or one asked so (`startPage`), starts on the start page; else on a new document.
+        const startEmpty = folder !== "" || (state?.startPage ?? false);
         if (!state || !window.splits.restore(state.splits ?? []))
             window.splits.addView({
-                document: folder !== "" ? null : OpenDocuments.create(),
-                startEmpty: folder !== ""
+                document: startEmpty ? null : OpenDocuments.create(),
+                startEmpty: startEmpty
             });
         if (state && state.visibility === "fullscreen")
             window.showFullScreen();
@@ -109,7 +112,7 @@ Item {
     // (Open Folder, the sidebar), it takes the folder, saving the one it had.
     function openFolder(given: url, window: EditorWindow) {
         const folder = OpenDocuments.cleanFolder(given);
-        RecentDocuments.add(folder);
+        RecentDocuments.add(OpenDocuments.recentFolder(folder));
         const state = Session.folderState(folder);
         if (window) {
             app.saveFolder(window);
@@ -230,6 +233,9 @@ Item {
 
     SettingsWindow {
         id: settingsWindow
+
+        onAboutRequested: app.showAbout()
+        onAboutQtRequested: app.showAboutQt()
     }
 
     AboutDialog {
@@ -240,6 +246,47 @@ Item {
 
     AboutQtDialog {
         id: aboutQtDialog
+    }
+
+    // ssh's prompts while connecting to a host (kode-askpass), one at a time,
+    // on the window in use: Settings when connecting from there.
+    TextPrompt {
+        id: sshPrompt
+
+        property int promptId: -1
+
+        window: settingsWindow.active ? settingsWindow : app.lastActiveWindow
+        informativeText: qsTr("Kode is connecting to this host over SSH.")
+        onFinished: (button, value) => Hosts.answer(sshPrompt.promptId, button === 0, value)
+    }
+
+    Alert {
+        id: sshQuestion
+
+        property int promptId: -1
+
+        window: settingsWindow.active ? settingsWindow : app.lastActiveWindow
+        style: Alert.Warning
+        buttons: [qsTr("Connect"), qsTr("Cancel")]
+        onFinished: button => Hosts.answer(sshQuestion.promptId, button === 0, "yes")
+    }
+
+    Connections {
+        target: Hosts
+
+        function onPromptRequested(id: int, host: string, text: string, kind: int) {
+            if (kind === Hosts.Confirm) {
+                sshQuestion.promptId = id;
+                sshQuestion.text = qsTr("Connect to “%1”?").arg(host);
+                sshQuestion.informativeText = text.trim();
+                sshQuestion.open();
+                return;
+            }
+            sshPrompt.promptId = id;
+            sshPrompt.text = text.trim();
+            sshPrompt.secure = kind === Hosts.Secret;
+            sshPrompt.open();
+        }
     }
 
     Alert {
@@ -263,6 +310,8 @@ Item {
         onFinished: button => {
             if (button === 0 && changedAlert.document)
                 changedAlert.document.reload();
+            else if (changedAlert.document)
+                changedAlert.document.keepMine();
             changedAlert.document = null;
         }
     }
@@ -301,6 +350,16 @@ Item {
         property: "customServers"
         value: Preferences.customLanguageServers
     }
+    Binding {
+        target: OpenDocuments.languageServers
+        property: "hostFolders"
+        value: Preferences.remoteServerFolders
+    }
+    Binding {
+        target: Hosts
+        property: "identities"
+        value: Preferences.remoteIdentities
+    }
 
     Connections {
         target: FileOpenHandler
@@ -319,14 +378,16 @@ Item {
     }
 
     // Launched to open a folder or files (the Finder, `kode`), they arrive
-    // just after launching; launched alone, a window without a folder.
+    // just after launching; launched alone, a window on the start page.
     Timer {
         id: launchTimer
 
         interval: 300
         onTriggered: {
             if (app.windows.length === 0)
-                app.openWindow(null);
+                app.openWindow({
+                    startPage: true
+                });
         }
     }
 

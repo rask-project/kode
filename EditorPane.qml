@@ -53,6 +53,8 @@ Item {
     signal newDocumentRequested
     signal openRequested
     signal openFolderRequested
+    signal connectToServerRequested
+    signal recentFolderChosen(url folder)
     // A right click in the editor.
     signal contextMenuRequested
 
@@ -560,6 +562,8 @@ Item {
         onNewRequested: pane.newDocumentRequested()
         onOpenRequested: pane.openRequested()
         onOpenFolderRequested: pane.openFolderRequested()
+        onConnectToServerRequested: pane.connectToServerRequested()
+        onRecentFolderChosen: folder => pane.recentFolderChosen(folder)
     }
 
     TextEditor {

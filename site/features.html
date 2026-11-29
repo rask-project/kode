@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Features
-description: Syntax highlighting, language servers, Find File, navigation, splits, multiple carets, code folding, find and replace, a file sidebar, encodings, large files and a native Mac look.
+description: Syntax highlighting, language servers, remote folders over SSH, Find File, navigation, splits, multiple carets, code folding, find and replace, a file sidebar, encodings, large files and a native Mac look.
 permalink: /features/
 ---
 {%- assign icons = '/assets/icons/' | relative_url -%}
@@ -18,6 +18,7 @@ permalink: /features/
       <ul>
         <li><a href="#syntax"><img src="{{ icons }}syntax.svg" alt="">Highlighting</a></li>
         <li><a href="#language-servers"><img src="{{ icons }}languageservers.svg" alt="">Language Servers</a></li>
+        <li><a href="#remote"><img src="{{ icons }}remote.svg" alt="">Remote</a></li>
         <li><a href="#navigation"><img src="{{ icons }}navigation.svg" alt="">Navigation</a></li>
         <li><a href="#editing"><img src="{{ icons }}editor.svg" alt="">Editing</a></li>
         <li><a href="#carets"><img src="{{ icons }}carets.svg" alt="">Multiple Carets</a></li>
@@ -62,6 +63,25 @@ permalink: /features/
         {% include shot.html name="quick-fix.gif" w=640 h=640 alt="A missing semicolon gets a wave and its message; Option-Return offers insert ';', Return applies it and the error goes" %}
         {% include shot.html name="completion.png" w=940 h=936 alt="Completions for m_readings.la: last(), constLast(), removeLast() and takeLast(), each with its kind and type" %}
         {% include shot.html name="settings-lsp.png" w=800 h=592 alt="Settings, Language Servers: the search path, custom servers, and each language's server found or its install command" %}
+      </section>
+
+      <section class="settings-section" id="remote">
+        <header><img src="{{ icons }}remote.svg" alt=""><h2>Remote Folders</h2></header>
+        <p>Kode opens folders on other machines over SSH — a Linux server, a VM, another Mac — and edits them as it edits this Mac's: the sidebar, splits, Find File, the language servers. Nothing runs in a terminal, and nothing needs installing on the host by hand.</p>
+        <ul>
+          <li><strong>Connect to Server</strong> (File ▸ Connect to Server…, <kbd>⇧⌘K</kbd>, or the start page): a host from Settings ▸ Remote or your <code>~/.ssh/config</code>, or one typed as ssh takes it (<code>user@host</code>, <code>ssh://user@host:2222</code>). Browse its folders with the path bar, open a file, or Open Folder for the sidebar.</li>
+          <li><strong>Your SSH:</strong> Kode runs the system's <code>ssh</code> with your keys and config, one connection per host kept open; a password, passphrase or new host key is asked in a native dialog.</li>
+          <li><strong>The agent:</strong> a small program Kode copies to the host on the first connection (in <code>~/.cache/kode/remote</code>, checked by its SHA-256 and replaced when Kode is updated). It reads and writes files atomically, watches the folder, searches it and runs the language servers, Linux (x86-64 and ARM) or macOS.</li>
+          <li><strong>Saves you can trust:</strong> each save is checked against the version you opened; a file changed on the host meanwhile is reported, not overwritten. A lost connection is retried, and the documents carry on.</li>
+          <li><strong>Language servers on the host:</strong> clangd, qmlls and the others start there, with the project's build folder, so completion, problems and Go to Definition work as they do here.</li>
+          <li><strong>The sidebar's file operations</strong> work on the host too; type a path as a name (<code>src/app/main.cpp</code>) to make its folders on the way, as <code>mkdir -p</code>.</li>
+          <li><strong>Settings ▸ Remote:</strong> the hosts, each one's connection, signing in with one of your keys (Install Key adds it to the host's <code>authorized_keys</code>), the folders searched for its language servers, and which servers it has — a missing one with its install command for that host's distribution (apt, dnf, pacman, zypper, apk), press and hold to copy.</li>
+          <li><strong>Recent folders</strong> on the start page reconnect and open in a click.</li>
+        </ul>
+        {% include shot.html name="remote-editing.png" w=1600 h=937 alt="A folder on devbox in the sidebar, Forecast.cpp and ForecastView.qml open from the host, clangd running there with no problems" %}
+        {% include shot.html name="remote-servers.png" w=1200 h=1120 alt="Connect to Server listing the hosts of ~/.ssh/config: devbox, staging and build-server" %}
+        {% include shot.html name="remote-connect.png" w=1200 h=1120 alt="Connect to Server, connected to devbox: the path bar devbox › home › marssola › aurora and the folder's files, with Open Folder and Open" %}
+        {% include shot.html name="settings-remote.png" w=1600 h=1184 alt="Settings, Remote: the folders searched for language servers on devbox, and the servers found there; Go is missing, with sudo apt install -y gopls to install it" %}
       </section>
 
       <section class="settings-section" id="navigation">

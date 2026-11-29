@@ -5,6 +5,9 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QStringList>
+
+#include <algorithm>
 
 namespace kode::files
 {
@@ -25,6 +28,18 @@ std::pair<QString, QString> splitName(const QString &folder, const QString &name
         return {name, QString{}};
     }
     return {name.left(dot), name.mid(dot)};
+}
+
+// An empty file (New File's) named as a folder: that folder instead.
+std::expected<QString, QString> fileIntoFolder(const QFileInfo &file, const QString &folder)
+{
+    if (file.size() != 0) {
+        return std::unexpected{tr("“%1” is not empty: only an empty file becomes a folder.").arg(file.fileName())};
+    }
+    if (!QFile::remove(file.filePath()) || !QDir{}.mkpath(folder)) {
+        return std::unexpected{tr("“%1” could not be created.").arg(folder)};
+    }
+    return folder;
 }
 
 std::expected<void, QString> copyFolder(const QString &from, const QString &to)
@@ -83,21 +98,39 @@ std::expected<QString, QString> createFolder(const QString &folder)
     return path;
 }
 
-std::expected<QString, QString> rename(const QString &path, const QString &name)
+std::expected<QString, QString> typedPath(const QString &name)
 {
     const QString trimmed{name.trimmed()};
-    if (trimmed.isEmpty() || trimmed.contains(QLatin1Char('/')) || trimmed == QLatin1String(".") ||
-        trimmed == QLatin1String("..")) {
+    const QStringList parts{trimmed.split(QLatin1Char('/'), Qt::SkipEmptyParts)};
+    const bool invalid{parts.isEmpty() || std::ranges::any_of(parts, [](const QString &part) {
+                           return part == QLatin1String(".") || part == QLatin1String("..");
+                       })};
+    if (invalid) {
         return std::unexpected{tr("“%1” is not a valid name.").arg(name)};
     }
+    return parts.join(QLatin1Char('/')) + (trimmed.endsWith(QLatin1Char('/')) ? QStringLiteral("/") : QString{});
+}
+
+std::expected<QString, QString> rename(const QString &path, const QString &name)
+{
+    const std::expected<QString, QString> typed{typedPath(name)};
+    if (!typed) {
+        return std::unexpected{typed.error()};
+    }
     const QFileInfo info{path};
-    const QString target{info.dir().filePath(trimmed)};
+    const QString target{QDir::cleanPath(info.dir().filePath(*typed))};
     if (target == path) {
         return path;
     }
     // A change of case only is the same entry on a case-insensitive disk.
     if (QFileInfo::exists(target) && target.compare(path, Qt::CaseInsensitive) != 0) {
-        return std::unexpected{tr("The name “%1” is already taken.").arg(trimmed)};
+        return std::unexpected{tr("The name “%1” is already taken.").arg(QDir{info.dir()}.relativeFilePath(target))};
+    }
+    if (!QDir{}.mkpath(QFileInfo{target}.absolutePath())) {
+        return std::unexpected{tr("“%1” could not be created.").arg(QFileInfo{target}.absolutePath())};
+    }
+    if (typed->endsWith(QLatin1Char('/')) && info.isFile()) {
+        return fileIntoFolder(info, target);
     }
     if (!QDir{}.rename(path, target)) {
         return std::unexpected{tr("“%1” could not be renamed.").arg(info.fileName())};

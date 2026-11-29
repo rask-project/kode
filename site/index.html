@@ -7,7 +7,7 @@ body_class: home
   <img class="hero-icon" src="{{ '/assets/kode.png' | relative_url }}" alt="" width="128" height="128">
   <a class="badge" href="#qml">Built with QML · Qt Quick · C++23</a>
   <h1><span class="gradient-text">A code editor that feels like a Mac.</span></h1>
-  <p class="lead">Kode is a fast, native macOS text and code editor: syntax highlighting for more than 300 languages, splits, multiple carets, code folding and a file sidebar, in a see-through window. Typing costs the same in a 1 KB file and in a 100 MB one.</p>
+  <p class="lead">Kode is a fast, native macOS text and code editor: syntax highlighting for more than 300 languages, splits, multiple carets, code folding, a file sidebar and folders on other machines over SSH, in a see-through window. Typing costs the same in a 1 KB file and in a 100 MB one.</p>
   <div class="hero-actions">
     <a class="button" href="{{ site.releases_url }}" data-download>Download for Mac</a>
     <a class="button button-secondary" href="{{ '/features/' | relative_url }}">See the features</a>
@@ -35,6 +35,11 @@ body_class: home
       <img class="app-icon" src="{{ icons }}languageservers.svg" alt="">
       <h3>Language servers</h3>
       <p>Problems as you type, quick fixes, completion, Go to Definition and semantic colors, from clangd, qmlls and the servers of 20 languages.</p>
+    </a>
+    <a class="feature-card glass-card" href="{{ '/features/#remote' | relative_url }}">
+      <img class="app-icon" src="{{ icons }}remote.svg" alt="">
+      <h3>Remote folders over SSH</h3>
+      <p>Open a folder on a Linux server or another Mac and edit it as if it were here, its language servers running there.</p>
     </a>
     <a class="feature-card glass-card" href="{{ '/features/#navigation' | relative_url }}">
       <img class="app-icon" src="{{ icons }}navigation.svg" alt="">
@@ -164,6 +169,21 @@ body_class: home
       </ul>
     </div>
     {% include shot.html name="sidebar.png" w=1200 h=1104 alt="The sidebar's right-click menu on Forecast.h: New File, New Folder, Open, Rename, Duplicate, Move to Trash, Cut, Copy, Paste, Copy Path, Reveal in Finder, Collapse All" %}
+  </div>
+
+  <div class="showcase">
+    <div class="showcase-text">
+      <p class="eyebrow">Remote folders</p>
+      <h2>A server's folder, in your Mac's window.</h2>
+      <p><kbd>⇧⌘K</kbd> Connect to Server reaches a machine over SSH — a host from your <code>~/.ssh/config</code>, or <code>user@host</code> — and opens one of its folders in the sidebar. Files open, save and follow changes there; the language servers run there too, next to the code and its build.</p>
+      <ul>
+        <li><strong>Nothing to install by hand:</strong> Kode puts a small agent on the host the first time, and again when Kode is updated.</li>
+        <li><strong>Your SSH as it is:</strong> its keys and config; a password or a passphrase asked in a native dialog, once per connection.</li>
+        <li><strong>Settings ▸ Remote:</strong> sign in with one of your keys, choose where its language servers are, and see which are missing with the command to install them on that distribution.</li>
+        <li><strong>Back in a click:</strong> recent folders, remote ones too, are listed on the start page.</li>
+      </ul>
+    </div>
+    {% include shot.html name="remote-connect.png" w=1200 h=1120 alt="Connect to Server, connected to devbox: the path bar devbox › home › marssola › aurora and the folder's files, with Open Folder and Open" %}
   </div>
 </section>
 

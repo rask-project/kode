@@ -26,6 +26,8 @@ Item {
     signal newDocumentRequested
     signal openRequested
     signal openFolderRequested
+    signal connectToServerRequested
+    signal recentFolderChosen(url folder)
     signal contextMenuRequested
 
     NodeLoader {
@@ -123,6 +125,12 @@ Item {
                 }
                 function onOpenFolderRequested() {
                     layout.openFolderRequested();
+                }
+                function onConnectToServerRequested() {
+                    layout.connectToServerRequested();
+                }
+                function onRecentFolderChosen(folder: url) {
+                    layout.recentFolderChosen(folder);
                 }
                 function onContextMenuRequested() {
                     layout.contextMenuRequested();

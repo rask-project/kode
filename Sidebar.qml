@@ -35,6 +35,9 @@ Item {
     property url selectedFile
     // The file in view is not listed yet: reveal() runs again as entries arrive.
     property bool revealPending: false
+    // An entry show() could not reach yet (a new one in a folder not read):
+    // tried again as entries arrive.
+    property url showPending
     readonly property bool syncing: Preferences.syncWithEditor
     // The entry being renamed in place; a new file opens once named.
     property url renaming
@@ -42,7 +45,7 @@ Item {
     // What the file operations act on: the selection, else the folder.
     readonly property url target: selectedFile.toString() !== "" ? selectedFile : folder
     readonly property bool targetIsRoot: selectedFile.toString() === ""
-    readonly property bool targetIsFolder: targetIsRoot || OpenDocuments.isFolder(selectedFile)
+    readonly property bool targetIsFolder: targetIsRoot || fileTree.isFolder(selectedFile)
     // Keys go to the tree (not to a name being typed): its shortcuts apply.
     readonly property bool treeFocused: tree.contentItem.activeFocus && renaming.toString() === "" && folder.toString() !== ""
     readonly property bool canCut: !targetIsRoot
@@ -74,7 +77,7 @@ Item {
         const url = sidebar.selectedFile;
         if (url.toString() === "")
             return;
-        if (OpenDocuments.isFolder(url)) {
+        if (fileTree.isFolder(url)) {
             const row = tree.rowAtIndex(fileTree.indexOf(url));
             if (row >= 0)
                 tree.toggleExpanded(row);
@@ -157,16 +160,28 @@ Item {
         tree.contentItem.forceActiveFocus();
     }
 
-    // Opens the folders down to `url` and scrolls to it.
+    // Opens the folders down to `url` and scrolls to it, once it is listed.
     function show(url: url) {
+        sidebar.showPending = sidebar.reach(url) ? "" : url;
+    }
+
+    // Opens the folders down to `url` and scrolls to it; false while it is not listed.
+    function reach(url: url): bool {
         const index = fileTree.indexOf(url);
         if (!fileTree.isValid(index))
-            return;
+            return false;
         tree.expandToIndex(index);
         tree.forceLayout();
         const row = tree.rowAtIndex(index);
-        if (row >= 0)
-            tree.positionViewAtRow(row, TableView.Contain);
+        if (row < 0)
+            return false;
+        tree.positionViewAtRow(row, TableView.Contain);
+        return true;
+    }
+
+    function showAgain() {
+        if (sidebar.showPending.toString() !== "")
+            sidebar.show(sidebar.showPending);
     }
 
     // A new file (folder) next to `url`, named in place.
@@ -193,6 +208,8 @@ Item {
         if (renamed.toString() === "")
             return;
         sidebar.selectedFile = renamed;
+        // Typed as a path, it may be folders down.
+        sidebar.show(renamed);
         if (sidebar.openAfterRename) {
             sidebar.openAfterRename = false;
             sidebar.selectedFile = "";
@@ -207,20 +224,7 @@ Item {
         sidebar.revealPending = false;
         if (!Preferences.syncWithEditor || !sidebar.visible || !fileTree.contains(sidebar.currentFile))
             return;
-        const index = fileTree.indexOf(sidebar.currentFile);
-        if (!fileTree.isValid(index)) {
-            sidebar.revealPending = true;
-            return;
-        }
-        tree.expandToIndex(index);
-        tree.forceLayout();
-        const row = tree.rowAtIndex(index);
-
-        if (row < 0) {
-            sidebar.revealPending = true;
-            return;
-        }
-        tree.positionViewAtRow(row, TableView.Contain);
+        sidebar.revealPending = !sidebar.reach(sidebar.currentFile);
     }
 
     onCurrentFileChanged: Qt.callLater(sidebar.reveal)
@@ -246,10 +250,12 @@ Item {
         onFolderLoaded: url => {
             if (sidebar.revealPending || sidebar.currentFile.toString().startsWith(url.toString() + "/"))
                 Qt.callLater(sidebar.reveal);
+            Qt.callLater(sidebar.showAgain);
         }
         onRowsInserted: {
             if (sidebar.revealPending)
                 Qt.callLater(sidebar.reveal);
+            Qt.callLater(sidebar.showAgain);
         }
         onErrorOccurred: message => {
             errorAlert.informativeText = message;
@@ -391,7 +397,8 @@ Item {
 
         text: qsTr("Reveal in Finder")
         shortcut: "Ctrl+Alt+R"
-        enabled: sidebar.treeFocused
+        // A host's files are not in the Finder.
+        enabled: sidebar.treeFocused && !fileTree.remote
         onTriggered: fileTree.revealInFinder(sidebar.target)
     }
 
@@ -517,12 +524,16 @@ Item {
     }
 
     // Once per window, level with the splits' status bars: the language
-    // server of the document in view, and what it is busy with.
+    // server of the document in view, and what it is busy with; a remote
+    // folder's host instead while it is not online.
     Item {
         id: footer
 
         readonly property string server: sidebar.currentText?.languageServer ?? ""
         readonly property string activity: sidebar.currentText?.languageServerActivity ?? ""
+        readonly property Host host: fileTree.remote ? Hosts.forUrl(sidebar.folder) : null
+        readonly property bool hostShown: footer.host !== null && footer.host.state !== Host.Online
+        readonly property bool hostBusy: footer.hostShown && (footer.host.state === Host.Connecting || footer.host.state === Host.Installing || footer.host.state === Host.Offline)
 
         anchors.left: parent.left
         anchors.right: parent.right
@@ -546,7 +557,7 @@ Item {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5
-            visible: footer.server !== ""
+            visible: footer.hostShown || footer.server !== ""
 
             BusyIndicator {
                 anchors.verticalCenter: parent.verticalCenter
@@ -554,21 +565,21 @@ Item {
                 height: 12
                 padding: 0
                 running: visible
-                visible: footer.activity !== ""
+                visible: footer.hostShown ? footer.hostBusy : footer.activity !== ""
             }
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: footerRow.width - (footer.activity !== "" ? 17 : 0)
+                width: footerRow.width - (footer.hostBusy || (!footer.hostShown && footer.activity !== "") ? 17 : 0)
                 elide: Text.ElideRight
-                text: footer.activity === "" ? footer.server : qsTr("%1: %2").arg(footer.server).arg(footer.activity)
+                text: footer.hostShown ? footer.host.status : footer.activity === "" ? footer.server : qsTr("%1: %2").arg(footer.server).arg(footer.activity)
                 color: SystemColors.secondaryLabel
                 font.pixelSize: 11
             }
         }
 
         HelpTag {
-            text: footer.server === "" ? "" : footer.activity === "" ? qsTr("%1 checks this file for problems as you type.").arg(footer.server) : qsTr("%1 is busy: %2. Problems show when it is done.").arg(footer.server).arg(footer.activity)
+            text: footer.hostShown ? footer.host.status : footer.server === "" ? "" : footer.activity === "" ? qsTr("%1 checks this file for problems as you type.").arg(footer.server) : qsTr("%1 is busy: %2. Problems show when it is done.").arg(footer.server).arg(footer.activity)
             delay: 500
         }
     }
@@ -722,10 +733,16 @@ Item {
                     Keys.onReturnPressed: sidebar.commitRename(nameField.target, nameField.text, nameField.original)
                     Keys.onEnterPressed: sidebar.commitRename(nameField.target, nameField.text, nameField.original)
                     onActiveFocusChanged: {
-                        if (activeFocus)
+                        if (activeFocus) {
                             nameField.editing = true;
-                        else if (nameField.editing)
-                            Qt.callLater(sidebar.commitRename, nameField.target, nameField.text, nameField.original);
+                            blurCommit.stop();
+                        } else if (nameField.editing) {
+                            blurCommit.field = nameField;
+                            blurCommit.target = nameField.target;
+                            blurCommit.text = nameField.text;
+                            blurCommit.original = nameField.original;
+                            blurCommit.restart();
+                        }
                     }
                     Keys.onEscapePressed: sidebar.commitRename(nameField.target, nameField.original, nameField.original)
                     // Not while the Loader is still making it: focus moves would come back here.
@@ -762,6 +779,31 @@ Item {
                     sidebar.fileChosen(entry.fileUrl);
                 }
             }
+        }
+    }
+
+    // A rename field that lost the focus renames, unless the TreeView took
+    // it (a click gives it to its content): it does as a folder's entries
+    // arrive, a new file in a folder just opened; the field gets it back.
+    Timer {
+        id: blurCommit
+
+        property TextField field
+        property url target
+        property string text
+        property string original
+
+        interval: 150
+        onTriggered: {
+            const field = blurCommit.field;
+            if (field !== null && field.Window.activeFocusItem === tree) {
+                field.forceActiveFocus();
+                // Nothing typed yet: the name selected again, to type over.
+                if (field.text === blurCommit.original)
+                    field.select(0, field.text.lastIndexOf(".") > 0 ? field.text.lastIndexOf(".") : field.text.length);
+                return;
+            }
+            sidebar.commitRename(blurCommit.target, blurCommit.text, blurCommit.original);
         }
     }
 

@@ -1,6 +1,7 @@
 #include "tst_lsp.h"
 
 #include "Document.h"
+#include "HostInstall.h"
 #include "LanguageServers.h"
 #include "Protocol.h"
 #include "SemanticStyle.h"
@@ -409,6 +410,60 @@ void TestLsp::clangdFixesAnError()
     // The server hears of it: the error goes.
     QTRY_VERIFY_WITH_TIMEOUT(text->errorCount() == 0, 30000);
     servers.remove(&document);
+}
+
+// /etc/os-release as distributions ship it: by ID, else by ID_LIKE.
+void TestLsp::tellsAHostsDistribution()
+{
+    using kode::lsp::Distro;
+    using kode::lsp::distroOf;
+    QCOMPARE(distroOf("PRETTY_NAME=\"Ubuntu 24.04 LTS\"\nID=ubuntu\nID_LIKE=debian\n"), Distro::Debian);
+    QCOMPARE(distroOf("NAME=\"KDE neon\"\nID=neon\nID_LIKE=\"ubuntu debian\"\n"), Distro::Debian);
+    QCOMPARE(distroOf("NAME=\"Linux Mint\"\nID=linuxmint\nID_LIKE=\"ubuntu debian\"\n"), Distro::Debian);
+    QCOMPARE(distroOf("ID=fedora\nVERSION_ID=41\n"), Distro::Fedora);
+    QCOMPARE(distroOf("ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"\n"), Distro::Fedora);
+    QCOMPARE(distroOf("ID=endeavouros\nID_LIKE=arch\n"), Distro::Arch);
+    QCOMPARE(distroOf("ID=arch\n"), Distro::Arch);
+    QCOMPARE(distroOf("ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n"), Distro::Suse);
+    QCOMPARE(distroOf("ID=alpine\nVERSION_ID=3.20.0\n"), Distro::Alpine);
+    QCOMPARE(distroOf("ID=nixos\n"), Distro::Unknown);
+    QCOMPARE(distroOf({}), Distro::Unknown);
+    // A key that only starts like ID.
+    QCOMPARE(distroOf("IDENTITY=ubuntu\n"), Distro::Unknown);
+}
+
+// The family's package where it has one, else the command for any; the host's architecture in a download.
+void TestLsp::installsForAHostsDistribution()
+{
+    using kode::lsp::Distro;
+    using kode::lsp::installCommand;
+    const kode::lsp::LinuxPackages clangd{
+        .debian = QLatin1StringView{"clangd"},
+        .fedora = QLatin1StringView{"clang-tools-extra"},
+        .arch = QLatin1StringView{"clang"},
+        .suse = {},
+        .alpine = QLatin1StringView{"clang-extra-tools"},
+        .any = {},
+    };
+    QCOMPARE(installCommand(clangd, Distro::Debian, u"x86_64"), QStringLiteral("sudo apt install -y clangd"));
+    QCOMPARE(
+        installCommand(clangd, Distro::Fedora, u"x86_64"),
+        QStringLiteral("sudo dnf install -y clang-tools-extra")
+    );
+    QCOMPARE(installCommand(clangd, Distro::Arch, u"x86_64"), QStringLiteral("sudo pacman -S --needed clang"));
+    QCOMPARE(installCommand(clangd, Distro::Alpine, u"x86_64"), QStringLiteral("sudo apk add clang-extra-tools"));
+    QVERIFY(installCommand(clangd, Distro::Suse, u"x86_64").isEmpty());
+    const kode::lsp::LinuxPackages marksman{
+        .debian = {},
+        .fedora = {},
+        .arch = {},
+        .suse = {},
+        .alpine = {},
+        .any = QLatin1StringView{"get marksman-linux-{arch}"}
+    };
+    QCOMPARE(installCommand(marksman, Distro::Debian, u"x86_64"), QStringLiteral("get marksman-linux-x64"));
+    QCOMPARE(installCommand(marksman, Distro::Unknown, u"arm64"), QStringLiteral("get marksman-linux-arm64"));
+    QCOMPARE(installCommand(marksman, Distro::Unknown, u"aarch64"), QStringLiteral("get marksman-linux-arm64"));
 }
 
 QTEST_GUILESS_MAIN(TestLsp)
