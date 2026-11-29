@@ -1,14 +1,20 @@
 #pragma once
 
+#include <QByteArrayView>
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include "Formatter.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -46,6 +52,12 @@ class Formatters : public QObject
     Q_PROPERTY(QVariantList customFormatters READ customFormatters WRITE setCustomFormatters NOTIFY
                    customFormattersChanged)
     Q_PROPERTY(QVariantList custom READ custom NOTIFY toolsChanged)
+    // By host (as ssh names it), the syntaxes a formatter there formats, once asked.
+    Q_PROPERTY(QVariantMap hostSyntaxes READ hostSyntaxes NOTIFY hostToolsChanged)
+    // What detectOnHost() found last, on `hostToolsDestination`: `tools`' shape,
+    // `install` for that host (its distribution's, by its /etc/os-release).
+    Q_PROPERTY(QString hostToolsDestination READ hostToolsDestination NOTIFY hostToolsChanged)
+    Q_PROPERTY(QVariantList hostTools READ hostTools NOTIFY hostToolsChanged)
 public:
     explicit Formatters(lsp::LanguageServers &servers, QObject *parent = nullptr);
     ~Formatters() override;
@@ -56,6 +68,15 @@ public:
     [[nodiscard]] QVariantList customFormatters() const { return m_customFormatters; }
     void setCustomFormatters(const QVariantList &formatters);
     [[nodiscard]] QVariantList custom() const { return m_customFound; }
+    [[nodiscard]] QVariantMap hostSyntaxes() const { return m_hostSyntaxes; }
+    [[nodiscard]] QString hostToolsDestination() const { return m_hostToolsDestination; }
+    [[nodiscard]] QVariantList hostTools() const { return m_hostTools; }
+    // The host of a document's URL (empty: this Mac).
+    Q_INVOKABLE [[nodiscard]] static QString hostOf(const QUrl &url);
+    // Looks for the table's formatters (and the user's programs) on `destination`.
+    Q_INVOKABLE void detectOnHost(const QString &destination);
+    // hostTools' `install` of row `index`, to paste in the host's terminal.
+    Q_INVOKABLE void copyHostInstallCommand(qint32 index) const;
     // Looks for the formatters again (one installed since).
     Q_INVOKABLE void detect();
     // Puts the `index`th formatter's install command on the clipboard.
@@ -84,6 +105,7 @@ public:
 signals:
     void toolsChanged();
     void customFormattersChanged();
+    void hostToolsChanged();
     void formatted(kode::Document *document);
     // `message` says which formatter and why.
     void formatFailed(kode::Document *document, const QString &message);
@@ -107,12 +129,48 @@ private:
     void startRun(Document &document, Run run);
     bool byServer(Document &document, const QList<TextDocument::Lines> &ranges);
     void readyToSave(Document *document);
+    // A host's document: by the formatters found there (asked for first), else its server.
+    bool formatOnHost(Document &document, const QList<TextDocument::Lines> &ranges);
+    bool continueOnHost(Document &document, const QList<TextDocument::Lines> &ranges);
+    // Its configuration files there that exist (`existing`), then the text of those whose text tells.
+    void readHostConfigs(
+        Document &document,
+        const QString &destination,
+        const QList<TextDocument::Lines> &ranges,
+        const QString &file,
+        const QString &folder,
+        const QSet<QString> &existing
+    );
+    void readNext(
+        Document &document,
+        const QString &destination,
+        const QList<TextDocument::Lines> &ranges,
+        const QString &file,
+        const QString &folder,
+        const QSet<QString> &existing,
+        QStringList toRead,
+        QHash<QString, QByteArray> texts
+    );
+    [[nodiscard]] static Run
+    hostRun(const QString &destination, const QString &folder, QString name, QString program, QStringList arguments);
+    // The user's command for `syntax`, split; none when not set.
+    [[nodiscard]] std::optional<QStringList> customLine(const QString &syntax) const;
+    // Asks `destination` (process/which, its /etc/os-release), then runs `then`.
+    void detectHost(const QString &destination, std::function<void()> then);
+    void readOsRelease(const QString &destination, const QJsonObject &found);
+    void hostToolsFound(const QString &destination, const QJsonObject &found, QByteArrayView osRelease);
     void finish(Document *document, const QString &name, const QString &error);
     void remove(const Formatter *formatter);
 
     std::vector<std::unique_ptr<Formatter>> m_running;
     // The path of each formatter found, by name.
     QHash<QString, QString> m_found;
+    // By host: each formatter found there, by name; and what waits for it to be asked.
+    QHash<QString, QHash<QString, QString>> m_hostFound;
+    QHash<QString, QList<std::function<void()>>> m_hostWaiting;
+    QVariantMap m_hostSyntaxes;
+    QVariantList m_hostTools;
+    QString m_hostToolsDestination;
     // The documents prepareSave() formats, each with its ticket.
     QHash<const Document *, quint64> m_saving;
     QVariantList m_tools;

@@ -654,7 +654,9 @@ keeps local ones only); folders' `.gitignore` in Find File.
 Done. The agent's `process` service: `process/which` (programs on the
 login shell's PATH, read once — `$SHELL -ilc`, as Kode does here),
 `process/spawn` (argv, a folder; stdin a channel Kode opened, stdout one of
-the agent's, read ahead at most 1 MB and paused past it, stderr dropped;
+the agent's, read ahead at most 1 MB and paused past it, stderr dropped
+(or, with `stderr: true`, its last 4 KB sent with `process/exited`: a
+formatter's errors, docs/FORMAT-AND-LINT.md);
 the pipes close-on-exec before the fork, so the program sees its stdin
 end), `process/signal`, `process/exited {id, code}` once its output was all
 sent; a session's processes stopped when it ends (SIGTERM, then SIGKILL).

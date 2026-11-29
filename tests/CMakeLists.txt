@@ -296,10 +296,11 @@ qt_add_executable(tst_remote
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
+    ${format_sources}
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/lsp)
+target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/format ../src/lsp)
 target_link_libraries(tst_remote PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(tst_remote PRIVATE
     KODE_VERSION="${KODE_DISPLAY_VERSION}"

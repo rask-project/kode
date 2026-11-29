@@ -5,6 +5,7 @@
 #include "Document.h"
 #include "FileSearch.h"
 #include "FileTree.h"
+#include "Formatters.h"
 #include "LanguageServers.h"
 #include "TextDocument.h"
 #include "remote/Connection.h"
@@ -1334,6 +1335,114 @@ void TestRemote::remoteClangdReportsAnError()
     document.textDocument()->replace(error.start, error.end - error.start, QStringLiteral("0"), false, {});
     QTRY_VERIFY_WITH_TIMEOUT(document.textDocument()->errorCount() == 0, 30000);
     servers.remove(&document);
+}
+
+void TestRemote::keepsAProgramsErrors()
+{
+    const RemoteHost host;
+    kode::remote::RemoteProcess process{
+        *Hosts::shared().host(host.destination),
+        QStringLiteral("/bin/sh"),
+        {QStringLiteral("-c"), QStringLiteral("echo out; echo bad input >&2; exit 3")},
+        QDir::tempPath(),
+        true
+    };
+    QByteArray output;
+    connect(&process, &kode::remote::RemoteProcess::output, &process, [&output](const QByteArray &bytes) {
+        output.append(bytes);
+    });
+    QSignalSpy finished{&process, &kode::remote::RemoteProcess::finished};
+    process.closeInput();
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 10000);
+    QCOMPARE(output, QByteArray{"out\n"});
+    QCOMPARE(process.exitCode(), 3);
+    QCOMPARE(process.errors(), QStringLiteral("bad input\n"));
+}
+
+namespace
+{
+
+// A stand-in formatter on a host: `body` as a shell script named `name` in its tools folder.
+void writeTool(const RemoteHost &host, const QString &name, const QByteArray &body)
+{
+    host.write(u"tools/"_s + name, "#!/bin/sh\n" + body + "\n");
+    QFile::setPermissions(host.path(u"tools/"_s + name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+}
+
+// `document` (on `host`) formatted by `formatters`: its text after, or the error.
+QString formatted(kode::format::Formatters &formatters, kode::Document &document)
+{
+    QSignalSpy done{&formatters, &kode::format::Formatters::formatted};
+    QSignalSpy failed{&formatters, &kode::format::Formatters::formatFailed};
+    if (!formatters.format(&document, 0, 0)) {
+        return u"(nothing formats it)"_s;
+    }
+    if (!QTest::qWaitFor([&done, &failed] { return !done.isEmpty() || !failed.isEmpty(); }, 30000)) {
+        return u"(no answer)"_s;
+    }
+    return failed.isEmpty() ? document.textDocument()->text() : u"error: "_s + failed.first().at(1).toString();
+}
+
+} // namespace
+
+void TestRemote::formatsARemoteDocument()
+{
+    // The formatter in a folder searched before its PATH (Settings > Remote's).
+    const RemoteHost withTools{u"/usr/bin:/bin"_s};
+    writeTool(withTools, u"gofmt"_s, "tr a-z A-Z");
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    servers.setHostFolders({{withTools.destination, QStringList{withTools.path(u"tools"_s)}}});
+    kode::format::Formatters formatters{servers};
+    withTools.write(u"project/main.go"_s, "package main\nfunc main() {}\n");
+    kode::Document document;
+    QVERIFY(document.load(withTools.url(u"project/main.go"_s)));
+    QTRY_VERIFY_WITH_TIMEOUT(!document.loading(), 10000);
+    document.textDocument()->setSyntax(u"Go"_s);
+    QCOMPARE(formatted(formatters, document), u"PACKAGE MAIN\nFUNC MAIN() {}\n"_s);
+    // Asked once: what the host has.
+    QVERIFY(formatters.hostSyntaxes().value(withTools.destination).toStringList().contains(u"Go"_s));
+    QCOMPARE(formatters.hostToolsDestination(), withTools.destination);
+    QVERIFY(document.textDocument()->undo().has_value());
+    QCOMPARE(document.textDocument()->text(), u"package main\nfunc main() {}\n"_s);
+}
+
+void TestRemote::choosesTheHostsProjectFormatter()
+{
+    const RemoteHost host{u"/usr/bin:/bin"_s};
+    writeTool(host, u"ruff"_s, "cat >/dev/null; echo \"ruff $*\"");
+    writeTool(host, u"black"_s, "cat >/dev/null; echo \"black $*\"");
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    servers.setHostFolders({{host.destination, QStringList{host.path(u"tools"_s)}}});
+    kode::format::Formatters formatters{servers};
+    host.write(u"project/src/a.py"_s, "x = 1\n");
+    host.write(u"project/pyproject.toml"_s, "[project]\nname = \"x\"\n\n[tool.black]\nline-length = 100\n");
+    kode::Document document;
+    QVERIFY(document.load(host.url(u"project/src/a.py"_s)));
+    QTRY_VERIFY_WITH_TIMEOUT(!document.loading(), 10000);
+    document.textDocument()->setSyntax(u"Python"_s);
+    const QString text{formatted(formatters, document)};
+    // black, given the host's path of the file.
+    QVERIFY2(text.startsWith(u"black "_s), qPrintable(text));
+    QVERIFY(text.contains(host.path(u"project/src/a.py"_s)));
+}
+
+void TestRemote::tellsARemoteFormattersError()
+{
+    const RemoteHost host{u"/usr/bin:/bin"_s};
+    writeTool(host, u"gofmt"_s, "cat >/dev/null; echo 'main.go:1:1: expected package' >&2; exit 2");
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    servers.setHostFolders({{host.destination, QStringList{host.path(u"tools"_s)}}});
+    kode::format::Formatters formatters{servers};
+    host.write(u"project/main.go"_s, "pkg main\n");
+    kode::Document document;
+    QVERIFY(document.load(host.url(u"project/main.go"_s)));
+    QTRY_VERIFY_WITH_TIMEOUT(!document.loading(), 10000);
+    document.textDocument()->setSyntax(u"Go"_s);
+    QCOMPARE(formatted(formatters, document), u"error: gofmt: main.go:1:1: expected package"_s);
+    QCOMPARE(document.textDocument()->text(), u"pkg main\n"_s);
 }
 
 void TestRemote::findsServersInAHostsFolders()

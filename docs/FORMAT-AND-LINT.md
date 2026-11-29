@@ -303,16 +303,21 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 ## 6. Remote
 
 - **The table on the host**: each formatter found there by `process/which`
-  (the host's server folders, `remoteServerFolders`, then its PATH), run in
-  the document's folder on the host. Settings > Remote lists the formatters
-  found on the host, a missing one's install command for its distribution
-  (press and hold to copy), as it lists the servers. A custom command runs
-  the same on every host.
-- **The agent gains `process/run {argv, cwd, timeout}`**: stdin from a
-  channel of Kode's, stdout on one of the agent's (at most 16 MB), answered
-  with `{code, stderr}` (its last 4 KB) once it ended, killed past the
-  timeout. One request for the whole run, instead of spawn/exited/signal,
-  and stderr for a formatter's errors.
+  (the host's server folders, `remoteServerFolders`, then its PATH), asked
+  once per host (at the first Format there, or with Settings > Remote's
+  Detect), run in the document's folder on the host. Not qmlformat: its
+  temporary file would be on this Mac (qmlls formats QML there). The
+  project's configuration chooses as here, looked up on the host: one
+  `fs/stat` of every candidate file up the folders, then the text of those
+  whose text tells (`pyproject.toml`, `package.json`, `Cargo.toml`). Settings
+  > Remote lists the formatters found on the host, a missing one's install
+  command for its distribution (press and hold to copy), under its servers.
+  A custom command runs the same on every host.
+- **The agent's `process/spawn` takes `stderr: true`** (instead of a
+  `process/run` of its own: `RemoteProcess` already streams stdin and
+  stdout): the last 4 KB of the program's stderr kept and sent with
+  `process/exited` (`{id, code, stderr}`); Kode stops it (SIGTERM) past the
+  5 s timeout, as here.
 - **Through a server**: formatting fallback, findings and fixes work as
   they do here; the server reads the host's `.clang-tidy`; its `file://`
   URIs in fix edits are already mapped back to `ssh://` ones.
@@ -329,7 +334,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 | F1 — The formatters' table | ✅ |
 | F2 — Custom formatters and the server's fallback | ✅ |
 | F3 — Format on save | ✅ |
-| F4 — Formatting on a host | ⬜ |
+| F4 — Formatting on a host | ✅ |
 | F5 — Findings with their linter | ⬜ |
 | F6 — Apply Fixes… | ⬜ |
 | F7 — Server settings | ⬜ |
@@ -448,7 +453,23 @@ formatter (a badly formatted line elsewhere left as it is) and the whole
 document with one without a range; a formatter that never ends delays
 saving 2 s and saves; a failing one saves as it is and says so.
 
-### F4 — Formatting on a host
+### F4 — Formatting on a host ✅
+
+Done: the agent's `process/spawn` keeps stderr on request (`stderr: true`,
+its last 4 KB with `process/exited`); `RemoteProcess` asks for it
+(`keepErrors`) and tells `exitCode()` and `errors()`; `Formatter` runs a
+command on a host through it (`Command::destination`); `Formatters` asks
+each host for the table's formatters and the user's programs
+(`process/which`, its `/etc/os-release`: `hostSyntaxes`, `hostTools`,
+`detectOnHost()`, also when Settings > Remote looks for the host's
+servers), looks the project's configuration up there, and falls back to
+the document's server; Edit > Format is enabled for a host's document until
+its host was asked, then as here. Tests (`tst_remote`): stderr and the exit
+code kept; a remote document formatted by a stand-in formatter in the
+host's folders (one undo step); black chosen by the host's
+`pyproject.toml`, given the host's path; a failing formatter's stderr told.
+
+Planned:
 
 `process/run` in the agent; `RemoteProcess` gains a run of its own;
 `Formatters` finds the table's programs on each host (`process/which`) and

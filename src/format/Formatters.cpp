@@ -2,13 +2,19 @@
 
 #include "Document.h"
 #include "Formatter.h"
+#include "HostInstall.h"
 #include "LanguageServers.h"
+#include "remote/Files.h"
+#include "remote/Hosts.h"
+#include "remote/Ssh.h"
 
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -17,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <optional>
 #include <utility>
 
@@ -204,6 +211,77 @@ constexpr std::array toolTable{
     },
 };
 
+// How each formatter is installed on a Linux host (a Mac host: `install`).
+struct LinuxInstall {
+    QLatin1StringView name;
+    lsp::LinuxPackages packages;
+};
+
+constexpr std::array linuxInstalls{
+    LinuxInstall{
+        .name = "clang-format"_L1,
+        .packages =
+            {.debian = "clang-format"_L1,
+             .fedora = "clang-tools-extra"_L1,
+             .arch = "clang"_L1,
+             .suse = "clang-tools"_L1,
+             .alpine = "clang-extra-tools"_L1,
+             .any = {}},
+    },
+    LinuxInstall{
+        .name = "ruff"_L1,
+        .packages = {.arch = "ruff"_L1, .alpine = "ruff"_L1, .any = "pipx install ruff"_L1},
+    },
+    LinuxInstall{
+        .name = "black"_L1,
+        .packages =
+            {.debian = "black"_L1,
+             .fedora = "black"_L1,
+             .arch = "python-black"_L1,
+             .suse = "python3-black"_L1,
+             .alpine = "black"_L1,
+             .any = "pipx install black"_L1},
+    },
+    LinuxInstall{.name = "prettier"_L1, .packages = {.any = "npm install -g prettier"_L1}},
+    LinuxInstall{.name = "biome"_L1, .packages = {.any = "npm install -g @biomejs/biome"_L1}},
+    LinuxInstall{
+        .name = "shfmt"_L1,
+        .packages =
+            {.debian = "shfmt"_L1,
+             .fedora = "shfmt"_L1,
+             .arch = "shfmt"_L1,
+             .suse = "shfmt"_L1,
+             .alpine = "shfmt"_L1,
+             .any = "go install mvdan.cc/sh/v3/cmd/shfmt@latest"_L1},
+    },
+    LinuxInstall{.name = "stylua"_L1, .packages = {.arch = "stylua"_L1, .any = "cargo install stylua"_L1}},
+    LinuxInstall{
+        .name = "taplo"_L1,
+        .packages = {.arch = "taplo-cli"_L1, .alpine = "taplo"_L1, .any = "cargo install taplo-cli --locked"_L1},
+    },
+    LinuxInstall{.name = "gersemi"_L1, .packages = {.any = "pipx install gersemi"_L1}},
+    LinuxInstall{
+        .name = "rustfmt"_L1,
+        .packages =
+            {.debian = "rustfmt"_L1,
+             .fedora = "rustfmt"_L1,
+             .arch = "rust"_L1,
+             .suse = "rustfmt"_L1,
+             .alpine = "rustfmt"_L1,
+             .any = "rustup component add rustfmt"_L1},
+    },
+    LinuxInstall{
+        .name = "gofmt"_L1,
+        .packages =
+            {.debian = "golang-go"_L1,
+             .fedora = "golang"_L1,
+             .arch = "go"_L1,
+             .suse = "go"_L1,
+             .alpine = "go"_L1,
+             .any = {}},
+    },
+};
+
 // A syntax (KSyntaxHighlighting's name), its formatters in order, and
 // arguments added for it.
 struct Language {
@@ -278,21 +356,48 @@ QStringList words(QLatin1StringView text)
     return QString{text}.split(u' ', Qt::SkipEmptyParts);
 }
 
+// The files a lookup sees: this Mac's, or what was asked of a host.
+struct Files {
+    std::function<bool(const QString &path)> exists;
+    std::function<QByteArray(const QString &path)> read;
+};
+
+Files localFiles()
+{
+    return Files{
+        .exists = [](const QString &path) { return QFileInfo{path}.isFile(); },
+        .read =
+            [](const QString &path) {
+                QFile file{path};
+                return file.size() <= maxConfigSize && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+            },
+    };
+}
+
+// The folder above `folder` ("/"-separated); none above the root.
+std::optional<QString> parentOf(const QString &folder)
+{
+    const qsizetype slash{folder.lastIndexOf(u'/')};
+    if (folder == u"/"_s || slash < 0) {
+        return std::nullopt;
+    }
+    return slash == 0 ? u"/"_s : folder.left(slash);
+}
+
+QString pathIn(const QString &folder, QStringView name)
+{
+    return folder.endsWith(u'/') ? folder + name : folder + u'/' + name;
+}
+
 // `config` ("name" or "name:text") in `folder`.
-bool hasConfig(const QDir &folder, const QString &config)
+bool hasConfig(const QString &folder, const QString &config, const Files &files)
 {
     const qsizetype colon{config.indexOf(u':')};
-    const QString path{folder.filePath(colon < 0 ? config : config.left(colon))};
-    const QFileInfo info{path};
-    if (!info.isFile()) {
+    const QString path{pathIn(folder, colon < 0 ? QStringView{config} : QStringView{config}.left(colon))};
+    if (!files.exists(path)) {
         return false;
     }
-    if (colon < 0) {
-        return true;
-    }
-    QFile file{path};
-    return info.size() <= maxConfigSize && file.open(QIODevice::ReadOnly) &&
-           file.readAll().contains(config.sliced(colon + 1).toUtf8());
+    return colon < 0 || files.read(path).contains(config.sliced(colon + 1).toUtf8());
 }
 
 // The nearest of `configs` from `folder` up, and how many folders up.
@@ -301,42 +406,42 @@ struct Found {
     qsizetype depth{0};
 };
 
-std::optional<Found> nearestConfig(const QString &folder, QLatin1StringView configs)
+std::optional<Found> nearestConfig(const QString &folder, QLatin1StringView configs, const Files &files)
 {
     const QStringList names{words(configs)};
     if (names.isEmpty() || folder.isEmpty()) {
         return std::nullopt;
     }
-    QDir dir{folder};
-    for (qsizetype depth{0};; ++depth) {
-        const auto found{std::ranges::find_if(names, [&dir](const QString &name) { return hasConfig(dir, name); })};
+    std::optional<QString> dir{folder};
+    for (qsizetype depth{0}; dir; ++depth, dir = parentOf(*dir)) {
+        const auto found{std::ranges::find_if(names, [&dir, &files](const QString &name) {
+            return hasConfig(*dir, name, files);
+        })};
         if (found != names.cend()) {
-            return Found{.path = dir.filePath(found->section(u':', 0, 0)), .depth = depth};
-        }
-        if (!dir.cdUp()) {
-            return std::nullopt;
+            return Found{.path = pathIn(*dir, found->section(u':', 0, 0)), .depth = depth};
         }
     }
+    return std::nullopt;
 }
 
 // The edition of the nearest Cargo.toml's package; empty: none.
-QString cargoEdition(const QString &folder)
+QString cargoEdition(const QString &folder, const Files &files)
 {
-    const std::optional<Found> cargo{nearestConfig(folder, "Cargo.toml"_L1)};
-    QFile file{cargo ? cargo->path : QString{}};
-    if (!cargo || !file.open(QIODevice::ReadOnly)) {
+    const std::optional<Found> cargo{nearestConfig(folder, "Cargo.toml"_L1, files)};
+    if (!cargo) {
         return {};
     }
     static const QRegularExpression edition{
         uR"re(^\s*edition\s*=\s*"(\d{4})")re"_s,
         QRegularExpression::MultilineOption
     };
-    return edition.match(QString::fromUtf8(file.readAll())).captured(1);
+    return edition.match(QString::fromUtf8(files.read(cargo->path))).captured(1);
 }
 
 // The `tool` of `language` to format a file in `folder`: of those found,
 // the one whose configuration is nearest, else the first.
-const Tool *choose(const Language &language, const QHash<QString, QString> &found, const QString &folder)
+const Tool *
+choose(const Language &language, const QHash<QString, QString> &found, const QString &folder, const Files &files)
 {
     const Tool *chosen{nullptr};
     std::optional<qsizetype> nearest;
@@ -345,7 +450,7 @@ const Tool *choose(const Language &language, const QHash<QString, QString> &foun
         if (tool == nullptr || !found.contains(name)) {
             continue;
         }
-        const std::optional<Found> config{nearestConfig(folder, tool->configs)};
+        const std::optional<Found> config{nearestConfig(folder, tool->configs, files)};
         if (chosen == nullptr || (config && (!nearest || config->depth < *nearest))) {
             chosen = tool;
             nearest = config ? std::optional{config->depth} : nearest;
@@ -447,6 +552,80 @@ QStringList argumentsOf(const Tool &tool, const Language &language, const QStrin
     return arguments + words(language.extra);
 }
 
+// The table's formatter for `file` (`folder` its folder) among those
+// `found`: its name, program and arguments.
+struct Planned {
+    QString name;
+    QString program;
+    QStringList arguments;
+};
+
+std::optional<Planned> plan(
+    const QString &syntax,
+    const QString &file,
+    const QString &folder,
+    const QHash<QString, QString> &found,
+    const QList<TextDocument::Lines> &ranges,
+    const Files &files
+)
+{
+    const Language *const language{languageFor(syntax)};
+    const Tool *const tool{language != nullptr ? choose(*language, found, folder, files) : nullptr};
+    if (tool == nullptr) {
+        return std::nullopt;
+    }
+    const std::optional<Found> config{nearestConfig(folder, tool->configs, files)};
+    const Values values{
+        .file = file,
+        .config = config ? config->path : QString{},
+        .edition = tool->name == "rustfmt"_L1 ? cargoEdition(folder, files) : QString{},
+    };
+    return Planned{
+        .name = QString{tool->name},
+        .program = found.value(QString{tool->name}),
+        .arguments = resolve(argumentsOf(*tool, *language, rangeArguments(*tool, ranges)), values),
+    };
+}
+
+// The configuration files a lookup for `syntax` from `folder` may ask a host
+// about: each name of its formatters' (and Cargo.toml) in each folder up.
+QStringList configCandidates(const QString &syntax, const QString &folder)
+{
+    const Language *const language{languageFor(syntax)};
+    if (language == nullptr) {
+        return {};
+    }
+    QStringList names{u"Cargo.toml"_s};
+    for (const QString &name : words(language->tools)) {
+        if (const Tool *const tool{toolNamed(name)}) {
+            std::ranges::transform(words(tool->configs), std::back_inserter(names), [](const QString &config) {
+                return config.section(u':', 0, 0);
+            });
+        }
+    }
+    names.removeDuplicates();
+    QStringList paths;
+    for (std::optional<QString> dir{folder}; dir; dir = parentOf(*dir)) {
+        std::ranges::transform(names, std::back_inserter(paths), [&dir](const QString &name) {
+            return pathIn(*dir, name);
+        });
+    }
+    return paths;
+}
+
+// The programs to look for on a host: the table's that read stdin (not
+// qmlformat's temporary file, which would be on this Mac).
+QStringList hostProgramNames()
+{
+    QStringList names;
+    for (const Tool &tool : toolTable) {
+        if (!tool.arguments.contains("{temp}"_L1)) {
+            names.append(QString{tool.name});
+        }
+    }
+    return names;
+}
+
 // The search path, then the system's folders (a formatter's script uses their tools).
 QString commandPath(QStringList folders)
 {
@@ -458,12 +637,10 @@ QString commandPath(QStringList folders)
     return folders.join(u':');
 }
 
-// A command typed by the user: its program (a path, '~' for the home
-// folder, or a name looked for in `folders`) and arguments, split as a shell
-// would; the program empty when not found.
-QStringList commandLine(const QString &command, const QStringList &folders)
+// A command typed by the user, split: its program (a path, '~' for the home
+// folder, or a name looked for in `folders`) found, empty when not.
+QStringList commandLine(QStringList arguments, const QStringList &folders)
 {
-    QStringList arguments{QProcess::splitCommand(command)};
     if (arguments.isEmpty()) {
         return {};
     }
@@ -482,6 +659,12 @@ Formatters::Formatters(lsp::LanguageServers &servers, QObject *parent) : QObject
 {
     // The servers' search path changes with Settings and once the login shell tells its PATH.
     connect(&servers, &lsp::LanguageServers::serversChanged, this, &Formatters::detect);
+    // A host's servers looked for (Settings > Remote): its formatters too.
+    connect(&servers, &lsp::LanguageServers::hostServersChanged, this, [this]() {
+        if (!m_servers->detectingOnHost() && !m_servers->hostServersDestination().isEmpty()) {
+            detectOnHost(m_servers->hostServersDestination());
+        }
+    });
     detect();
 }
 
@@ -516,7 +699,7 @@ void Formatters::detect()
     m_syntaxes.clear();
     for (const QVariant &item : std::as_const(m_customFormatters)) {
         QVariantMap custom{item.toMap()};
-        const QStringList line{commandLine(custom.value(u"command"_s).toString(), searched)};
+        const QStringList line{commandLine(QProcess::splitCommand(custom.value(u"command"_s).toString()), searched)};
         const QString path{line.isEmpty() ? QString{} : line.first()};
         custom.insert(u"path"_s, path);
         m_customFound.append(custom);
@@ -581,19 +764,188 @@ bool Formatters::formatLines(Document &document, const QList<TextDocument::Lines
     if (std::ranges::any_of(m_running, [&document](const auto &running) { return running->document() == &document; })) {
         return true;
     }
-    // A host's documents: by their server only, for now.
     const QUrl url{document.fileUrl()};
-    if (url.isEmpty() || url.isLocalFile()) {
-        if (std::optional<Run> run{custom(document)}) {
-            startRun(document, std::move(*run));
-            return true;
-        }
-        if (std::optional<Run> run{fromTable(document, ranges)}) {
-            startRun(document, std::move(*run));
-            return true;
-        }
+    if (!url.isEmpty() && !url.isLocalFile()) {
+        return formatOnHost(document, ranges);
+    }
+    if (std::optional<Run> run{custom(document)}) {
+        startRun(document, std::move(*run));
+        return true;
+    }
+    if (std::optional<Run> run{fromTable(document, ranges)}) {
+        startRun(document, std::move(*run));
+        return true;
     }
     return byServer(document, ranges);
+}
+
+bool Formatters::formatOnHost(Document &document, const QList<TextDocument::Lines> &ranges)
+{
+    const QString destination{remote::ssh::destinationOf(document.fileUrl())};
+    if (!m_hostFound.contains(destination)) {
+        // Its formatters asked for once; then on as with them.
+        const QPointer<Document> target{&document};
+        detectHost(destination, [this, target, ranges]() {
+            if (target != nullptr && !continueOnHost(*target, ranges)) {
+                finish(target.data(), target->textDocument()->syntax(), tr("Nothing formats it on its host."));
+            }
+        });
+        return true;
+    }
+    return continueOnHost(document, ranges);
+}
+
+bool Formatters::continueOnHost(Document &document, const QList<TextDocument::Lines> &ranges)
+{
+    const QString destination{remote::ssh::destinationOf(document.fileUrl())};
+    const QString syntax{document.textDocument()->syntax()};
+    const QHash<QString, QString> found{m_hostFound.value(destination)};
+    const QString file{document.fileUrl().path()};
+    const QString folder{parentOf(file).value_or(u"/"_s)};
+    if (const std::optional<QStringList> line{customLine(syntax)}) {
+        QStringList arguments{*line};
+        const QString typed{arguments.takeFirst()};
+        const QString name{QFileInfo{typed}.fileName()};
+        startRun(
+            document,
+            hostRun(destination, folder, name, found.value(name, typed), resolve(arguments, Values{.file = file}))
+        );
+        return true;
+    }
+    const Language *const language{languageFor(syntax)};
+    const bool any{language != nullptr && std::ranges::any_of(words(language->tools), [&found](const QString &name) {
+                       return found.contains(name);
+                   })};
+    if (!any) {
+        return byServer(document, ranges);
+    }
+    // Its configuration files there: which exist, then the text of those whose section counts.
+    const remote::Host *const host{remote::Hosts::shared().host(destination)};
+    remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
+    if (connection == nullptr) {
+        return byServer(document, ranges);
+    }
+    const QPointer<Document> target{&document};
+    remote::files::stat(
+        *connection,
+        configCandidates(syntax, folder),
+        [this, target, destination, ranges, file, folder](auto entries) {
+            if (target == nullptr) {
+                return;
+            }
+            QSet<QString> existing;
+            for (const remote::files::Entry &entry : entries.value_or(QList<remote::files::Entry>{})) {
+                if (entry.type == u"file"_s || entry.targetType == u"file"_s) {
+                    existing.insert(entry.name);
+                }
+            }
+            readHostConfigs(*target, destination, ranges, file, folder, existing);
+        }
+    );
+    return true;
+}
+
+void Formatters::readHostConfigs(
+    Document &document,
+    const QString &destination,
+    const QList<TextDocument::Lines> &ranges,
+    const QString &file,
+    const QString &folder,
+    const QSet<QString> &existing
+)
+{
+    // Read: the files whose text tells (a section in pyproject.toml, package.json's "prettier", Cargo.toml's edition).
+    QStringList toRead;
+    std::ranges::copy_if(existing, std::back_inserter(toRead), [](const QString &path) {
+        const QString name{path.section(u'/', -1)};
+        return name == u"pyproject.toml"_s || name == u"package.json"_s || name == u"Cargo.toml"_s;
+    });
+    readNext(document, destination, ranges, file, folder, existing, toRead, {});
+}
+
+void Formatters::readNext(
+    Document &document,
+    const QString &destination,
+    const QList<TextDocument::Lines> &ranges,
+    const QString &file,
+    const QString &folder,
+    const QSet<QString> &existing,
+    QStringList toRead,
+    QHash<QString, QByteArray> texts
+)
+{
+    const remote::Host *const host{remote::Hosts::shared().host(destination)};
+    remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
+    if (toRead.isEmpty() || connection == nullptr) {
+        const Files files{
+            .exists = [&existing](const QString &path) { return existing.contains(path); },
+            .read = [&texts](const QString &path) { return texts.value(path); },
+        };
+        std::optional<Planned> planned{
+            plan(document.textDocument()->syntax(), file, folder, m_hostFound.value(destination), ranges, files)
+        };
+        if (!planned) {
+            finish(&document, document.textDocument()->syntax(), tr("Nothing formats it on its host."));
+            return;
+        }
+        startRun(
+            document,
+            hostRun(destination, folder, planned->name, planned->program, std::move(planned->arguments))
+        );
+        return;
+    }
+    const QString path{toRead.takeFirst()};
+    const QPointer<Document> target{&document};
+    remote::files::read(
+        *connection,
+        path,
+        [this, target, destination, ranges, file, folder, existing, toRead, texts, path](auto read) mutable {
+            if (target == nullptr) {
+                return;
+            }
+            if (read && read->bytes.size() <= maxConfigSize) {
+                texts.insert(path, read->bytes);
+            }
+            readNext(*target, destination, ranges, file, folder, existing, toRead, std::move(texts));
+        }
+    );
+}
+
+Formatters::Run Formatters::hostRun(
+    const QString &destination,
+    const QString &folder,
+    QString name,
+    QString program,
+    QStringList arguments
+)
+{
+    return Run{
+        .name = std::move(name),
+        .command =
+            Command{
+                .program = std::move(program),
+                .arguments = std::move(arguments),
+                .workingDirectory = folder,
+                .path = {},
+                .tempName = {},
+                .destination = destination,
+            },
+    };
+}
+
+std::optional<QStringList> Formatters::customLine(const QString &syntax) const
+{
+    const auto found{std::ranges::find_if(m_customFormatters, [&syntax](const QVariant &item) {
+        return item.toMap().value(u"syntax"_s).toString() == syntax;
+    })};
+    if (found == m_customFormatters.cend()) {
+        return std::nullopt;
+    }
+    QStringList line{QProcess::splitCommand(found->toMap().value(u"command"_s).toString())};
+    if (line.isEmpty()) {
+        return std::nullopt;
+    }
+    return line;
 }
 
 bool Formatters::prepareSave(Document *document, qint32 mode)
@@ -642,16 +994,12 @@ Formatters::Run Formatters::runIn(const Document &document, QString name, QStrin
 
 std::optional<Formatters::Run> Formatters::custom(Document &document) const
 {
-    const QString syntax{document.textDocument()->syntax()};
-    const auto found{std::ranges::find_if(m_customFormatters, [&syntax](const QVariant &item) {
-        return item.toMap().value(u"syntax"_s).toString() == syntax;
-    })};
-    if (found == m_customFormatters.cend()) {
+    const std::optional<QStringList> typedLine{customLine(document.textDocument()->syntax())};
+    if (!typedLine) {
         return std::nullopt;
     }
-    const QString command{found->toMap().value(u"command"_s).toString()};
-    QStringList line{commandLine(command, folders())};
-    const QString typed{QProcess::splitCommand(command).value(0)};
+    QStringList line{commandLine(*typedLine, folders())};
+    const QString typed{typedLine->first()};
     const QString program{line.isEmpty() ? QString{} : line.takeFirst()};
     const QString file{document.fileUrl().toLocalFile()};
     // Not found: run as typed, to fail saying so.
@@ -665,25 +1013,14 @@ std::optional<Formatters::Run> Formatters::custom(Document &document) const
 
 std::optional<Formatters::Run> Formatters::fromTable(Document &document, const QList<TextDocument::Lines> &ranges) const
 {
-    const Language *const language{languageFor(document.textDocument()->syntax())};
     const QString file{document.fileUrl().toLocalFile()};
     const QString folder{file.isEmpty() ? QString{} : QFileInfo{file}.absolutePath()};
-    const Tool *const tool{language != nullptr ? choose(*language, m_found, folder) : nullptr};
-    if (tool == nullptr) {
+    std::optional<Planned> planned{plan(document.textDocument()->syntax(), file, folder, m_found, ranges, localFiles())
+    };
+    if (!planned) {
         return std::nullopt;
     }
-    const std::optional<Found> config{nearestConfig(folder, tool->configs)};
-    const Values values{
-        .file = file,
-        .config = config ? config->path : QString{},
-        .edition = tool->name == "rustfmt"_L1 ? cargoEdition(folder) : QString{},
-    };
-    return runIn(
-        document,
-        QString{tool->name},
-        m_found.value(QString{tool->name}),
-        resolve(argumentsOf(*tool, *language, rangeArguments(*tool, ranges)), values)
-    );
+    return runIn(document, std::move(planned->name), std::move(planned->program), std::move(planned->arguments));
 }
 
 void Formatters::startRun(Document &document, Run run)
@@ -729,6 +1066,136 @@ void Formatters::finish(Document *document, const QString &name, const QString &
         emit formatFailed(document, tr("%1: %2").arg(name, error));
     }
     readyToSave(document);
+}
+
+QString Formatters::hostOf(const QUrl &url)
+{
+    return url.isEmpty() || url.isLocalFile() ? QString{} : remote::ssh::destinationOf(url);
+}
+
+void Formatters::detectOnHost(const QString &destination)
+{
+    detectHost(destination, {});
+}
+
+void Formatters::detectHost(const QString &destination, std::function<void()> then)
+{
+    const bool asking{m_hostWaiting.contains(destination)};
+    m_hostWaiting[destination].append(std::move(then));
+    if (asking) {
+        return;
+    }
+    remote::Host *const host{remote::Hosts::shared().host(destination)};
+    if (host == nullptr) {
+        hostToolsFound(destination, {}, {});
+        return;
+    }
+    QStringList names{hostProgramNames()};
+    for (const QVariant &item : std::as_const(m_customFormatters)) {
+        const QString program{QProcess::splitCommand(item.toMap().value(u"command"_s).toString()).value(0)};
+        if (!program.isEmpty() && !program.contains(u'/')) {
+            names.append(program);
+        }
+    }
+    const QStringList folders{m_servers->hostFolders().value(destination).toStringList()};
+    const QPointer<Formatters> self{this};
+    host->whenOnline(this, [self, destination, names, folders](auto connection) {
+        if (self == nullptr) {
+            return;
+        }
+        if (!connection) {
+            self->hostToolsFound(destination, {}, {});
+            return;
+        }
+        connection->get().request(
+            u"process/which"_s,
+            {{u"names"_s, QJsonArray::fromStringList(names)}, {u"folders"_s, QJsonArray::fromStringList(folders)}},
+            [self, destination](const remote::Connection::Result &which) {
+                if (self != nullptr) {
+                    self->readOsRelease(
+                        destination,
+                        which ? which->toObject().value(u"found"_s).toObject() : QJsonObject{}
+                    );
+                }
+            }
+        );
+    });
+}
+
+void Formatters::readOsRelease(const QString &destination, const QJsonObject &found)
+{
+    const remote::Host *const host{remote::Hosts::shared().host(destination)};
+    remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
+    if (connection == nullptr || host->os() != u"linux"_s) {
+        hostToolsFound(destination, found, {});
+        return;
+    }
+    const QPointer<Formatters> self{this};
+    // Which distribution, for its install commands: a missing file tells nothing.
+    remote::files::read(*connection, u"/etc/os-release"_s, [self, destination, found](auto read) {
+        if (self != nullptr) {
+            self->hostToolsFound(destination, found, read ? QByteArrayView{read->bytes} : QByteArrayView{});
+        }
+    });
+}
+
+void Formatters::hostToolsFound(const QString &destination, const QJsonObject &found, QByteArrayView osRelease)
+{
+    const remote::Host *const host{remote::Hosts::shared().host(destination)};
+    const bool mac{host != nullptr && host->os() == u"darwin"_s};
+    const QString machine{host != nullptr ? host->arch() : QString{}};
+    const lsp::Distro distro{lsp::distroOf(osRelease)};
+    QHash<QString, QString> paths;
+    for (auto entry{found.begin()}; entry != found.end(); ++entry) {
+        paths.insert(entry.key(), entry.value().toString());
+    }
+    QStringList syntaxes;
+    for (const Language &language : languages) {
+        const QStringList names{words(language.tools)};
+        if (std::ranges::any_of(names, [&paths](const QString &name) { return paths.contains(name); })) {
+            syntaxes.append(QString{language.syntax});
+        }
+    }
+    for (const QVariant &item : std::as_const(m_customFormatters)) {
+        syntaxes.append(item.toMap().value(u"syntax"_s).toString());
+    }
+    syntaxes.removeDuplicates();
+    m_hostSyntaxes.insert(destination, syntaxes);
+    m_hostToolsDestination = destination;
+    m_hostTools.clear();
+    for (const QString &name : hostProgramNames()) {
+        const Tool *const tool{toolNamed(name)};
+        const auto linux{std::ranges::find_if(linuxInstalls, [&name](const LinuxInstall &item) {
+            return item.name == name;
+        })};
+        m_hostTools.append(QVariantMap{
+            {u"name"_s, name},
+            {u"languages"_s, QString{tool->languages}},
+            {u"path"_s, paths.value(name)},
+            {u"install"_s,
+             mac                            ? QString{tool->install}
+             : linux != linuxInstalls.end() ? lsp::installCommand(linux->packages, distro, machine)
+                                            : QString{}},
+        });
+    }
+    // Known only once asked (else asked again at the next Format).
+    if (host != nullptr && host->connection() != nullptr) {
+        m_hostFound.insert(destination, paths);
+    }
+    emit hostToolsChanged();
+    const QList<std::function<void()>> waiting{m_hostWaiting.take(destination)};
+    for (const std::function<void()> &then : waiting) {
+        if (then) {
+            then();
+        }
+    }
+}
+
+void Formatters::copyHostInstallCommand(qint32 index) const
+{
+    if (index >= 0 && index < m_hostTools.size()) {
+        QGuiApplication::clipboard()->setText(m_hostTools.at(index).toMap().value(u"install"_s).toString());
+    }
 }
 
 void Formatters::remove(const Formatter *formatter)

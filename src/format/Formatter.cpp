@@ -2,6 +2,7 @@
 
 #include "Document.h"
 #include "TextDiff.h"
+#include "remote/Hosts.h"
 
 #include <QFile>
 #include <QFuture>
@@ -59,6 +60,8 @@ Formatter::Formatter(Document &document, Command command, QObject *parent)
     connect(&m_timeout, &QTimer::timeout, this, [this]() {
         m_process.disconnect(this);
         m_process.kill();
+        // Stopped by going (SIGTERM on the host).
+        m_remote.reset();
         fail(tr("It did not finish in %1 seconds.").arg(timeoutMs / 1000));
     });
     QString tempFile;
@@ -107,6 +110,10 @@ void Formatter::run(Input input)
         return;
     }
     m_before = std::move(input.text);
+    if (!m_command.destination.isEmpty()) {
+        runOnHost(input.bytes);
+        return;
+    }
     QStringList arguments{m_command.arguments};
     if (m_temp != nullptr) {
         const QString file{m_temp->filePath(m_command.tempName)};
@@ -131,7 +138,51 @@ void Formatter::run(Input input)
     m_process.closeWriteChannel();
 }
 
+void Formatter::runOnHost(const QByteArray &bytes)
+{
+    remote::Host *const host{remote::Hosts::shared().host(m_command.destination)};
+    if (host == nullptr) {
+        fail(tr("This is not a host Kode can reach."));
+        return;
+    }
+    m_remote = std::make_unique<remote::RemoteProcess>(
+        *host,
+        m_command.program,
+        m_command.arguments,
+        m_command.workingDirectory,
+        true
+    );
+    connect(m_remote.get(), &remote::RemoteProcess::output, this, [this](const QByteArray &piece) {
+        m_output.append(piece);
+    });
+    connect(m_remote.get(), &remote::RemoteProcess::finished, this, [this]() {
+        const qint64 code{m_remote->exitCode()};
+        const QString errors{m_remote->errors()};
+        // Not deleted from its own signal.
+        m_remote.release()->deleteLater();
+        if (code < 0) {
+            m_timeout.stop();
+            fail(errors.isEmpty() ? tr("It could not run on the host.") : errors);
+            return;
+        }
+        finishWith(static_cast<qint32>(code), true, std::exchange(m_output, {}), errors.toUtf8());
+    });
+    m_remote->write(bytes);
+    m_remote->closeInput();
+    m_timeout.start(timeoutMs);
+}
+
 void Formatter::processFinished(qint32 exitCode, QProcess::ExitStatus status)
+{
+    finishWith(
+        exitCode,
+        status == QProcess::NormalExit,
+        m_process.readAllStandardOutput(),
+        m_process.readAllStandardError()
+    );
+}
+
+void Formatter::finishWith(qint32 exitCode, bool normal, QByteArray output, const QByteArray &errors)
 {
     m_timeout.stop();
     if (stale() || m_document == nullptr) {
@@ -139,12 +190,11 @@ void Formatter::processFinished(qint32 exitCode, QProcess::ExitStatus status)
         return;
     }
     // On a failure stdout may hold anything (black writes the input back).
-    if (status != QProcess::NormalExit || exitCode != 0) {
-        const QString error{firstLines(m_process.readAllStandardError())};
+    if (!normal || exitCode != 0) {
+        const QString error{firstLines(errors)};
         fail(error.isEmpty() ? tr("It ended with code %1.").arg(exitCode) : error);
         return;
     }
-    QByteArray output{m_process.readAllStandardOutput()};
     if (output.isEmpty() && !m_before.isEmpty()) {
         fail(tr("It wrote nothing."));
         return;

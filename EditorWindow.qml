@@ -685,8 +685,15 @@ ApplicationWindow {
                     id: formatAction
 
                     text: root.editor?.hasSelection ? qsTr("Format Selection") : qsTr("Format Document")
-                    // A formatter for its syntax (this Mac's files), else its language server's formatting.
-                    enabled: root.activeDocument !== null && ((OpenDocuments.formatters.syntaxes.includes(root.activeDocument.textDocument.syntax) && !OpenDocuments.isRemote(root.activeDocument.fileUrl)) || root.activeDocument.textDocument.languageServerFormats)
+                    // A formatter for its syntax (here, or on its host: unknown until asked), else its language server's.
+                    enabled: {
+                        const document = root.activeDocument;
+                        if (document === null)
+                            return false;
+                        const host = OpenDocuments.formatters.hostOf(document.fileUrl);
+                        const syntaxes = host === "" ? OpenDocuments.formatters.syntaxes : OpenDocuments.formatters.hostSyntaxes[host];
+                        return syntaxes === undefined || syntaxes.includes(document.textDocument.syntax) || document.textDocument.languageServerFormats;
+                    }
                     shortcut: "Meta+Shift+I"
                     onTriggered: OpenDocuments.formatters.format(root.activeDocument, root.editor.selectionStart, root.editor.selectionEnd)
                 }

@@ -294,7 +294,10 @@ Guidance for AI agents working in this repository.
   documents for now; `TextDocument::languageServerFormats`);
   `formatEdited()` (the edited lines, as each formatter takes ranges) and
   `prepareSave()` (`Preferences.formatOnSave`: `EditorWindow.qml`'s
-  `save()` writes on `savable()`, at most 2 s later). `Formatter`: one run (text and diff on workers, the command,
+  `save()` writes on `savable()`, at most 2 s later); a host's documents by
+  the formatters found there (`detectOnHost()`, `hostSyntaxes`, `hostTools`
+  for Settings > Remote), the project's configuration looked up there
+  (`fs/stat`, `fs/read`), run through `RemoteProcess`. `Formatter`: one run (text and diff on workers, the command,
   one undo step; dropped when the text changes meanwhile; stdout ignored on
   a nonzero exit). `TextDiff`: `textDiff()`, the changes from one text to
   another (Myers by lines, bounded, narrowed to characters).
@@ -318,7 +321,7 @@ Guidance for AI agents working in this repository.
     `fs/rename` (both making the missing folders, as mkdir -p), `fs/copy`, `fs/remove`, `fs/trash`; `Watch`: `watch/set`,
     `watch/changed` pushed, inotify/kqueue; `Search`: `search/files` on a
     channel; `Process`: `process/which` in the folders given, then on the login shell's PATH (told back),
-    `process/spawn` with stdin/stdout on channels, `process/signal`,
+    `process/spawn` with stdin/stdout on channels (stderr's last 4 KB on request, with `process/exited`), `process/signal`,
     `process/exited`), `Hooks` (a service's way to the loop, timers and
     notifications), `Runtime` (the runtime folder — `$XDG_RUNTIME_DIR/kode`,
     else `/tmp/kode-<uid>`, refused unless the user's only —, the socket, a
@@ -338,7 +341,8 @@ Guidance for AI agents working in this repository.
   `RemoteFolder` (a host's folder as a list model, for Connect to Server's
   picker), `RemoteTree` (a host's folder as a tree for `FileTree`: listed
   as expanded, watched, operations shown at once), `RemoteProcess` (a
-  program on a host, for `LanguageServer`), `Ssh` (ssh's arguments: ControlMaster in
+  program on a host, for `LanguageServer` and `Formatter`; its exit code and
+  stderr kept on request), `Ssh` (ssh's arguments: ControlMaster in
   `~/.ssh/kode`, no forwarding; the probe, install and bridge commands for
   `sh -c`; `~/.ssh/config`'s hosts), `Host` (probe, install by SHA-256,
   bridge; states, retried with backoff once online; `whenOnline()`;

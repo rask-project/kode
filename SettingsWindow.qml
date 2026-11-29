@@ -1171,6 +1171,71 @@ Window {
                 }
             }
 
+            // The table's formatters on the host, found with its servers (Detect above).
+            FormGroup {
+                visible: OpenDocuments.formatters.hostToolsDestination === remotePage.current
+
+                FormRow {
+                    label: qsTr("Formatters")
+                    detail: qsTr("Edit > Format Document runs them on the host, with the project's settings there")
+                    showSeparator: false
+                }
+
+                Repeater {
+                    model: OpenDocuments.formatters.hostToolsDestination === remotePage.current ? OpenDocuments.formatters.hostTools : []
+
+                    delegate: Item {
+                        id: hostFormatterRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool found: modelData.path !== ""
+                        readonly property bool installable: !found && modelData.install !== ""
+                        property bool copied: false
+
+                        Layout.fillWidth: true
+                        implicitHeight: hostFormatterForm.implicitHeight
+
+                        FormRow {
+                            id: hostFormatterForm
+
+                            anchors.fill: parent
+                            label: qsTr("%1 (%2)").arg(hostFormatterRow.modelData.name).arg(hostFormatterRow.modelData.languages)
+                            detail: hostFormatterRow.found ? hostFormatterRow.modelData.path : hostFormatterRow.copied ? qsTr("Copied: paste it in the host’s terminal and run it") : hostFormatterRow.installable ? qsTr("Not found. To install: %1").arg(hostFormatterRow.modelData.install) : qsTr("Not found")
+                            monospaceDetail: hostFormatterRow.found
+                            highlighted: hostFormatterRow.copied
+                            leading: IconImage {
+                                name: hostFormatterRow.copied ? "doc.on.clipboard" : hostFormatterRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                                sourceSize.width: 14
+                                sourceSize.height: 14
+                                color: hostFormatterRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                            }
+                        }
+
+                        TapHandler {
+                            enabled: hostFormatterRow.installable
+                            onLongPressed: {
+                                OpenDocuments.formatters.copyHostInstallCommand(hostFormatterRow.index);
+                                hostFormatterRow.copied = true;
+                                hostFormatterCopiedTimer.restart();
+                            }
+                        }
+
+                        Timer {
+                            id: hostFormatterCopiedTimer
+
+                            interval: 2500
+                            onTriggered: hostFormatterRow.copied = false
+                        }
+
+                        HelpTag {
+                            text: hostFormatterRow.installable ? qsTr("Press and hold to copy “%1”").arg(hostFormatterRow.modelData.install) : ""
+                            delay: 500
+                        }
+                    }
+                }
+            }
+
             // Online for the first time here: what it has.
             Connections {
                 target: remotePage.host

@@ -11,15 +11,24 @@ namespace
 
 constexpr quint64 InputClosed{1U << 0U};
 constexpr quint64 Done{1U << 1U};
+constexpr quint64 KeepErrors{1U << 2U};
 
 } // namespace
 
-RemoteProcess::RemoteProcess(Host &host, const QString &program, const QStringList &arguments, const QString &folder)
+RemoteProcess::RemoteProcess(
+    Host &host,
+    const QString &program,
+    const QStringList &arguments,
+    const QString &folder,
+    bool keepErrors
+)
     : m_destination{host.destination()}
+    , m_flags{keepErrors ? KeepErrors : 0U}
 {
     const QStringList argv{QStringList{program} + arguments};
     host.whenOnline(this, [this, argv, folder](auto connection) {
         if (!connection) {
+            m_errors = connection.error();
             stop();
             return;
         }
@@ -27,8 +36,10 @@ RemoteProcess::RemoteProcess(Host &host, const QString &program, const QStringLi
         m_connection = &link;
         m_stdin = link.openChannel();
         connect(&link, &Connection::notified, this, [this](const QString &method, const QJsonValue &params) {
-            if (method == QLatin1String("process/exited") &&
-                params.toObject().value(QStringLiteral("id")).toInteger() == m_id) {
+            const QJsonObject exited{params.toObject()};
+            if (method == QLatin1String("process/exited") && exited.value(QStringLiteral("id")).toInteger() == m_id) {
+                m_exitCode = exited.value(QStringLiteral("code")).toInteger(-1);
+                m_errors = exited.value(QStringLiteral("stderr")).toString();
                 stop();
             }
         });
@@ -43,6 +54,7 @@ RemoteProcess::RemoteProcess(Host &host, const QString &program, const QStringLi
                 {QStringLiteral("argv"), QJsonArray::fromStringList(argv)},
                 {QStringLiteral("cwd"), folder},
                 {QStringLiteral("stdin"), static_cast<qint64>(m_stdin)},
+                {QStringLiteral("stderr"), (m_flags & KeepErrors) != 0U},
             },
             [self = QPointer<RemoteProcess>{this}, &link](const Connection::Result &result) {
                 if (self != nullptr) {
@@ -68,6 +80,7 @@ RemoteProcess::~RemoteProcess()
 void RemoteProcess::started(Connection &connection, const Connection::Result &result)
 {
     if (!result) {
+        m_errors = result.error().message;
         stop();
         return;
     }

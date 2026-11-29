@@ -16,9 +16,9 @@ namespace kode::remote
 // them in the folders it is given, then on the login shell's PATH (read
 // once; told back), process/spawn starts one —
 // its stdin a channel the client opened, its stdout one of the agent's,
-// stderr dropped —, process/signal stops it; process/exited tells, once its
-// output was all sent. A session's processes are stopped when it ends.
-// Language servers now, builds later.
+// stderr dropped or, asked for, its last 4 KB kept —, process/signal stops
+// it; process/exited tells (with that stderr), once its output was all sent. A session's processes are stopped when it
+// ends. Language servers now, builds later.
 class Process final : public Service
 {
 public:
@@ -38,15 +38,18 @@ public:
 
 private:
     struct Child {
-        // Read from stdout, not sent yet; written to stdin, not taken yet.
+        // Read from stdout, not sent yet; written to stdin, not taken yet;
+        // the end of stderr, when kept.
         std::string output;
         std::string input;
+        std::string errors;
         std::uint64_t session{0U};
         std::uint64_t flags{0U};
         std::int64_t pid{-1};
         std::int64_t status{0};
         Fd stdinPipe;
         Fd stdoutPipe;
+        Fd stderrPipe;
     };
     static constexpr std::uint64_t OutputEnded{1U << 0U};
     static constexpr std::uint64_t InputEnded{1U << 1U};
@@ -55,6 +58,8 @@ private:
     static constexpr std::uint64_t Paused{1U << 3U};
     // Its session is gone: only reaped.
     static constexpr std::uint64_t Orphan{1U << 4U};
+    // Its stderr is kept and told with its exit.
+    static constexpr std::uint64_t KeepErrors{1U << 5U};
 
     void which(yyjson_val *params, Reply reply);
     void spawn(std::uint64_t session, yyjson_val *params, Reply reply, const Channels &channels);
@@ -64,6 +69,7 @@ private:
     [[nodiscard]] std::string find(const std::string &name, const std::vector<std::string> &folders = {});
 
     void readOutput(std::int64_t id);
+    void readErrors(std::int64_t id);
     [[nodiscard]] std::expected<std::optional<std::string>, std::string> pull(std::int64_t id, std::size_t limit);
     void feed(std::int64_t id, std::string_view bytes);
     void endInput(std::int64_t id);

@@ -26,6 +26,8 @@ namespace
 constexpr std::size_t outputLimit{std::size_t{1024} * 1024U};
 // How often an exiting process is asked whether it is done.
 constexpr std::int64_t reapMilliseconds{100};
+// The end of a process's stderr kept, when asked for.
+constexpr std::size_t errorsLimit{4096U};
 // A stopped session's process gets this long after SIGTERM.
 constexpr std::int64_t killMilliseconds{2000};
 constexpr std::string_view pathMarker{"__KODE_PATH__"};
@@ -223,6 +225,7 @@ void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, cons
     yyjson_val *const argv{yyjson_obj_get(params, "argv")};
     const std::optional<std::int64_t> input{json::integer(params, "stdin")};
     const std::string cwd{json::string(params, "cwd").value_or("/")};
+    const bool keepErrors{yyjson_get_bool(yyjson_obj_get(params, "stderr"))};
     if (!yyjson_is_arr(argv) || yyjson_arr_size(argv) == 0U || !input || *input <= 0) {
         reply.error(error::invalidParams, "argv and stdin (the client's channel) are expected.");
         return;
@@ -242,17 +245,24 @@ void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, cons
     }
     std::array<int, 2> in{-1, -1};
     std::array<int, 2> out{-1, -1};
-    if (::pipe(in.data()) != 0 || ::pipe(out.data()) != 0) {
+    std::array<int, 2> err{-1, -1};
+    if (::pipe(in.data()) != 0 || ::pipe(out.data()) != 0 || (keepErrors && ::pipe(err.data()) != 0)) {
         reply.error(error::failed, systemError("Cannot start " + program));
         return;
     }
     Fd childIn{in[0]};
     Fd childOut{out[1]};
+    Fd childErr{err[1]};
     Fd parentIn{in[1]};
     Fd parentOut{out[0]};
+    Fd parentErr{err[0]};
     // Before the fork: the child must not keep its own stdin's other end (it would never see it end). dup2()
-    // clears the flag on the child's 0 and 1.
-    std::ranges::for_each(std::array{in[0], in[1], out[0], out[1]}, [](int fd) { ::fcntl(fd, F_SETFD, FD_CLOEXEC); });
+    // clears the flag on the child's 0, 1 and 2.
+    std::ranges::for_each(std::array{in[0], in[1], out[0], out[1], err[0], err[1]}, [](int fd) {
+        if (fd >= 0) {
+            ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+        }
+    });
     const std::string joinedPath{[this] {
         std::string joined;
         std::ranges::for_each(path(), [&joined](const std::string &folder) {
@@ -265,7 +275,7 @@ void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, cons
         const int null{::open("/dev/null", O_RDWR)};
         ::dup2(childIn.get(), STDIN_FILENO);
         ::dup2(childOut.get(), STDOUT_FILENO);
-        ::dup2(null, STDERR_FILENO);
+        ::dup2(childErr.valid() ? childErr.get() : null, STDERR_FILENO);
         if (::chdir(cwd.c_str()) != 0) {
             ::_exit(EXIT_FAILURE);
         }
@@ -284,21 +294,28 @@ void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, cons
     }
     childIn.reset();
     childOut.reset();
+    childErr.reset();
     static_cast<void>(setNonBlocking(parentIn.get()));
     static_cast<void>(setNonBlocking(parentOut.get()));
+    if (parentErr.valid()) {
+        static_cast<void>(setNonBlocking(parentErr.get()));
+    }
     const std::int64_t id{m_nextId++};
     const int stdoutFd{parentOut.get()};
+    const int stderrFd{parentErr.get()};
     m_children.emplace(
         id,
         Child{
             .output = {},
             .input = {},
+            .errors = {},
             .session = session,
-            .flags = 0U,
+            .flags = keepErrors ? KeepErrors : 0U,
             .pid = pid,
             .status = 0,
             .stdinPipe = std::move(parentIn),
             .stdoutPipe = std::move(parentOut),
+            .stderrPipe = std::move(parentErr),
         }
     );
     const std::uint32_t stdoutChannel{
@@ -316,6 +333,9 @@ void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, cons
         return;
     }
     m_hooks.watch(stdoutFd, POLLIN, [this, id] { readOutput(id); });
+    if (stderrFd >= 0) {
+        m_hooks.watch(stderrFd, POLLIN, [this, id] { readErrors(id); });
+    }
     yyjson_mut_doc *const doc{reply.doc()};
     yyjson_mut_val *const result{yyjson_mut_obj(doc)};
     yyjson_mut_obj_add_int(doc, result, "id", id);
@@ -368,6 +388,34 @@ void Process::readOutput(std::int64_t id)
         child.flags |= Paused;
     }
     m_hooks.pump(child.session);
+}
+
+void Process::readErrors(std::int64_t id)
+{
+    const auto found{m_children.find(id)};
+    if (found == m_children.end() || !found->second.stderrPipe.valid()) {
+        return;
+    }
+    Child &child{found->second};
+    std::array<char, std::size_t{16} * 1024U> chunk{};
+    for (;;) {
+        const ssize_t count{::read(child.stderrPipe.get(), chunk.data(), chunk.size())};
+        if (count < 0 && errno == EINTR) {
+            continue;
+        }
+        if (count < 0) {
+            return;
+        }
+        if (count == 0) {
+            m_hooks.unwatch(child.stderrPipe.get());
+            child.stderrPipe.reset();
+            return;
+        }
+        child.errors.append(chunk.data(), static_cast<std::size_t>(count));
+        if (child.errors.size() > errorsLimit) {
+            child.errors.erase(0, child.errors.size() - errorsLimit);
+        }
+    }
 }
 
 std::expected<std::optional<std::string>, std::string> Process::pull(std::int64_t id, std::size_t limit)
@@ -467,15 +515,25 @@ void Process::finish(std::int64_t id)
     if (found == m_children.end() || (found->second.flags & Exited) == 0U) {
         return;
     }
+    // What it wrote last to stderr, before it ended, is still in the pipe.
+    readErrors(id);
     if ((found->second.flags & Orphan) == 0U) {
-        m_hooks.notify(
-            found->second.session,
-            "process/exited",
-            R"({"id":)" + std::to_string(id) + R"(,"code":)" + std::to_string(found->second.status) + "}"
-        );
+        json::MutDoc doc{json::create()};
+        yyjson_mut_val *const params{yyjson_mut_obj(doc.get())};
+        yyjson_mut_obj_add_int(doc.get(), params, "id", id);
+        yyjson_mut_obj_add_int(doc.get(), params, "code", found->second.status);
+        if ((found->second.flags & KeepErrors) != 0U) {
+            const std::string &errors{found->second.errors};
+            yyjson_mut_obj_add_strncpy(doc.get(), params, "stderr", errors.data(), errors.size());
+        }
+        yyjson_mut_doc_set_root(doc.get(), params);
+        m_hooks.notify(found->second.session, "process/exited", json::write(doc.get()));
     }
     if (found->second.stdinPipe.valid()) {
         m_hooks.unwatch(found->second.stdinPipe.get());
+    }
+    if (found->second.stderrPipe.valid()) {
+        m_hooks.unwatch(found->second.stderrPipe.get());
     }
     m_children.erase(found);
 }
@@ -503,8 +561,12 @@ void Process::sessionClosed(std::uint64_t session)
         if (child.stdinPipe.valid()) {
             m_hooks.unwatch(child.stdinPipe.get());
         }
+        if (child.stderrPipe.valid()) {
+            m_hooks.unwatch(child.stderrPipe.get());
+        }
         child.stdinPipe.reset();
         child.stdoutPipe.reset();
+        child.stderrPipe.reset();
         child.output.clear();
         child.flags |= OutputEnded;
         m_hooks.later(killMilliseconds, [this, id] {

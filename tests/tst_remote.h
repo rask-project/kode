@@ -91,6 +91,11 @@ private slots:
     // With clangd installed: a remote document's error from clangd running
     // on the host (found on the login shell's PATH).
     void remoteClangdReportsAnError();
+    // Format Document on a host: its stderr kept, the table's formatters there, the project's configuration there.
+    void keepsAProgramsErrors();
+    void formatsARemoteDocument();
+    void choosesTheHostsProjectFormatter();
+    void tellsARemoteFormattersError();
     void findsServersInAHostsFolders();
     void installsAKeyOnce();
     void tellsWhySshFailed();

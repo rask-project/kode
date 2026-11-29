@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TextDocument.h"
+#include "remote/RemoteProcess.h"
 
 #include <QByteArray>
 #include <QObject>
@@ -32,6 +33,8 @@ struct Command {
     // Not empty: the text goes to a temporary file of this name, `{temp}`
     // in the arguments, instead of stdin.
     QString tempName;
+    // Not empty: run on this host (its agent), `program` and the folder there.
+    QString destination;
 };
 
 // Formats a document once: its text to the command, the command's output
@@ -62,7 +65,9 @@ private:
     };
 
     void run(Input input);
+    void runOnHost(const QByteArray &bytes);
     void processFinished(qint32 exitCode, QProcess::ExitStatus status);
+    void finishWith(qint32 exitCode, bool normal, QByteArray output, const QByteArray &errors);
     void apply(const QList<TextDocument::Change> &changes);
     void fail(const QString &error);
     [[nodiscard]] bool stale() const noexcept { return (m_flags & Stale) != 0U; }
@@ -71,8 +76,11 @@ private:
     QTimer m_timeout;
     QPointer<Document> m_document;
     std::unique_ptr<QTemporaryDir> m_temp;
+    std::unique_ptr<remote::RemoteProcess> m_remote;
     Command m_command;
     QString m_before;
+    // What the host's process wrote so far.
+    QByteArray m_output;
     quint64 m_flags{0U};
 };
 
