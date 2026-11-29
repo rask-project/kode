@@ -11,7 +11,8 @@ import Rask.Platform
 import Kode
 
 // File > Connect to Server…, as the Finder's and an open panel: a host
-// from ~/.ssh/config, or typed as ssh takes it, reached over SSH (Hosts);
+// from Settings > Remote, then ~/.ssh/config, or typed as ssh takes it,
+// reached over SSH (Hosts; the one already online chosen at first);
 // where it stands, and once online its files (RemoteFolder) under a path
 // bar: a double click (or Return) enters a folder or opens a file in
 // `window`; Open Folder makes the folder in view the window's.
@@ -20,6 +21,10 @@ Popup {
 
     property EditorWindow window: null
     property Host host: null
+    // ~/.ssh/config's, read when the panel opens.
+    property list<string> configuredHosts: []
+    // Settings' first, then ~/.ssh/config's not among them.
+    readonly property list<string> hosts: Preferences.remoteHosts.concat(root.configuredHosts.filter(name => Preferences.remoteHosts.indexOf(name) < 0))
     readonly property bool online: root.host !== null && root.host.state === Host.Online
     readonly property bool busy: root.host !== null && (root.host.state === Host.Connecting || root.host.state === Host.Installing)
     readonly property bool connected: root.host !== null && root.host.destination === hostField.editText.trim() && root.host.state !== Host.Disconnected && root.host.state !== Host.Failed
@@ -77,7 +82,12 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape
     onOpened: {
-        hostField.model = Hosts.configuredHosts();
+        root.configuredHosts = Hosts.configuredHosts();
+        const online = Preferences.remoteHosts.find(name => Hosts.host(name).state === Host.Online);
+        if (online !== undefined)
+            root.host = Hosts.host(online);
+        // The one online, else the last one used, else the first.
+        hostField.currentIndex = Math.max(0, root.hosts.indexOf(root.host?.destination ?? ""));
         hostField.forceActiveFocus();
     }
 
@@ -113,6 +123,7 @@ Popup {
 
                 Layout.fillWidth: true
                 editable: true
+                model: root.hosts
                 Accessible.name: qsTr("Server")
                 onAccepted: root.connectHost()
             }
@@ -241,6 +252,111 @@ Popup {
                         }
                     }
                 }
+            }
+        }
+
+        // Before a host is online: the servers to choose from, framed as the
+        // folder's list will be. A click picks one, a double click connects.
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 300
+            visible: !root.online
+            radius: 6
+            color: Appearance.dark ? "#1e1e1e" : "#ffffff"
+            border.width: 1
+            border.color: Qt.alpha(SystemColors.label, 0.12)
+
+            ListView {
+                id: servers
+
+                anchors.fill: parent
+                anchors.margins: 5
+                clip: true
+                model: root.hosts
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: OverlayScrollBar {}
+
+                delegate: Item {
+                    id: server
+
+                    required property string modelData
+                    required property int index
+                    readonly property bool saved: Preferences.remoteHosts.indexOf(modelData) >= 0
+                    readonly property Host known: saved ? Hosts.host(modelData) : null
+                    readonly property bool emphasized: hostField.editText.trim() === modelData
+
+                    width: ListView.view.width
+                    height: 36
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 5
+                        visible: server.emphasized
+                        color: SystemColors.controlAccent
+                    }
+
+                    IconImage {
+                        id: serverIcon
+
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "server.rack"
+                        sourceSize.width: 18
+                        sourceSize.height: 18
+                        color: server.emphasized ? "white" : SystemColors.secondaryLabel
+                    }
+                    Column {
+                        anchors.left: serverIcon.right
+                        anchors.leftMargin: 8
+                        anchors.right: dot.left
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Label {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: server.modelData
+                            color: server.emphasized ? "white" : SystemColors.label
+                        }
+                        Label {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            font.pointSize: 10
+                            text: server.known === null ? qsTr("In ~/.ssh/config") : server.known.state === Host.Online ? qsTr("Connected") : server.known.state === Host.Disconnected ? qsTr("In Settings > Remote") : server.known.status
+                            color: server.emphasized ? Qt.alpha("white", 0.8) : SystemColors.secondaryLabel
+                        }
+                    }
+                    Rectangle {
+                        id: dot
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 8
+                        height: 8
+                        radius: 4
+                        visible: server.known !== null && server.known.state === Host.Online
+                        color: Appearance.dark ? "#30d158" : "#28cd41"
+                    }
+
+                    TapHandler {
+                        onTapped: hostField.currentIndex = server.index
+                        onDoubleTapped: {
+                            hostField.currentIndex = server.index;
+                            root.connectHost();
+                        }
+                    }
+                }
+            }
+
+            Label {
+                anchors.centerIn: parent
+                width: parent.width - 40
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                visible: servers.count === 0
+                text: qsTr("No servers yet: type one above, as ssh takes it (user@host).")
+                color: SystemColors.secondaryLabel
             }
         }
 
