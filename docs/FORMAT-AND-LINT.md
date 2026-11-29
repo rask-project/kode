@@ -60,44 +60,94 @@ Missing: formatting of any kind, the linter behind a diagnostic (`source`,
 ## 3. The formatters
 
 Kode's table (`src/format/Formatters.cpp`), by syntax, as `LanguageServers`'
-`languages` and `serverGroups`: candidates in order (the first found is
-used), each a program and its arguments, text on stdin, the formatted text
-on stdout. `{file}` is the document's path (formatters look for their
-configuration from it and pick the dialect by its extension). Some take a
-line range (`{first}`, `{last}`, 1-based), for Format Selection and
-formatting the edited lines.
+`languages` and `serverGroups`: candidates in order, each a program and its
+arguments, text on stdin, the formatted text on stdout. Placeholders, each
+replaced inside an argument (never through a shell):
 
-| Languages | Formatter | Command | Range | Install (Mac) |
-|---|---|---|---|---|
-| C, C++, Objective-C(++) | clang-format | `clang-format --assume-filename={file}` | `--lines={first}:{last}` | `brew install clang-format` |
-| QML | qmlformat | `qmlformat {file}`¹ | — | with Qt (`searchFolders`) |
-| Python | ruff, then black | `ruff format --stdin-filename {file} -` · `black -q --stdin-filename {file} -` | ruff: `--range={first}-{last}` | `brew install ruff` |
-| JavaScript, TypeScript, JSON, CSS, HTML, YAML, Markdown | prettier | `prettier --stdin-filepath {file}` | — | `brew install prettier` |
-| Rust | rustfmt | `rustfmt --emit stdout` | — | `rustup component add rustfmt` |
-| Go | gofmt | `gofmt` | — | `brew install go` |
-| Swift | swift-format | `swift-format format --assume-filename {file}` | — | `brew install swift-format` |
-| Bash | shfmt | `shfmt -filename {file}` | — | `brew install shfmt` |
-| Lua | stylua | `stylua --stdin-filepath {file} -` | — | `brew install stylua` |
-| TOML | taplo | `taplo fmt --stdin-filepath {file} -` | — | `brew install taplo` |
-| Terraform | terraform | `terraform fmt -` | — | `brew install hashicorp/tap/terraform` |
-| CMake | gersemi | `gersemi -` | — | `pipx install gersemi` |
-| Java | google-java-format | `google-java-format -` | — | `brew install google-java-format` |
-| Kotlin | ktfmt | `ktfmt -` | — | `brew install ktfmt` |
+- `{file}` — the document's path: formatters look for their configuration
+  from it and pick the dialect by its extension.
+- `{first}`, `{last}` — a line range, 1-based, inclusive, for Format
+  Selection and the edited lines on save; only in the range column.
+- `{config}` — the nearest of the formatter's configuration files, found
+  by Kode from the document's folder up; the argument is left out when
+  there is none.
+- `{temp}` — for a formatter that reads no stdin: the text written to a
+  temporary file of Kode's (outside the project: no watcher sees it), its
+  output still read from stdout.
 
-¹ qmlformat reads a file, not stdin, as far as known: F0 checks it. If it
-cannot read stdin, QML has no table entry and qmlls formats (it uses
-qmlformat itself, with `.qmlformat.ini`).
+Checked in F0 (section 7) by running each one; the versions are those run.
 
-Every row is checked in F0 (flags, stdin, exit codes, the range syntax).
+| Languages | Formatter | Command | Range | Config | Install (Mac) |
+|---|---|---|---|---|---|
+| C, C++, Objective-C(++) | clang-format 19 | `clang-format --assume-filename={file}` | `--lines={first}:{last}` | `.clang-format`, `_clang-format` | `brew install clang-format` |
+| QML | qmlformat 6.12 | `qmlformat -s {config} {temp}` | — | `.qmlformat.ini` | with Qt (`searchFolders`) |
+| Python | ruff 0.17 | `ruff format --stdin-filename {file} -` | `--range={first}-{last}` | `ruff.toml`, `.ruff.toml`, `pyproject.toml` `[tool.ruff]` | `brew install ruff` |
+| Python | black 26 | `black -q --stdin-filename {file} -` | `--line-ranges={first}-{last}` | `pyproject.toml` `[tool.black]` | `pipx install black` |
+| JavaScript, TypeScript, JSON, CSS, HTML, YAML, Markdown | prettier 3.10 | `prettier --stdin-filepath {file}` | — | `.prettierrc*`, `prettier.config.*`, `package.json` `"prettier"` | `brew install prettier` |
+| JavaScript, TypeScript, JSON, CSS | biome 2.6 | `biome format --stdin-file-path={file}` | — | `biome.json`, `biome.jsonc` | `brew install biome` |
+| Swift | swift-format 6.4 | `swift-format format --assume-filename {file} -` | `--lines {first}:{last}` | `.swift-format` | with Xcode (`xcrun --find swift-format`) or `brew install swift-format` |
+| Bash | shfmt 3.14 | `shfmt -filename {file}` | — | `.editorconfig` | `brew install shfmt` |
+| Zsh | shfmt 3.14 | `shfmt -ln zsh -filename {file}` | — | `.editorconfig` | `brew install shfmt` |
+| Lua | stylua 2.6 | `stylua --stdin-filepath {file} -` | — | `stylua.toml`, `.stylua.toml` | `brew install stylua` |
+| TOML | taplo 0.10 | `taplo fmt --stdin-filepath {file} -` | — | `taplo.toml`, `.taplo.toml` | `brew install taplo` |
+| CMake | gersemi 0.29 | `gersemi --stdin-filepath {file} -` | `--line-ranges {first}-{last}` | `.gersemirc` | `pipx install gersemi` |
+| Rust | rustfmt | `rustfmt --emit stdout`² | — | `rustfmt.toml`, `.rustfmt.toml` | `rustup component add rustfmt` |
+| Go | gofmt | `gofmt`² | — | — | `brew install go` |
+| Terraform | terraform | `terraform fmt -`² | — | — | `brew install hashicorp/tap/terraform` |
+| Java | google-java-format | `google-java-format -`² | `--lines {first}:{last}`² | — | `brew install google-java-format` |
+| Kotlin | ktfmt | `ktfmt -`² | — | — | `brew install ktfmt` |
+
+² Not run in F0 (not installed on the Mac it ran on); checked when F1 adds
+the row, or the row waits.
+
+What the runs showed, and the rules that follow:
+
+- **Trust the exit code, never stdout on failure.** black, on a syntax
+  error, exits 123 *and* writes the input back on stdout; every other one
+  exits nonzero (1 or 2; gersemi 123) with the reason on stderr.
+- **stderr is not an error.** taplo logs `INFO … found configuration file`
+  on stderr when it succeeds; swift-format warns there without a `-`. stderr
+  is shown only when the exit code says it failed.
+- **Some format broken code.** clang-format exits 0 on a syntax error and
+  formats what it can; the result is applied as any other (one undo step).
+- **A range may grow.** clang-format's `--lines` formats the whole
+  statements the lines touch (here a whole function body for one line); the
+  edits are whatever it changed.
+- **A bad configuration fails.** clang-format with a broken `.clang-format`
+  exits 1 naming the file and line: shown as is.
+- **qmlformat reads no stdin** (`-` is taken as a file name). It has `-s
+  <file>` (the settings file to use instead of its own lookup): Kode passes
+  the nearest `.qmlformat.ini` and a temporary copy of the text.
+- **prettier refuses an extension it does not know** (exit 2, "No parser
+  could be inferred"): the table maps only the syntaxes it parses.
+- **shfmt reads Zsh** with `-ln zsh` (v3.14), not by the file name.
+- swift-format comes with Xcode: found by `xcrun --find swift-format` when
+  it is not on the search path.
+
+Where a language has two (ruff/black, prettier/biome), the project's
+configuration chooses: the formatter whose configuration file (the Config
+column) is nearest from the document's folder up; with none, the first in
+the table that is installed. `pyproject.toml` counts only with its section.
+The lookup is cached per folder and dropped when a configuration file
+changes.
+
 Linux hosts get each formatter's package by distribution, as the servers do
 (`HostInstall`'s `LinuxPackages`).
 
-Languages without an entry (Dockerfile, Zsh…) fall back to their server's
-formatting. Note that the server's formatting and the table's usually match:
-clangd formats with clang-format's library and the same `.clang-format`.
-The table is there so formatting works without a server, for languages whose
-server does not format (pyright, marksman), and with the same program and
-version CI runs.
+Languages without an entry (Dockerfile…) fall back to their server's
+formatting. What the servers offer (their `initialize` answers in F0):
+
+| Server | Formatting | Range | On type | Code actions |
+|---|---|---|---|---|
+| clangd 19 | yes | yes | `\n` | `quickfix`, `refactor`, `info` |
+| qmlls 6.12 | yes | yes | — | yes (kinds unlisted) |
+| taplo 0.10 (`lsp stdio`) | yes | — | — | — |
+
+The others are surveyed as they are installed. The server's formatting and
+the table's usually match (clangd formats with clang-format's library and
+the same `.clang-format`); the table makes formatting work without a server,
+for servers that do not format (pyright, marksman), and with the program
+and version CI runs.
 
 ---
 
@@ -112,8 +162,8 @@ version CI runs.
   result; a nonzero exit or more than 5 s fails, the first lines of stderr
   told in an alert on the window; nothing is changed.
 - The command is split as a shell would (the custom servers' parser), then
-  `{file}`, `{first}`, `{last}` replaced in each argument (never through a
-  shell).
+  the placeholders of section 3 replaced in each argument. A nonzero exit
+  discards stdout (black echoes the input); stderr is shown only then.
 - Its output is the whole text: a **line diff** (`TextDiff`, Myers; inside a
   changed line, the common prefix and suffix kept) turns it into the edits
   for `replaceEach()`, on a worker (`QPromise`: the text copied once, the
@@ -259,7 +309,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 
 | Stage | Status |
 |---|---|
-| F0 — Survey | ⬜ |
+| F0 — Survey | ✅ (five rows wait for their tools) |
 | F1 — The formatters' table | ⬜ |
 | F2 — Custom formatters and the server's fallback | ⬜ |
 | F3 — Format on save | ⬜ |
@@ -271,7 +321,18 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 
 Each ends with something usable and tested; none depends on a later one.
 
-### F0 — Survey
+### F0 — Survey ✅
+
+Done: clang-format, qmlformat, ruff, black, prettier, biome, swift-format,
+shfmt (Bash and Zsh), stylua, taplo and gersemi run on stdin with a
+configuration file beside the input (each one's options found and used),
+their range options, their exit codes and stderr on a syntax error and on a
+broken configuration; clangd's, qmlls's and taplo's `initialize` answers.
+Section 3 holds the results and the rules they gave (`{config}`, `{temp}`,
+stdout discarded on failure). Not run, the tools not being installed:
+rustfmt, gofmt, terraform, google-java-format, ktfmt; the other servers.
+
+Planned:
 
 Each formatter of section 3 run by hand on a small file with a
 configuration file beside it: stdin and stdout, the flags, the exit code on
@@ -395,9 +456,6 @@ together. Formatting stays the table's.
   everywhere; no per-project choice.
 - Format on save stays, Off by default.
 - Format Document / Format Selection: ⌃⇧I.
+- Where a language has two formatters (ruff/black; prettier/biome), the one
+  whose configuration the project has (section 3), else the first found.
 
-## 10. Open decisions
-
-- Where a language has two formatters (ruff/black; prettier/biome), the
-  first found, or the one whose configuration the project has
-  (`[tool.black]`, `biome.json`).
