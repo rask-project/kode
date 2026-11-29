@@ -56,6 +56,8 @@ set(lsp_sources
     ../src/lsp/LanguageServer.h
     ../src/lsp/LanguageServer.cpp
     ../src/lsp/LanguageServers.h
+    ../src/lsp/HostInstall.h
+    ../src/lsp/HostInstall.cpp
     ../src/lsp/LanguageServers.cpp
     ../src/lsp/Protocol.h
     ../src/lsp/Protocol.cpp

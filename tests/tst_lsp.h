@@ -8,6 +8,8 @@ class TestLsp : public QObject
     Q_OBJECT
 private slots:
     void readsMessagesArrivingInPieces();
+    void tellsAHostsDistribution();
+    void installsForAHostsDistribution();
     void readsSeveralMessagesAtOnce();
     void skipsAMalformedMessage();
     void diagnosticsMoveWithEdits();

@@ -1529,6 +1529,14 @@ void TestRemote::worksOnARealHost()
         qPrintable(QJsonDocument{QJsonArray::fromVariantList(servers.hostServers())}.toJson())
     );
     QVERIFY(pathFor(u"QML"_s).endsWith(u"/qmlls"_s));
+    // Its distribution told, and a command for each server missing there.
+    QVERIFY(!servers.hostDistro().isEmpty());
+    const QVariantList all(servers.hostServers());
+    QVERIFY(std::ranges::all_of(all, [](const QVariant &item) {
+        const QVariantMap server{item.toMap()};
+        return !server.value(u"path"_s).toString().isEmpty() || !server.value(u"install"_s).toString().isEmpty();
+    }));
+    qInfo().noquote() << "Host:" << servers.hostDistro();
 
     // clangd there, with the project's compilation database: an error, then none.
     kode::Document source;

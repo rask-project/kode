@@ -78,6 +78,9 @@ public:
     [[nodiscard]] State state() const noexcept { return static_cast<State>(m_state); }
     [[nodiscard]] QString errorString() const { return m_error; }
     [[nodiscard]] QString platform() const;
+    // "linux", "darwin", and "x86_64", "arm64", once probed.
+    [[nodiscard]] QString os() const { return m_os; }
+    [[nodiscard]] QString arch() const { return m_arch; }
     [[nodiscard]] QString user() const;
     [[nodiscard]] QString status() const;
     // The private key offered from the next connection on.

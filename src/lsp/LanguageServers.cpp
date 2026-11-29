@@ -1,9 +1,11 @@
 #include "LanguageServers.h"
 
+#include "remote/Files.h"
 #include "remote/Hosts.h"
 #include "remote/Ssh.h"
 
 #include "Document.h"
+#include "HostInstall.h"
 #include "LanguageServer.h"
 #include "SemanticTokens.h"
 #include "TextBuffer.h"
@@ -103,43 +105,186 @@ constexpr std::array languages{
     Language{.syntax = "TOML"_L1, .id = "toml"_L1, .servers = toml},
 };
 
-// The languages' names in Settings, by their servers, and how to install one.
+// The languages' names in Settings, by their servers, and how to install one:
+// on this Mac (Homebrew), and on a Linux host by its distribution (HostInstall).
 struct ServerGroup {
     QLatin1StringView languages;
     std::span<const Candidate> servers;
     QLatin1StringView install;
+    LinuxPackages linux;
 };
 
 constexpr std::array serverGroups{
-    ServerGroup{.languages = "C, C++, Objective-C"_L1, .servers = clang, .install = "brew install llvm"_L1},
-    ServerGroup{.languages = "Python"_L1, .servers = python, .install = "brew install basedpyright"_L1},
-    ServerGroup{.languages = "Rust"_L1, .servers = rust, .install = "brew install rust-analyzer"_L1},
-    ServerGroup{.languages = "Go"_L1, .servers = go, .install = "brew install gopls"_L1},
+    ServerGroup{
+        .languages = "C, C++, Objective-C"_L1,
+        .servers = clang,
+        .install = "brew install llvm"_L1,
+        .linux =
+            LinuxPackages{
+                .debian = "clangd"_L1,
+                .fedora = "clang-tools-extra"_L1,
+                .arch = "clang"_L1,
+                .suse = "clang-tools"_L1,
+                .alpine = "clang-extra-tools"_L1
+            },
+    },
+    ServerGroup{
+        .languages = "Python"_L1,
+        .servers = python,
+        .install = "brew install basedpyright"_L1,
+        .linux =
+            LinuxPackages{
+                .debian = "python3-pylsp"_L1,
+                .fedora = "python3-lsp-server"_L1,
+                .arch = "python-lsp-server"_L1,
+                .suse = "python3-python-lsp-server"_L1,
+                .alpine = "py3-lsp-server"_L1,
+                .any = "pipx install basedpyright"_L1
+            },
+    },
+    ServerGroup{
+        .languages = "Rust"_L1,
+        .servers = rust,
+        .install = "brew install rust-analyzer"_L1,
+        .linux =
+            LinuxPackages{
+                .fedora = "rust-analyzer"_L1,
+                .arch = "rust-analyzer"_L1,
+                .alpine = "rust-analyzer"_L1,
+                .any = "rustup component add rust-analyzer"_L1
+            },
+    },
+    ServerGroup{
+        .languages = "Go"_L1,
+        .servers = go,
+        .install = "brew install gopls"_L1,
+        .linux =
+            LinuxPackages{
+                .debian = "gopls"_L1,
+                .fedora = "golang-x-tools-gopls"_L1,
+                .arch = "gopls"_L1,
+                .alpine = "gopls"_L1,
+                .any = "go install golang.org/x/tools/gopls@latest"_L1
+            },
+    },
     ServerGroup{
         .languages = "JavaScript, TypeScript"_L1,
         .servers = typescript,
-        .install = "brew install typescript-language-server"_L1
+        .install = "brew install typescript-language-server"_L1,
+        .linux =
+            LinuxPackages{
+                .arch = "typescript-language-server"_L1,
+                .any = "npm install -g typescript-language-server typescript"_L1
+            },
     },
-    ServerGroup{.languages = "QML"_L1, .servers = qml, .install = "brew install qt"_L1},
+    ServerGroup{
+        .languages = "QML"_L1,
+        .servers = qml,
+        .install = "brew install qt"_L1,
+        .linux =
+            LinuxPackages{
+                .debian = "qt6-declarative-dev-tools"_L1,
+                .fedora = "qt6-qtdeclarative-devel"_L1,
+                .arch = "qt6-declarative"_L1,
+                .alpine = "qt6-qtdeclarative-dev"_L1,
+                .any = "# qmlls comes with Qt 6 (the Qt installer's <version>/gcc_64/bin): add that folder above"_L1
+            },
+    },
     // Comes with Xcode's command-line tools.
-    ServerGroup{.languages = "Swift"_L1, .servers = swift, .install = "xcode-select --install"_L1},
-    ServerGroup{.languages = "Bash, Zsh"_L1, .servers = shell, .install = "brew install bash-language-server"_L1},
-    ServerGroup{.languages = "Lua"_L1, .servers = lua, .install = "brew install lua-language-server"_L1},
-    ServerGroup{.languages = "Java"_L1, .servers = java, .install = "brew install jdtls"_L1},
-    ServerGroup{.languages = "Kotlin"_L1, .servers = kotlin, .install = "brew install --cask kotlin-lsp"_L1},
-    ServerGroup{.languages = "YAML"_L1, .servers = yaml, .install = "brew install yaml-language-server"_L1},
-    ServerGroup{.languages = "JSON"_L1, .servers = json, .install = "brew install vscode-langservers-extracted"_L1},
-    ServerGroup{.languages = "HTML"_L1, .servers = html, .install = "brew install vscode-langservers-extracted"_L1},
-    ServerGroup{.languages = "CSS"_L1, .servers = css, .install = "brew install vscode-langservers-extracted"_L1},
-    ServerGroup{.languages = "Markdown"_L1, .servers = markdown, .install = "brew install marksman"_L1},
-    ServerGroup{.languages = "CMake"_L1, .servers = cmake, .install = "brew install neocmakelsp"_L1},
+    ServerGroup{
+        .languages = "Swift"_L1,
+        .servers = swift,
+        .install = "xcode-select --install"_L1,
+        .linux = LinuxPackages{.any = "# sourcekit-lsp comes with Swift: https://www.swift.org/install/linux/"_L1},
+    },
+    ServerGroup{
+        .languages = "Bash, Zsh"_L1,
+        .servers = shell,
+        .install = "brew install bash-language-server"_L1,
+        .linux = LinuxPackages{.arch = "bash-language-server"_L1, .any = "npm install -g bash-language-server"_L1},
+    },
+    ServerGroup{
+        .languages = "Lua"_L1,
+        .servers = lua,
+        .install = "brew install lua-language-server"_L1,
+        .linux =
+            LinuxPackages{
+                .arch = "lua-language-server"_L1,
+                .alpine = "lua-language-server"_L1,
+                .any = "# lua-language-server: https://github.com/LuaLS/lua-language-server/releases"_L1
+            },
+    },
+    ServerGroup{
+        .languages = "Java"_L1,
+        .servers = java,
+        .install = "brew install jdtls"_L1,
+        .linux = LinuxPackages{.any = "# jdtls: https://download.eclipse.org/jdtls/milestones/"_L1},
+    },
+    ServerGroup{
+        .languages = "Kotlin"_L1,
+        .servers = kotlin,
+        .install = "brew install --cask kotlin-lsp"_L1,
+        .linux = LinuxPackages{.any = "# kotlin-lsp: https://github.com/Kotlin/kotlin-lsp/releases"_L1},
+    },
+    ServerGroup{
+        .languages = "YAML"_L1,
+        .servers = yaml,
+        .install = "brew install yaml-language-server"_L1,
+        .linux = LinuxPackages{.arch = "yaml-language-server"_L1, .any = "npm install -g yaml-language-server"_L1},
+    },
+    ServerGroup{
+        .languages = "JSON"_L1,
+        .servers = json,
+        .install = "brew install vscode-langservers-extracted"_L1,
+        .linux = LinuxPackages{.any = "npm install -g vscode-langservers-extracted"_L1},
+    },
+    ServerGroup{
+        .languages = "HTML"_L1,
+        .servers = html,
+        .install = "brew install vscode-langservers-extracted"_L1,
+        .linux = LinuxPackages{.any = "npm install -g vscode-langservers-extracted"_L1},
+    },
+    ServerGroup{
+        .languages = "CSS"_L1,
+        .servers = css,
+        .install = "brew install vscode-langservers-extracted"_L1,
+        .linux = LinuxPackages{.any = "npm install -g vscode-langservers-extracted"_L1},
+    },
+    ServerGroup{
+        .languages = "Markdown"_L1,
+        .servers = markdown,
+        .install = "brew install marksman"_L1,
+        .linux =
+            LinuxPackages{
+                .any =
+                    "mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/marksman https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-{arch} && chmod +x ~/.local/bin/marksman"_L1
+            },
+    },
+    ServerGroup{
+        .languages = "CMake"_L1,
+        .servers = cmake,
+        .install = "brew install neocmakelsp"_L1,
+        .linux = LinuxPackages{.any = "cargo install neocmakelsp"_L1},
+    },
     ServerGroup{
         .languages = "Dockerfile"_L1,
         .servers = dockerfile,
-        .install = "brew install dockerfile-language-server"_L1
+        .install = "brew install dockerfile-language-server"_L1,
+        .linux = LinuxPackages{.any = "npm install -g dockerfile-language-server-nodejs"_L1},
     },
-    ServerGroup{.languages = "Terraform"_L1, .servers = terraform, .install = "brew install terraform-ls"_L1},
-    ServerGroup{.languages = "TOML"_L1, .servers = toml, .install = "brew install taplo"_L1},
+    ServerGroup{
+        .languages = "Terraform"_L1,
+        .servers = terraform,
+        .install = "brew install terraform-ls"_L1,
+        .linux = LinuxPackages{.any = "go install github.com/hashicorp/terraform-ls@latest"_L1},
+    },
+    ServerGroup{
+        .languages = "TOML"_L1,
+        .servers = toml,
+        .install = "brew install taplo"_L1,
+        .linux =
+            LinuxPackages{.arch = "taplo-cli"_L1, .alpine = "taplo"_L1, .any = "cargo install taplo-cli --locked"_L1},
+    },
 };
 
 // The programs a group (or groups) looks for, each once.
@@ -458,7 +603,9 @@ void LanguageServers::setHostFolders(const QVariantMap &folders)
 
 QStringList LanguageServers::foldersOn(const QString &destination) const
 {
-    return m_hostFolders.value(destination).toStringList();
+    // Then where distributions put Qt's tools (qmlls), off the PATH.
+    return m_hostFolders.value(destination).toStringList() +
+           QStringList{u"/usr/lib/qt6/bin"_s, u"/usr/lib64/qt6/bin"_s};
 }
 
 void LanguageServers::detectOnHost(const QString &destination)
@@ -480,7 +627,7 @@ void LanguageServers::detectOnHost(const QString &destination)
             return;
         }
         if (!connection) {
-            self->hostServersFound(destination, {});
+            self->hostServersFound(destination, {}, {});
             return;
         }
         connection->get().request(
@@ -488,19 +635,41 @@ void LanguageServers::detectOnHost(const QString &destination)
             {{u"names"_s, QJsonArray::fromStringList(names)}, {u"folders"_s, QJsonArray::fromStringList(folders)}},
             [self, destination](const remote::Connection::Result &which) {
                 if (self != nullptr) {
-                    self->hostServersFound(destination, which ? which->toObject() : QJsonObject{});
+                    self->readOsRelease(destination, which ? which->toObject() : QJsonObject{});
                 }
             }
         );
     });
 }
 
-void LanguageServers::hostServersFound(const QString &destination, const QJsonObject &result)
+void LanguageServers::readOsRelease(const QString &destination, const QJsonObject &found)
+{
+    remote::Host *const host{remote::Hosts::shared().host(destination)};
+    remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
+    if (connection == nullptr || host->os() != u"linux"_s) {
+        hostServersFound(destination, found, {});
+        return;
+    }
+    const QPointer<LanguageServers> self{this};
+    // Which distribution, for its package manager: a missing file tells nothing.
+    remote::files::read(*connection, u"/etc/os-release"_s, [self, destination, found](auto read) {
+        if (self != nullptr) {
+            self->hostServersFound(destination, found, read ? QByteArrayView{read->bytes} : QByteArrayView{});
+        }
+    });
+}
+
+void LanguageServers::hostServersFound(const QString &destination, const QJsonObject &result, QByteArrayView osRelease)
 {
     if (destination != m_hostServersDestination) {
         return;
     }
     m_flags &= ~DetectingOnHost;
+    const remote::Host *const host{remote::Hosts::shared().host(destination)};
+    const bool mac{host != nullptr && host->os() == u"darwin"_s};
+    const QString machine{host != nullptr ? host->arch() : QString{}};
+    const Distro distro{distroOf(osRelease)};
+    m_hostDistro = mac ? u"macOS (Homebrew)"_s : distroName(distro);
     const QJsonObject found{result.value(u"found"_s).toObject()};
     m_hostServers.clear();
     for (const ServerGroup &group : serverGroups) {
@@ -510,6 +679,7 @@ void LanguageServers::hostServersFound(const QString &destination, const QJsonOb
             {u"languages"_s, QString{group.languages}},
             {u"path"_s, first == names.cend() ? QString{} : found.value(*first).toString()},
             {u"servers"_s, names.join(u", "_s)},
+            {u"install"_s, mac ? QString{group.install} : installCommand(group.linux, distro, machine)},
         });
     }
     m_hostPath.clear();
@@ -517,6 +687,13 @@ void LanguageServers::hostServersFound(const QString &destination, const QJsonOb
         m_hostPath.append(folder.toString());
     });
     emit hostServersChanged();
+}
+
+void LanguageServers::copyHostInstallCommand(qint32 index) const
+{
+    if (index >= 0 && index < m_hostServers.size()) {
+        QGuiApplication::clipboard()->setText(m_hostServers.at(index).toMap().value(u"install"_s).toString());
+    }
 }
 
 void LanguageServers::setClangdThreads(qint32 threads)

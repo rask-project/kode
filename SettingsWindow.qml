@@ -935,7 +935,7 @@ Window {
 
                 FormRow {
                     label: qsTr("Servers on the host")
-                    detail: remotePage.detected && OpenDocuments.languageServers.detectingOnHost ? qsTr("Looking on %1…").arg(remotePage.current) : remotePage.detected ? qsTr("Each language’s first one found") : qsTr("Connects to the host and looks for each language’s server")
+                    detail: remotePage.detected && OpenDocuments.languageServers.detectingOnHost ? qsTr("Looking on %1…").arg(remotePage.current) : remotePage.detected ? (OpenDocuments.languageServers.hostDistro !== "" ? qsTr("Each language’s first one found; to install one there, for %1, press and hold it").arg(OpenDocuments.languageServers.hostDistro) : qsTr("Each language’s first one found")) : qsTr("Connects to the host and looks for each language’s server")
                     showSeparator: false
 
                     Button {
@@ -949,20 +949,54 @@ Window {
                 Repeater {
                     model: remotePage.detected ? OpenDocuments.languageServers.hostServers : []
 
-                    delegate: FormRow {
+                    // As the Mac's: press and hold a missing one for its command there.
+                    delegate: Item {
                         id: hostServerRow
 
                         required property var modelData
+                        required property int index
                         readonly property bool found: modelData.path !== ""
+                        readonly property bool installable: !found && modelData.install !== ""
+                        property bool copied: false
 
-                        label: modelData.languages
-                        detail: found ? modelData.path : qsTr("Not found (looked for %1)").arg(modelData.servers)
-                        monospaceDetail: found
-                        leading: IconImage {
-                            name: hostServerRow.found ? "checkmark.circle.fill" : "xmark.circle"
-                            sourceSize.width: 14
-                            sourceSize.height: 14
-                            color: hostServerRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                        Layout.fillWidth: true
+                        implicitHeight: hostServerForm.implicitHeight
+
+                        FormRow {
+                            id: hostServerForm
+
+                            anchors.fill: parent
+                            label: hostServerRow.modelData.languages
+                            detail: hostServerRow.found ? hostServerRow.modelData.path : hostServerRow.copied ? qsTr("Copied: paste it in the host’s terminal and run it") : hostServerRow.installable ? qsTr("Not found. To install: %1").arg(hostServerRow.modelData.install) : qsTr("Not found (looked for %1)").arg(hostServerRow.modelData.servers)
+                            monospaceDetail: hostServerRow.found
+                            highlighted: hostServerRow.copied
+                            leading: IconImage {
+                                name: hostServerRow.copied ? "doc.on.clipboard" : hostServerRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                                sourceSize.width: 14
+                                sourceSize.height: 14
+                                color: hostServerRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                            }
+                        }
+
+                        TapHandler {
+                            enabled: hostServerRow.installable
+                            onLongPressed: {
+                                OpenDocuments.languageServers.copyHostInstallCommand(hostServerRow.index);
+                                hostServerRow.copied = true;
+                                hostCopiedTimer.restart();
+                            }
+                        }
+
+                        Timer {
+                            id: hostCopiedTimer
+
+                            interval: 2500
+                            onTriggered: hostServerRow.copied = false
+                        }
+
+                        HelpTag {
+                            text: hostServerRow.installable ? qsTr("Press and hold to copy “%1”").arg(hostServerRow.modelData.install) : ""
+                            delay: 500
                         }
                     }
                 }

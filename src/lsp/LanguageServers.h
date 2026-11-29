@@ -69,10 +69,13 @@ class LanguageServers : public QObject
     // Each host's folders searched before its login shell's PATH: {destination: [folder…]}.
     Q_PROPERTY(QVariantMap hostFolders READ hostFolders WRITE setHostFolders NOTIFY settingsChanged)
     // What detectOnHost() found last, on `hostServersDestination`: `servers`'
-    // shape without `install`; `hostPath`: that host's login shell's PATH.
+    // shape, `install` for that host (its distribution's package manager, by
+    // its /etc/os-release: `hostDistro`); `hostPath`: its login shell's PATH.
     Q_PROPERTY(QString hostServersDestination READ hostServersDestination NOTIFY hostServersChanged)
     Q_PROPERTY(QVariantList hostServers READ hostServers NOTIFY hostServersChanged)
     Q_PROPERTY(QStringList hostPath READ hostPath NOTIFY hostServersChanged)
+    // "Debian/Ubuntu (apt)"…, or "macOS (Homebrew)"; empty when not told.
+    Q_PROPERTY(QString hostDistro READ hostDistro NOTIFY hostServersChanged)
     Q_PROPERTY(bool detectingOnHost READ detectingOnHost NOTIFY hostServersChanged)
 public:
     explicit LanguageServers(QObject *parent = nullptr);
@@ -99,6 +102,7 @@ public:
     [[nodiscard]] QString hostServersDestination() const { return m_hostServersDestination; }
     [[nodiscard]] QVariantList hostServers() const { return m_hostServers; }
     [[nodiscard]] QStringList hostPath() const { return m_hostPath; }
+    [[nodiscard]] QString hostDistro() const { return m_hostDistro; }
     [[nodiscard]] bool detectingOnHost() const noexcept { return (m_flags & DetectingOnHost) != 0U; }
     // Reads the shell's PATH again (a server installed since), then looks for the servers.
     Q_INVOKABLE void detect();
@@ -106,6 +110,8 @@ public:
     Q_INVOKABLE void detectOnHost(const QString &destination);
     // Puts the `index`th group's install command on the clipboard.
     Q_INVOKABLE static void copyInstallCommand(qint32 index);
+    // hostServers' `install` of row `index`, to paste in the host's terminal.
+    Q_INVOKABLE void copyHostInstallCommand(qint32 index) const;
 
     // Where the symbol at `position` is defined; locationsFound() with the
     // ticket returned (0: no server to ask).
@@ -173,9 +179,12 @@ private:
     // A document on a host: its server found there (process/which) and its
     // root (the nearest folder with a .git), then started there.
     void bindRemote(Entry &entry);
-    // The folders searched first on `destination`.
+    // The folders searched first on `destination`: the user's, then Qt's of the distributions.
     [[nodiscard]] QStringList foldersOn(const QString &destination) const;
-    void hostServersFound(const QString &destination, const QJsonObject &result);
+    // After process/which on `destination`: its /etc/os-release, on Linux.
+    void readOsRelease(const QString &destination, const QJsonObject &found);
+    // `osRelease`: the host's /etc/os-release (none on macOS).
+    void hostServersFound(const QString &destination, const QJsonObject &result, QByteArrayView osRelease);
     void startRemote(
         const Document *document,
         const QString &destination,
@@ -259,6 +268,7 @@ private:
     QVariantList m_hostServers;
     QStringList m_hostPath;
     QString m_hostServersDestination;
+    QString m_hostDistro;
     // The login shell's PATH; empty until it is known.
     QString m_shellPath;
     std::function<Document *(const QUrl &)> m_opener;

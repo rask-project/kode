@@ -373,8 +373,13 @@ Guidance for AI agents working in this repository.
   `~/.ssh`, kept in `Preferences.remoteIdentities` and bound to
   `Hosts.identities`; Install Key), its folders searched for language
   servers before its PATH (`Preferences.remoteServerFolders`, bound to
-  `LanguageServers.hostFolders`) and the servers found there
-  (`detectOnHost()`, automatic once it is online).
+  `LanguageServers.hostFolders`; then `/usr/lib/qt6/bin`,
+  `/usr/lib64/qt6/bin`, where distributions put qmlls) and the servers found
+  there (`detectOnHost()`, automatic once it is online), a missing one's
+  install command for that host (press and hold to copy): its distribution
+  read from `/etc/os-release` (`src/lsp/HostInstall`: apt, dnf, pacman,
+  zypper, apk by ID, else ID_LIKE; the distribution's package, else npm,
+  pipx, cargo, go, rustup or a release's download), Homebrew on a Mac.
 - `bin/kode` — the `kode` command, as VS Code's `code` (bundled in
   `Contents/Resources/bin`, linked into `/usr/local/bin` from Settings):
   `open -a` for existing paths (the running Kode, no second instance), a
