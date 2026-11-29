@@ -43,7 +43,6 @@ jobs:
           arch: clang_64
           aqtversion: ${{ env.AQT_VERSION }}
           cache: true
-      - run: pipx install clang-format==19.1.6
       - run: QMLFORMAT="$QT_ROOT_DIR/bin/qmlformat" tools/format-code.sh --check
 
   macos:

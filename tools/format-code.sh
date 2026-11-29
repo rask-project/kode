@@ -9,8 +9,9 @@
 #   FILE...    only these files
 #
 # Tools: CLANG_FORMAT and QMLFORMAT override them; otherwise clang-format is
-# taken from PATH and qmlformat from PATH or the Qt kit (the build's
-# CMAKE_PREFIX_PATH, then /opt/Qt/*/macos/bin).
+# the version below (CI's too): the one on PATH if it is that version, else
+# installed once into build/tools/ (python3 -m venv, pip); qmlformat from
+# PATH or the Qt kit (the build's CMAKE_PREFIX_PATH, then /opt/Qt/*/macos/bin).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -62,9 +63,31 @@ find_qmlformat() {
     done
 }
 
-CLANG_FORMAT="${CLANG_FORMAT:-clang-format}"
-if ! command -v "$CLANG_FORMAT" >/dev/null 2>&1; then
-    echo "format-code.sh: $CLANG_FORMAT not found (brew install clang-format, or set CLANG_FORMAT)" >&2
+# Another version formats differently: every machine and CI use this one.
+CLANG_FORMAT_VERSION=19.1.6
+
+find_clang_format() {
+    if [[ -n "${CLANG_FORMAT:-}" ]]; then
+        echo "$CLANG_FORMAT"
+        return
+    fi
+    if command -v clang-format >/dev/null 2>&1 &&
+        clang-format --version | grep -q "version $CLANG_FORMAT_VERSION\b"; then
+        command -v clang-format
+        return
+    fi
+    local venv="build/tools/clang-format-$CLANG_FORMAT_VERSION"
+    if [[ ! -x "$venv/bin/clang-format" ]]; then
+        echo "format-code.sh: installing clang-format $CLANG_FORMAT_VERSION into $venv" >&2
+        python3 -m venv "$venv" >&2 &&
+            "$venv/bin/pip" install --quiet --disable-pip-version-check "clang-format==$CLANG_FORMAT_VERSION" >&2 ||
+            return 1
+    fi
+    echo "$venv/bin/clang-format"
+}
+
+if ! CLANG_FORMAT="$(find_clang_format)" || ! command -v "$CLANG_FORMAT" >/dev/null 2>&1; then
+    echo "format-code.sh: clang-format $CLANG_FORMAT_VERSION not found and could not be installed (set CLANG_FORMAT)" >&2
     exit 127
 fi
 QMLFORMAT_BIN="$(find_qmlformat)"

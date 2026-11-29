@@ -783,7 +783,8 @@ Qt Creator opens the project directly with the matching kit.
 - **Run `tools/format-code.sh` after every change**, before building or
   committing. It formats C++ and Objective-C++ (`.cpp`, `.h`, `.mm`) with
   clang-format (`.clang-format`: LLVM-based, 120 columns, 4 spaces, never
-  tabs) and QML with qmlformat (`.qmlformat.ini`).
+  tabs; the version pinned in the script, CI's too: the one on PATH when it
+  matches, else installed once into `build/tools/`) and QML with qmlformat (`.qmlformat.ini`).
 - `tools/format-code.sh --check` changes nothing and exits 1 listing the
   files that need formatting; `--changed` limits it to files changed against
   HEAD.
