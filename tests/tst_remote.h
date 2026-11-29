@@ -92,6 +92,7 @@ private slots:
     void remoteClangdReportsAnError();
     void findsServersInAHostsFolders();
     void installsAKeyOnce();
+    void tellsWhySshFailed();
     void sharesOneHostsWithQml();
     void offersTheKeyChosen();
     void forgetsAPromptWhoseSshWent();

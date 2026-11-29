@@ -234,14 +234,11 @@ void Host::probe()
 
 QString Host::sshError()
 {
-    QStringList lines{QString::fromUtf8(m_ssh.readAllStandardError()).split(u'\n')};
-    lines.removeIf([](const QString &line) {
-        return line.trimmed().isEmpty() || line.startsWith(QLatin1String("Warning: Permanently added"));
-    });
-    if (lines.isEmpty()) {
+    const QString reason{ssh::failureReason(QString::fromUtf8(m_ssh.readAllStandardError()))};
+    if (reason.isEmpty()) {
         return tr("ssh could not reach “%1” (exit code %2).").arg(m_destination).arg(m_ssh.exitCode());
     }
-    return lines.join(u'\n').trimmed();
+    return reason;
 }
 
 void Host::probed()

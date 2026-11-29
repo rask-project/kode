@@ -219,6 +219,19 @@ std::optional<Probe> parseProbe(QByteArrayView output)
     return probe;
 }
 
+QString failureReason(const QString &output)
+{
+    QStringList lines{output.split(u'\n')};
+    lines.removeIf([](const QString &line) {
+        return line.trimmed().isEmpty() || line.startsWith(QLatin1String("Warning: Permanently added"));
+    });
+    if (lines.isEmpty()) {
+        return {};
+    }
+    static const QRegularExpression destination{QStringLiteral(R"(^\S+@\S+: )")};
+    return lines.last().trimmed().remove(destination);
+}
+
 bool isTransient(const QString &error)
 {
     static const QStringList transient{

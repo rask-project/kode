@@ -1336,6 +1336,25 @@ void TestRemote::installsAKeyOnce()
     QCOMPARE(QFileInfo{keys}.permissions() & (QFile::ReadOther | QFile::ReadGroup), QFile::Permissions{});
 }
 
+void TestRemote::tellsWhySshFailed()
+{
+    QCOMPARE(
+        kode::remote::ssh::failureReason(QStringLiteral("Permission denied, please try again.\r\n"
+                                                        "Permission denied, please try again.\r\n"
+                                                        "me@192.168.0.200: Permission denied (publickey,password).\r\n")
+        ),
+        QStringLiteral("Permission denied (publickey,password).")
+    );
+    QCOMPARE(
+        kode::remote::ssh::failureReason(
+            QStringLiteral("Warning: Permanently added 'box' (ED25519) to the list of known hosts.\n"
+                           "ssh: connect to host box port 22: Connection refused\n\n")
+        ),
+        QStringLiteral("ssh: connect to host box port 22: Connection refused")
+    );
+    QVERIFY(kode::remote::ssh::failureReason(QStringLiteral("\n \n")).isEmpty());
+}
+
 void TestRemote::sharesOneHostsWithQml()
 {
     // As the module's generated registration does.

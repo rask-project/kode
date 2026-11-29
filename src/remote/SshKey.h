@@ -76,6 +76,7 @@ private:
     void finished(qint32 exitCode, QProcess::ExitStatus status);
     void copy();
     void checked(Step step, bool ok);
+    [[nodiscard]] QString failedCopy(const QString &reason) const;
     void set(State state, const QString &message);
     void readKeys();
 

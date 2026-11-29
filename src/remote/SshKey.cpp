@@ -61,6 +61,12 @@ void SshKey::setKey(const QString &key)
     }
     m_key = key;
     emit keysChanged();
+    // A check under way is of the key before: its answer would be told of this one.
+    if (static_cast<Step>(m_step) == Step::Checking) {
+        m_step = static_cast<qint64>(Step::None);
+        m_process.kill();
+        m_process.waitForFinished(1000);
+    }
     if (m_process.state() == QProcess::NotRunning) {
         check();
     }
@@ -171,7 +177,7 @@ void SshKey::finished(qint32 exitCode, QProcess::ExitStatus status)
             readKeys();
             copy();
         } else {
-            set(State::NoKey, tr("ssh-keygen failed: %1").arg(output));
+            set(State::NoKey, tr("ssh-keygen failed: %1").arg(ssh::failureReason(output)));
         }
         return;
     case Step::Copying:
@@ -179,7 +185,7 @@ void SshKey::finished(qint32 exitCode, QProcess::ExitStatus status)
             set(State::Checking, tr("Checking…"));
             run(Step::Verifying, QStringLiteral("/usr/bin/ssh"), ssh::keyCheckArguments(m_destination, key()));
         } else {
-            set(State::NoKey, tr("The key could not be added: %1").arg(output));
+            set(State::NoKey, failedCopy(ssh::failureReason(output)));
         }
         return;
     case Step::Checking:
@@ -189,6 +195,14 @@ void SshKey::finished(qint32 exitCode, QProcess::ExitStatus status)
     case Step::None:
         return;
     }
+}
+
+QString SshKey::failedCopy(const QString &reason) const
+{
+    if (reason.startsWith(QLatin1String("Permission denied"))) {
+        return tr("The key was not added: “%1” did not take the password.").arg(m_destination);
+    }
+    return reason.isEmpty() ? tr("The key could not be added.") : tr("The key could not be added: %1").arg(reason);
 }
 
 void SshKey::checked(Step step, bool ok)

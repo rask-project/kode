@@ -56,6 +56,10 @@ namespace kode::remote::ssh
 // `identity` (only that one): no password asked, no master connection reused.
 [[nodiscard]] QStringList keyCheckArguments(const QString &destination, const QString &identity);
 
+// The line of ssh's output (stderr) that tells why it failed, for one line
+// of UI: it repeats its tries and ends with the reason, "user@host: " dropped.
+[[nodiscard]] QString failureReason(const QString &output);
+
 struct Probe {
     // "linux", "darwin"…
     QString os;
