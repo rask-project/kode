@@ -71,6 +71,8 @@ replaced inside an argument (never through a shell):
 - `{config}` — the nearest of the formatter's configuration files, found
   by Kode from the document's folder up; the argument is left out when
   there is none.
+- `{edition}` — rustfmt only: the nearest `Cargo.toml`'s `edition`, as
+  `cargo fmt` passes it (the argument left out without one).
 - `{temp}` — for a formatter that reads no stdin: the text written to a
   temporary file of Kode's (outside the project: no watcher sees it), its
   output still read from stdout.
@@ -91,14 +93,11 @@ Checked in F0 (section 7) by running each one; the versions are those run.
 | Lua | stylua 2.6 | `stylua --stdin-filepath {file} -` | — | `stylua.toml`, `.stylua.toml` | `brew install stylua` |
 | TOML | taplo 0.10 | `taplo fmt --stdin-filepath {file} -` | — | `taplo.toml`, `.taplo.toml` | `brew install taplo` |
 | CMake | gersemi 0.29 | `gersemi --stdin-filepath {file} -` | `--line-ranges {first}-{last}` | `.gersemirc` | `pipx install gersemi` |
-| Rust | rustfmt | `rustfmt --emit stdout`² | — | `rustfmt.toml`, `.rustfmt.toml` | `rustup component add rustfmt` |
-| Go | gofmt | `gofmt`² | — | — | `brew install go` |
-| Terraform | terraform | `terraform fmt -`² | — | — | `brew install hashicorp/tap/terraform` |
-| Java | google-java-format | `google-java-format -`² | `--lines {first}:{last}`² | — | `brew install google-java-format` |
-| Kotlin | ktfmt | `ktfmt -`² | — | — | `brew install ktfmt` |
-
-² Not run in F0 (not installed on the Mac it ran on); checked when F1 adds
-the row, or the row waits.
+| Rust | rustfmt 1.11 | `rustfmt --edition {edition}` | — | `rustfmt.toml`, `.rustfmt.toml` | `brew install rust` or `rustup component add rustfmt` |
+| Go | gofmt (Go 1.26) | `gofmt` | — | — | `brew install go` |
+| Terraform | terraform 1.17 | `terraform fmt -no-color -` | — | — | `brew install hashicorp/tap/terraform` |
+| Java | google-java-format | `google-java-format -` | `--lines {first}:{last}` | — | `brew install google-java-format` |
+| Kotlin | ktfmt 0.65 | `ktfmt --kotlinlang-style --enable-editorconfig --stdin-name={file} -` | `--lines={first}:{last}` | `.editorconfig` | `brew install ktfmt` |
 
 What the runs showed, and the rules that follow:
 
@@ -121,6 +120,13 @@ What the runs showed, and the rules that follow:
 - **prettier refuses an extension it does not know** (exit 2, "No parser
   could be inferred"): the table maps only the syntaxes it parses.
 - **shfmt reads Zsh** with `-ln zsh` (v3.14), not by the file name.
+- **rustfmt on stdin is Rust 2015** unless told: `async fn` fails to parse.
+  It reads `rustfmt.toml` from its working folder, not `Cargo.toml`: hence
+  `{edition}`.
+- **terraform colors its errors** (ANSI escapes): `-no-color`.
+- **ktfmt defaults to Meta's style** (2 spaces): `--kotlinlang-style` is
+  Kotlin's own guidelines (4), and `.editorconfig` overrides it with
+  `--enable-editorconfig` and `--stdin-name`.
 - swift-format comes with Xcode: found by `xcrun --find swift-format` when
   it is not on the search path.
 
@@ -309,7 +315,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 
 | Stage | Status |
 |---|---|
-| F0 — Survey | ✅ (five rows wait for their tools) |
+| F0 — Survey | ✅ |
 | F1 — The formatters' table | ⬜ |
 | F2 — Custom formatters and the server's fallback | ⬜ |
 | F3 — Format on save | ⬜ |
@@ -329,8 +335,9 @@ configuration file beside the input (each one's options found and used),
 their range options, their exit codes and stderr on a syntax error and on a
 broken configuration; clangd's, qmlls's and taplo's `initialize` answers.
 Section 3 holds the results and the rules they gave (`{config}`, `{temp}`,
-stdout discarded on failure). Not run, the tools not being installed:
-rustfmt, gofmt, terraform, google-java-format, ktfmt; the other servers.
+stdout discarded on failure); then rustfmt, gofmt, terraform,
+google-java-format and ktfmt, installed for it (`{edition}`, `-no-color`,
+ktfmt's style). The servers not installed here are surveyed as they are.
 
 Planned:
 
