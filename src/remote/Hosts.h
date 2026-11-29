@@ -12,6 +12,7 @@
 #include <QString>
 #include <QStringList>
 #include <QUrl>
+#include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 namespace kode::remote
@@ -27,6 +28,8 @@ class Hosts : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
+    // Each host's private key (destination → path), bound to Preferences.
+    Q_PROPERTY(QVariantMap identities READ identities WRITE setIdentities NOTIFY identitiesChanged)
 public:
     enum class Prompt : quint8 {
         // A password, passphrase, code: a secure field.
@@ -54,10 +57,13 @@ public:
     // The hosts named in ~/.ssh/config.
     Q_INVOKABLE [[nodiscard]] static QStringList configuredHosts();
     Q_INVOKABLE void answer(qint32 id, bool accepted, const QString &value);
+    [[nodiscard]] QVariantMap identities() const { return m_identities; }
+    void setIdentities(const QVariantMap &identities);
     // What a host's ssh runs with: the askpass environment, the folders.
     [[nodiscard]] Setup setup(const QString &destination) const;
 
 signals:
+    void identitiesChanged();
     void promptRequested(qint32 id, const QString &host, const QString &text, kode::remote::Hosts::Prompt kind);
 
 private:
@@ -75,12 +81,15 @@ private:
     };
 
     void showNext();
+    // A prompt whose ssh went (killed, timed out) is not asked.
+    void forget(const QLocalSocket *socket);
 
     QLocalServer m_askpass;
     // Owned as children.
     QHash<QString, QPointer<Host>> m_hosts;
     // The prompts waiting for an answer, the one shown first.
     QList<Pending> m_prompts;
+    QVariantMap m_identities;
     QByteArray m_token;
     qint64 m_nextPrompt{1};
 };

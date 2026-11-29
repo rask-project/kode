@@ -1335,6 +1335,70 @@ void TestRemote::installsAKeyOnce()
     QCOMPARE(QFileInfo{keys}.permissions() & (QFile::ReadOther | QFile::ReadGroup), QFile::Permissions{});
 }
 
+void TestRemote::offersTheKeyChosen()
+{
+    const QString key{QStringLiteral("/Users/me/my keys/work")};
+    const QStringList check{kode::remote::ssh::keyCheckArguments(QStringLiteral("me@box"), key)};
+    QVERIFY(check.contains(QStringLiteral("IdentityFile=\"/Users/me/my keys/work\"")));
+    QVERIFY(check.contains(QStringLiteral("IdentitiesOnly=yes")));
+    QVERIFY(check.contains(QStringLiteral("BatchMode=yes")));
+    QCOMPARE(check.last(), QStringLiteral("true"));
+
+    const QStringList plain{
+        kode::remote::ssh::arguments(QStringLiteral("me@box"), QStringLiteral("/c"), QStringLiteral("x"))
+    };
+    QVERIFY(std::ranges::none_of(plain, [](const QString &word) {
+        return word.startsWith(QLatin1String("IdentityFile"));
+    }));
+    const QStringList chosen{
+        kode::remote::ssh::arguments(QStringLiteral("me@box"), QStringLiteral("/c"), QStringLiteral("x"), key)
+    };
+    const qsizetype separator{chosen.indexOf(QStringLiteral("--"))};
+    QVERIFY(chosen.indexOf(QStringLiteral("IdentityFile=\"/Users/me/my keys/work\"")) < separator);
+    QCOMPARE(
+        chosen.sliced(separator),
+        (QStringList{QStringLiteral("--"), QStringLiteral("me@box"), QStringLiteral("x")})
+    );
+
+    Hosts hosts;
+    hosts.setIdentities({{QStringLiteral("me@box"), key}});
+    QCOMPARE(hosts.setup(QStringLiteral("me@box")).identity, key);
+    QVERIFY(hosts.setup(QStringLiteral("other")).identity.isEmpty());
+}
+
+// A prompt queued behind the one shown, its ssh gone meanwhile, is never shown.
+void TestRemote::forgetsAPromptWhoseSshWent()
+{
+    Hosts hosts;
+    const QProcessEnvironment environment{hosts.setup(QStringLiteral("box")).environment};
+    QSignalSpy prompts{&hosts, &Hosts::promptRequested};
+    QProcess first;
+    first.setProcessEnvironment(environment);
+    first.start(askpassPath, {QStringLiteral("first password: ")});
+    QTRY_COMPARE(prompts.count(), 1);
+    QProcess gone;
+    gone.setProcessEnvironment(environment);
+    gone.start(askpassPath, {QStringLiteral("gone password: ")});
+    QVERIFY(gone.waitForStarted());
+    QTest::qWait(200);
+    gone.kill();
+    QVERIFY(gone.waitForFinished());
+    QTest::qWait(100);
+    hosts.answer(prompts.at(0).at(0).toInt(), false, {});
+    QTRY_COMPARE(first.state(), QProcess::NotRunning);
+    QTest::qWait(100);
+    QCOMPARE(prompts.count(), 1);
+
+    // The next one shows.
+    QProcess next;
+    next.setProcessEnvironment(environment);
+    next.start(askpassPath, {QStringLiteral("next password: ")});
+    QTRY_COMPARE(prompts.count(), 2);
+    QCOMPARE(prompts.at(1).at(2).toString(), QStringLiteral("next password: "));
+    hosts.answer(prompts.at(1).at(0).toInt(), false, {});
+    QTRY_COMPARE(next.state(), QProcess::NotRunning);
+}
+
 // Against a real host, when one is named: KODE_TEST_HOST (as ssh takes it,
 // signing in with a key), KODE_TEST_FOLDER (a CMake Qt Quick project there,
 // in git, configured in build/ with compile_commands.json, holding Counter.cpp

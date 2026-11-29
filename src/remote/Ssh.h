@@ -25,9 +25,17 @@ namespace kode::remote::ssh
 
 // ssh's arguments for `remoteCommand` on `destination`: one master
 // connection per host (ControlMaster in `controlFolder`), no forwarding of
-// the agent, X11 or ports, dead links noticed.
-[[nodiscard]] QStringList
-arguments(const QString &destination, const QString &controlFolder, const QString &remoteCommand);
+// the agent, X11 or ports, dead links noticed; with `identity`, that
+// private key offered too.
+[[nodiscard]] QStringList arguments(
+    const QString &destination,
+    const QString &controlFolder,
+    const QString &remoteCommand,
+    const QString &identity = {}
+);
+// ssh's arguments for closing `destination`'s master connection: the next
+// one signs in again.
+[[nodiscard]] QStringList exitArguments(const QString &destination, const QString &controlFolder);
 
 // `text` as one word for sh.
 [[nodiscard]] QString quote(const QString &text);
@@ -44,9 +52,9 @@ arguments(const QString &destination, const QString &controlFolder, const QStrin
 // Adds the public key arriving on stdin (one line) to ~/.ssh/authorized_keys,
 // unless it is there (folders and file the user's only).
 [[nodiscard]] QString keyInstallCommand();
-// ssh's arguments for checking that `destination` takes a key: no password
-// asked, no master connection reused.
-[[nodiscard]] QStringList keyCheckArguments(const QString &destination);
+// ssh's arguments for checking that `destination` takes the private key
+// `identity` (only that one): no password asked, no master connection reused.
+[[nodiscard]] QStringList keyCheckArguments(const QString &destination, const QString &identity);
 
 struct Probe {
     // "linux", "darwin"…

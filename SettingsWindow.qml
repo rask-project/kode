@@ -654,7 +654,10 @@ Window {
                 id: sshKey
 
                 destination: remotePage.current
+                key: Preferences.remoteIdentities[remotePage.current] ?? ""
                 onDestinationChanged: check()
+                // Offered from now on, whichever ssh would try.
+                onInstalled: key => Preferences.setRemoteIdentity(remotePage.current, key)
             }
 
             FormGroup {
@@ -739,7 +742,7 @@ Window {
                 }
                 FormRow {
                     label: qsTr("Sign-in")
-                    detail: sshKey.message !== "" ? sshKey.message : qsTr("A password, or this Mac’s key")
+                    detail: sshKey.message !== "" ? sshKey.message : qsTr("A password, or one of this Mac’s keys")
                     leading: IconImage {
                         name: sshKey.state === SshKey.Works ? "key.fill" : "key"
                         sourceSize.width: 14
@@ -747,12 +750,28 @@ Window {
                         color: sshKey.state === SshKey.Works ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.secondaryLabel
                     }
 
+                    // This Mac's keys in ~/.ssh, by name.
+                    ComboBox {
+                        Layout.preferredWidth: 150
+                        visible: sshKey.keys.length > 0
+                        enabled: sshKey.state !== SshKey.Installing
+                        model: sshKey.keys.map(path => path.split("/").pop())
+                        currentIndex: sshKey.keys.indexOf(sshKey.key)
+                        Accessible.name: qsTr("Key")
+                        onActivated: index => Preferences.setRemoteIdentity(remotePage.current, sshKey.keys[index])
+                    }
                     Button {
                         focusPolicy: Qt.TabFocus
-                        text: qsTr("Install Key")
+                        text: sshKey.keys.length > 0 ? qsTr("Install Key") : qsTr("Make and Install Key")
                         visible: sshKey.state !== SshKey.Works
                         enabled: sshKey.state !== SshKey.Checking && sshKey.state !== SshKey.Installing
                         onClicked: sshKey.install()
+                    }
+                    BusyIndicator {
+                        Layout.preferredWidth: 16
+                        Layout.preferredHeight: 16
+                        visible: running
+                        running: sshKey.state === SshKey.Checking || sshKey.state === SshKey.Installing
                     }
                 }
                 FormRow {

@@ -7,6 +7,9 @@
 #include <QFile>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QTimer>
+
+#include <algorithm>
 
 namespace kode::remote
 {
@@ -111,6 +114,7 @@ void Hosts::read(QLocalSocket *socket)
     const QByteArray payload{socket->read(length)};
     // Asked once: what follows is not read.
     socket->disconnect(this);
+    connect(socket, &QLocalSocket::disconnected, this, [this, socket] { forget(socket); });
     ask(socket, payload);
 }
 
@@ -150,6 +154,16 @@ void Hosts::ask(QLocalSocket *socket, QByteArrayView payload)
     }
 }
 
+void Hosts::forget(const QLocalSocket *socket)
+{
+    // The one shown stays until answered: its dialog is open.
+    if (m_prompts.size() > 1) {
+        m_prompts.removeIf([socket, shown = m_prompts.first().id](const Pending &pending) {
+            return pending.id != shown && pending.socket == socket;
+        });
+    }
+}
+
 void Hosts::showNext()
 {
     if (m_prompts.isEmpty()) {
@@ -170,7 +184,22 @@ void Hosts::answer(qint32 id, bool accepted, const QString &value)
         socket->flush();
         socket->disconnectFromServer();
     }
-    showNext();
+    // Once the dialog answered is gone: a native sheet still ends after its answer.
+    QTimer::singleShot(0, this, &Hosts::showNext);
+}
+
+void Hosts::setIdentities(const QVariantMap &identities)
+{
+    if (identities == m_identities) {
+        return;
+    }
+    m_identities = identities;
+    std::ranges::for_each(m_hosts.asKeyValueRange(), [this](const auto &entry) {
+        if (entry.second != nullptr) {
+            entry.second->setIdentity(m_identities.value(entry.first).toString());
+        }
+    });
+    emit identitiesChanged();
 }
 
 Setup Hosts::setup(const QString &destination) const
@@ -194,6 +223,7 @@ Setup Hosts::setup(const QString &destination) const
         .controlFolder = control,
         .agents = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/remote")),
         .version = QStringLiteral(KODE_VERSION),
+        .identity = m_identities.value(destination).toString(),
     };
 }
 

@@ -39,6 +39,7 @@ const QString clangdThreadsKey{QStringLiteral("languageServers/clangdThreads")};
 const QString customLanguageServersKey{QStringLiteral("languageServers/custom")};
 const QString remoteHostsKey{QStringLiteral("remote/hosts")};
 const QString remoteServerFoldersKey{QStringLiteral("remote/serverFolders")};
+const QString remoteIdentitiesKey{QStringLiteral("remote/identities")};
 
 constexpr qint32 defaultIndentWidth{4};
 constexpr qint32 largestIndentWidth{16};
@@ -340,6 +341,9 @@ void Preferences::removeRemoteHost(const QString &destination)
     QVariantMap folders{remoteServerFolders()};
     folders.remove(destination);
     store(remoteServerFoldersKey, folders);
+    QVariantMap identities{remoteIdentities()};
+    identities.remove(destination);
+    store(remoteIdentitiesKey, identities);
     store(remoteHostsKey, hosts);
 }
 
@@ -380,6 +384,21 @@ void Preferences::removeRemoteServerFolder(const QString &destination, qint32 in
         all.insert(destination, folders);
     }
     store(remoteServerFoldersKey, all);
+}
+
+QVariantMap Preferences::remoteIdentities()
+{
+    return QSettings().value(remoteIdentitiesKey).toMap();
+}
+
+void Preferences::setRemoteIdentity(const QString &destination, const QString &key)
+{
+    if (destination.isEmpty()) {
+        return;
+    }
+    QVariantMap all{remoteIdentities()};
+    all.insert(destination, key);
+    store(remoteIdentitiesKey, all);
 }
 
 qint32 Preferences::clangdThreads()

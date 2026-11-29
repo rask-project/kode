@@ -207,6 +207,13 @@ void Host::disconnectFromHost()
         m_connection->disconnect(this);
         m_connection.release()->deleteLater();
     }
+    // Its master connection too: connecting again signs in again.
+    QProcess::startDetached(m_setup.ssh, ssh::exitArguments(m_destination, m_setup.controlFolder));
+}
+
+void Host::setIdentity(const QString &identity)
+{
+    m_setup.identity = identity;
 }
 
 void Host::reconnectNow()
@@ -219,7 +226,10 @@ void Host::reconnectNow()
 void Host::probe()
 {
     connect(&m_ssh, &QProcess::finished, this, &Host::probed, Qt::SingleShotConnection);
-    m_ssh.start(m_setup.ssh, ssh::arguments(m_destination, m_setup.controlFolder, ssh::probeCommand(m_setup.version)));
+    m_ssh.start(
+        m_setup.ssh,
+        ssh::arguments(m_destination, m_setup.controlFolder, ssh::probeCommand(m_setup.version), m_setup.identity)
+    );
 }
 
 QString Host::sshError()
@@ -277,7 +287,7 @@ void Host::install(const QString &agent)
     connect(&m_ssh, &QProcess::finished, this, [this, expected] { installed(expected); }, Qt::SingleShotConnection);
     m_ssh.start(
         m_setup.ssh,
-        ssh::arguments(m_destination, m_setup.controlFolder, ssh::installCommand(m_setup.version))
+        ssh::arguments(m_destination, m_setup.controlFolder, ssh::installCommand(m_setup.version), m_setup.identity)
     );
     m_ssh.write(bytes);
     m_ssh.closeWriteChannel();
@@ -314,7 +324,12 @@ void Host::startBridge()
     });
     m_connection->start(
         m_setup.ssh,
-        ssh::arguments(m_destination, m_setup.controlFolder, ssh::bridgeCommand(m_home, m_setup.version))
+        ssh::arguments(
+            m_destination,
+            m_setup.controlFolder,
+            ssh::bridgeCommand(m_home, m_setup.version),
+            m_setup.identity
+        )
     );
 }
 

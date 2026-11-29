@@ -243,13 +243,14 @@ Item {
         id: aboutQtDialog
     }
 
-    // ssh's prompts while connecting to a host (kode-askpass), one at a time.
+    // ssh's prompts while connecting to a host (kode-askpass), one at a time,
+    // on the window in use: Settings when connecting from there.
     TextPrompt {
         id: sshPrompt
 
         property int promptId: -1
 
-        window: app.lastActiveWindow
+        window: settingsWindow.active ? settingsWindow : app.lastActiveWindow
         informativeText: qsTr("Kode is connecting to this host over SSH.")
         onFinished: (button, value) => Hosts.answer(sshPrompt.promptId, button === 0, value)
     }
@@ -259,7 +260,7 @@ Item {
 
         property int promptId: -1
 
-        window: app.lastActiveWindow
+        window: settingsWindow.active ? settingsWindow : app.lastActiveWindow
         style: Alert.Warning
         buttons: [qsTr("Connect"), qsTr("Cancel")]
         onFinished: button => Hosts.answer(sshQuestion.promptId, button === 0, "yes")
@@ -348,6 +349,11 @@ Item {
         target: OpenDocuments.languageServers
         property: "hostFolders"
         value: Preferences.remoteServerFolders
+    }
+    Binding {
+        target: Hosts
+        property: "identities"
+        value: Preferences.remoteIdentities
     }
 
     Connections {

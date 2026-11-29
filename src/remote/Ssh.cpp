@@ -56,6 +56,12 @@ QStringList expand(const QString &pattern)
     return files;
 }
 
+// As ssh's configuration reads it: quoted, a path may hold spaces.
+QString identityOption(const QString &identity)
+{
+    return QStringLiteral("IdentityFile=\"") + identity + u'"';
+}
+
 } // namespace
 
 QString destinationOf(const QUrl &url)
@@ -84,9 +90,14 @@ bool validDestination(const QString &destination)
     return !destination.isEmpty() && !destination.startsWith(QLatin1Char('-')) && allowed.match(destination).hasMatch();
 }
 
-QStringList arguments(const QString &destination, const QString &controlFolder, const QString &remoteCommand)
+QStringList arguments(
+    const QString &destination,
+    const QString &controlFolder,
+    const QString &remoteCommand,
+    const QString &identity
+)
 {
-    return {
+    QStringList list{
         QStringLiteral("-o"), QStringLiteral("ControlMaster=auto"),
         QStringLiteral("-o"), QStringLiteral("ControlPath=") + controlFolder + QStringLiteral("/%C"),
         QStringLiteral("-o"), QStringLiteral("ControlPersist=600"),
@@ -97,8 +108,23 @@ QStringList arguments(const QString &destination, const QString &controlFolder, 
         QStringLiteral("-o"), QStringLiteral("ForwardX11=no"),
         QStringLiteral("-o"), QStringLiteral("ClearAllForwardings=yes"),
         QStringLiteral("-o"), QStringLiteral("PermitLocalCommand=no"),
-        QStringLiteral("--"), destination,
-        remoteCommand,
+    };
+    if (!identity.isEmpty()) {
+        list.append({QStringLiteral("-o"), identityOption(identity)});
+    }
+    list.append({QStringLiteral("--"), destination, remoteCommand});
+    return list;
+}
+
+QStringList exitArguments(const QString &destination, const QString &controlFolder)
+{
+    return {
+        QStringLiteral("-o"),
+        QStringLiteral("ControlPath=") + controlFolder + QStringLiteral("/%C"),
+        QStringLiteral("-O"),
+        QStringLiteral("exit"),
+        QStringLiteral("--"),
+        destination,
     };
 }
 
@@ -142,7 +168,7 @@ QString keyInstallCommand()
     ));
 }
 
-QStringList keyCheckArguments(const QString &destination)
+QStringList keyCheckArguments(const QString &destination, const QString &identity)
 {
     return {
         QStringLiteral("-o"),
@@ -153,6 +179,10 @@ QStringList keyCheckArguments(const QString &destination)
         QStringLiteral("PreferredAuthentications=publickey"),
         QStringLiteral("-o"),
         QStringLiteral("ConnectTimeout=10"),
+        QStringLiteral("-o"),
+        identityOption(identity),
+        QStringLiteral("-o"),
+        QStringLiteral("IdentitiesOnly=yes"),
         QStringLiteral("--"),
         destination,
         QStringLiteral("true"),

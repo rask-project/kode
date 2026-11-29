@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QHostInfo>
 
 #include <algorithm>
@@ -45,14 +46,49 @@ void SshKey::setDestination(const QString &destination)
     set(State::Unknown, {});
 }
 
-QString SshKey::publicKeyPath()
+QString SshKey::key() const
 {
-    constexpr std::array names{"id_ed25519.pub", "id_ecdsa.pub", "id_rsa.pub"};
+    if (m_keys.contains(m_key)) {
+        return m_key;
+    }
+    return m_keys.isEmpty() ? QString{} : m_keys.first();
+}
+
+void SshKey::setKey(const QString &key)
+{
+    if (key == m_key) {
+        return;
+    }
+    m_key = key;
+    emit keysChanged();
+    if (m_process.state() == QProcess::NotRunning) {
+        check();
+    }
+}
+
+void SshKey::readKeys()
+{
+    // ssh's own first, then by name.
+    constexpr std::array preferred{"id_ed25519", "id_ecdsa", "id_rsa"};
     const QDir folder{QDir::home().filePath(QStringLiteral(".ssh"))};
-    const auto found{std::ranges::find_if(names, [&folder](const char *name) {
-        return QFile::exists(folder.filePath(QLatin1StringView{name}));
-    })};
-    return found == names.end() ? QString{} : folder.filePath(QLatin1StringView{*found});
+    QStringList keys;
+    std::ranges::for_each(preferred, [&](const char *name) {
+        const QString path{folder.filePath(QLatin1StringView{name})};
+        if (QFile::exists(path) && QFile::exists(path + QStringLiteral(".pub"))) {
+            keys.append(path);
+        }
+    });
+    const QStringList publicKeys{folder.entryList({QStringLiteral("*.pub")}, QDir::Files, QDir::Name)};
+    std::ranges::for_each(publicKeys, [&](const QString &name) {
+        const QString path{folder.filePath(name.chopped(4))};
+        if (QFile::exists(path) && !keys.contains(path)) {
+            keys.append(path);
+        }
+    });
+    if (keys != m_keys) {
+        m_keys = keys;
+        emit keysChanged();
+    }
 }
 
 void SshKey::check()
@@ -60,8 +96,13 @@ void SshKey::check()
     if (m_destination.isEmpty() || m_process.state() != QProcess::NotRunning) {
         return;
     }
+    readKeys();
+    if (key().isEmpty()) {
+        set(State::NoKey, tr("This Mac has no key yet: Install Key makes one and adds it on the host."));
+        return;
+    }
     set(State::Checking, tr("Checking…"));
-    run(Step::Checking, QStringLiteral("/usr/bin/ssh"), ssh::keyCheckArguments(m_destination));
+    run(Step::Checking, QStringLiteral("/usr/bin/ssh"), ssh::keyCheckArguments(m_destination, key()));
 }
 
 void SshKey::install()
@@ -69,7 +110,8 @@ void SshKey::install()
     if (m_destination.isEmpty() || m_process.state() != QProcess::NotRunning) {
         return;
     }
-    if (!publicKeyPath().isEmpty()) {
+    readKeys();
+    if (!key().isEmpty()) {
         copy();
         return;
     }
@@ -94,17 +136,19 @@ void SshKey::install()
 
 void SshKey::copy()
 {
-    QFile file{publicKeyPath()};
+    QFile file{key() + QStringLiteral(".pub")};
     if (!file.open(QIODevice::ReadOnly)) {
-        set(State::NoKey, tr("This Mac’s public key could not be read: %1").arg(file.errorString()));
+        set(State::NoKey, tr("The public key could not be read: %1").arg(file.errorString()));
         return;
     }
-    const QByteArray key{file.readAll().trimmed()};
-    set(State::Installing, tr("Adding this Mac’s key on “%1”…").arg(m_destination));
+    const QByteArray publicKey{file.readAll().trimmed()};
+    set(State::Installing, tr("Adding %1 on “%2”…").arg(QFileInfo{file}.fileName(), m_destination));
     const Setup setup{Hosts::shared().setup(m_destination)};
     m_process.setProcessEnvironment(setup.environment);
-    run(Step::Copying, setup.ssh, ssh::arguments(m_destination, setup.controlFolder, ssh::keyInstallCommand()));
-    m_process.write(key + '\n');
+    run(Step::Copying,
+        setup.ssh,
+        ssh::arguments(m_destination, setup.controlFolder, ssh::keyInstallCommand(), setup.identity));
+    m_process.write(publicKey + '\n');
     m_process.closeWriteChannel();
 }
 
@@ -124,6 +168,7 @@ void SshKey::finished(qint32 exitCode, QProcess::ExitStatus status)
     switch (step) {
     case Step::Generating:
         if (ok) {
+            readKeys();
             copy();
         } else {
             set(State::NoKey, tr("ssh-keygen failed: %1").arg(output));
@@ -132,18 +177,34 @@ void SshKey::finished(qint32 exitCode, QProcess::ExitStatus status)
     case Step::Copying:
         if (ok) {
             set(State::Checking, tr("Checking…"));
-            run(Step::Checking, QStringLiteral("/usr/bin/ssh"), ssh::keyCheckArguments(m_destination));
+            run(Step::Verifying, QStringLiteral("/usr/bin/ssh"), ssh::keyCheckArguments(m_destination, key()));
         } else {
             set(State::NoKey, tr("The key could not be added: %1").arg(output));
         }
         return;
     case Step::Checking:
-        set(ok ? State::Works : State::NoKey,
-            ok ? tr("Signs in with this Mac’s key: no password asked.")
-               : tr("Asks for a password: install this Mac’s key to sign in without one."));
+    case Step::Verifying:
+        checked(step, ok);
         return;
     case Step::None:
         return;
+    }
+}
+
+void SshKey::checked(Step step, bool ok)
+{
+    const QString name{QFileInfo{key()}.fileName()};
+    if (!ok) {
+        set(State::NoKey,
+            step == Step::Verifying
+                ? tr("“%1” still asks for a password: its sshd may not take keys, or %2 has a passphrase.")
+                      .arg(m_destination, name)
+                : tr("Asks for a password: Install Key adds %1 on the host.").arg(name));
+        return;
+    }
+    set(State::Works, tr("Signs in with %1: no password asked.").arg(name));
+    if (step == Step::Verifying) {
+        emit installed(key());
     }
 }
 

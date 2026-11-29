@@ -309,11 +309,15 @@ Guidance for AI agents working in this repository.
   program on a host, for `LanguageServer`), `Ssh` (ssh's arguments: ControlMaster in
   `~/.ssh/kode`, no forwarding; the probe, install and bridge commands for
   `sh -c`; `~/.ssh/config`'s hosts), `Host` (probe, install by SHA-256,
-  bridge; states, retried with backoff once online; `whenOnline()`),
+  bridge; states, retried with backoff once online; `whenOnline()`;
+  Disconnect closes its master connection: connecting again signs in again),
   `Hosts` (QML singleton, `shared()` for C++: a `Host` per destination or
   ssh:// URL, the askpass socket and its prompts,
-  one at a time), `SshKey` (signing in with this Mac's key: checked, or
-  made and added to the host's `authorized_keys`). `ConnectToServer.qml` —
+  one at a time, a queued one whose ssh went dropped; `identities`, each
+  host's key, offered as `IdentityFile`), `SshKey` (signing in with one of
+  this Mac's keys in `~/.ssh`, chosen per host: checked with only that key,
+  or made and added to the host's `authorized_keys`). `Main.qml` shows ssh's
+  prompts on the window in use (Settings when it is active). `ConnectToServer.qml` —
   File > Connect to Server… (⇧⌘K), which adds the host to Settings > Remote.
   `Kode.app` bundles the agents in `Contents/Resources/remote/<os>-<arch>`
   (this Mac's, and those in `KODE_REMOTE_AGENTS_DIR`).
@@ -355,7 +359,9 @@ Guidance for AI agents working in this repository.
   command, a language id; Remove), each language's server found or its
   install command (press and hold to copy; Detect Again). Remote: the hosts
   (`Preferences.remoteHosts`), the one selected's connection, agent and
-  sign-in (`SshKey`, Install Key), its folders searched for language
+  sign-in (`SshKey`: the key, from
+  `~/.ssh`, kept in `Preferences.remoteIdentities` and bound to
+  `Hosts.identities`; Install Key), its folders searched for language
   servers before its PATH (`Preferences.remoteServerFolders`, bound to
   `LanguageServers.hostFolders`) and the servers found there
   (`detectOnHost()`, automatic once it is online).

@@ -92,6 +92,8 @@ private slots:
     void remoteClangdReportsAnError();
     void findsServersInAHostsFolders();
     void installsAKeyOnce();
+    void offersTheKeyChosen();
+    void forgetsAPromptWhoseSshWent();
     // A real host over ssh (KODE_TEST_HOST; see the test), skipped without one.
     void worksOnARealHost();
     void cleanup();

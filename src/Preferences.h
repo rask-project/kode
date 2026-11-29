@@ -60,6 +60,8 @@ class Preferences : public QObject
     // folders searched for language servers before its PATH ({destination: [folder…]}).
     Q_PROPERTY(QStringList remoteHosts READ remoteHosts NOTIFY changed)
     Q_PROPERTY(QVariantMap remoteServerFolders READ remoteServerFolders NOTIFY changed)
+    // Each host's private key on this Mac (destination → path).
+    Q_PROPERTY(QVariantMap remoteIdentities READ remoteIdentities NOTIFY changed)
 public:
     explicit Preferences(QObject *parent = nullptr);
 
@@ -120,6 +122,8 @@ public:
     // An absolute path on the host, or one under its home ('~/'); false for anything else.
     Q_INVOKABLE bool addRemoteServerFolder(const QString &destination, const QString &path);
     Q_INVOKABLE void removeRemoteServerFolder(const QString &destination, qint32 index);
+    [[nodiscard]] static QVariantMap remoteIdentities();
+    Q_INVOKABLE void setRemoteIdentity(const QString &destination, const QString &key);
     [[nodiscard]] static qint32 clangdThreads();
     void setClangdThreads(qint32 threads);
 

@@ -32,6 +32,8 @@ struct Setup {
     QString agents;
     // The agent's version: its folder on the host.
     QString version;
+    // The private key offered first (Settings > Remote); empty: ssh's own.
+    QString identity;
 };
 
 // One host reached over SSH: the agent probed, installed when missing or
@@ -78,6 +80,8 @@ public:
     [[nodiscard]] QString platform() const;
     [[nodiscard]] QString user() const;
     [[nodiscard]] QString status() const;
+    // The private key offered from the next connection on.
+    void setIdentity(const QString &identity);
     [[nodiscard]] QString home() const { return m_home; }
     // The ssh:// URL of `path` there.
     Q_INVOKABLE [[nodiscard]] QUrl fileUrl(const QString &path) const;
