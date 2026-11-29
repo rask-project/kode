@@ -799,7 +799,8 @@ Window {
                         visible: sshKey.keys.length > 0
                         enabled: sshKey.state !== SshKey.Installing
                         model: sshKey.keys.map(path => path.split("/").pop())
-                        currentIndex: sshKey.keys.indexOf(sshKey.key)
+                        // The one chosen, else the first (SshKey's default).
+                        currentIndex: Math.max(0, sshKey.keys.indexOf(Preferences.remoteIdentities[remotePage.current] ?? ""))
                         Accessible.name: qsTr("Key")
                         onActivated: index => Preferences.setRemoteIdentity(remotePage.current, sshKey.keys[index])
                     }

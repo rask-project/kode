@@ -40,8 +40,9 @@ public:
     };
     Q_ENUM(Prompt)
 
-    // The app's (QML's singleton too); others only in tests.
-    explicit Hosts(QObject *parent = nullptr);
+    // The app's (QML's singleton too); others only in tests. No default
+    // argument: QML would make its own with a default constructor, not create().
+    explicit Hosts(QObject *parent);
     ~Hosts() override;
     Q_DISABLE_COPY_MOVE(Hosts)
 

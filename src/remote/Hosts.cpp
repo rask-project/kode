@@ -60,7 +60,7 @@ Hosts::~Hosts()
 
 Hosts &Hosts::shared()
 {
-    static Hosts instance;
+    static Hosts instance{nullptr};
     return instance;
 }
 

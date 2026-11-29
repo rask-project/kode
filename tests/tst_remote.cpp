@@ -19,6 +19,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QProcess>
+#include <QQmlEngine>
 #include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -455,7 +456,7 @@ void TestRemote::reconnectsAfterALoss()
 
 void TestRemote::answersAskpass()
 {
-    Hosts hosts;
+    Hosts hosts{nullptr};
     const QProcessEnvironment environment{hosts.setup(QStringLiteral("box")).environment};
     QSignalSpy prompts{&hosts, &Hosts::promptRequested};
     QProcess askpass;
@@ -481,7 +482,7 @@ void TestRemote::answersAskpass()
 
 void TestRemote::refusesAskpassWithAWrongToken()
 {
-    Hosts hosts;
+    Hosts hosts{nullptr};
     QProcessEnvironment environment{hosts.setup(QStringLiteral("box")).environment};
     environment.insert(QStringLiteral("KODE_ASKPASS_TOKEN"), QStringLiteral("guessed"));
     QSignalSpy prompts{&hosts, &Hosts::promptRequested};
@@ -495,7 +496,7 @@ void TestRemote::refusesAskpassWithAWrongToken()
 
 void TestRemote::tellsPromptKinds()
 {
-    Hosts hosts;
+    Hosts hosts{nullptr};
     const QProcessEnvironment environment{hosts.setup(QStringLiteral("box")).environment};
     QSignalSpy prompts{&hosts, &Hosts::promptRequested};
     const QList<std::pair<QString, Hosts::Prompt>> cases{
@@ -1335,6 +1336,14 @@ void TestRemote::installsAKeyOnce()
     QCOMPARE(QFileInfo{keys}.permissions() & (QFile::ReadOther | QFile::ReadGroup), QFile::Permissions{});
 }
 
+void TestRemote::sharesOneHostsWithQml()
+{
+    // As the module's generated registration does.
+    qmlRegisterTypesAndRevisions<Hosts>("Kode", 1);
+    QQmlEngine engine;
+    QCOMPARE(engine.singletonInstance<Hosts *>("Kode", "Hosts"), &Hosts::shared());
+}
+
 void TestRemote::offersTheKeyChosen()
 {
     const QString key{QStringLiteral("/Users/me/my keys/work")};
@@ -1360,7 +1369,7 @@ void TestRemote::offersTheKeyChosen()
         (QStringList{QStringLiteral("--"), QStringLiteral("me@box"), QStringLiteral("x")})
     );
 
-    Hosts hosts;
+    Hosts hosts{nullptr};
     hosts.setIdentities({{QStringLiteral("me@box"), key}});
     QCOMPARE(hosts.setup(QStringLiteral("me@box")).identity, key);
     QVERIFY(hosts.setup(QStringLiteral("other")).identity.isEmpty());
@@ -1369,7 +1378,7 @@ void TestRemote::offersTheKeyChosen()
 // A prompt queued behind the one shown, its ssh gone meanwhile, is never shown.
 void TestRemote::forgetsAPromptWhoseSshWent()
 {
-    Hosts hosts;
+    Hosts hosts{nullptr};
     const QProcessEnvironment environment{hosts.setup(QStringLiteral("box")).environment};
     QSignalSpy prompts{&hosts, &Hosts::promptRequested};
     QProcess first;
