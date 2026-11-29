@@ -94,7 +94,7 @@ Checked in F0 (section 7) by running each one; the versions are those run.
 | TOML | taplo 0.10 | `taplo fmt --stdin-filepath {file} -` | — | `taplo.toml`, `.taplo.toml` | `brew install taplo` |
 | CMake | gersemi 0.29 | `gersemi --stdin-filepath {file} -` | `--line-ranges {first}-{last}` | `.gersemirc` | `pipx install gersemi` |
 | Rust | rustfmt 1.11 | `rustfmt --edition {edition}` | — | `rustfmt.toml`, `.rustfmt.toml` | `brew install rust` or `rustup component add rustfmt` |
-| Go | gofmt (Go 1.26) | `gofmt` | — | — | `brew install go` |
+| Go | gofmt (Go 1.27) | `gofmt` | — | — | `brew install go` |
 | Terraform | terraform 1.17 | `terraform fmt -no-color -` | — | — | `brew install hashicorp/tap/terraform` |
 | Java | google-java-format | `google-java-format -` | `--lines {first}:{last}` | — | `brew install google-java-format` |
 | Kotlin | ktfmt 0.65 | `ktfmt --kotlinlang-style --enable-editorconfig --stdin-name={file} -` | `--lines={first}:{last}` | `.editorconfig` | `brew install ktfmt` |
