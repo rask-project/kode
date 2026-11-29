@@ -141,7 +141,10 @@ Guidance for AI agents working in this repository.
   the insets of the bars in the title bar.
 - `StartPage.qml` — what a split without a document shows, as in Qt
   Creator: "Open a document" and how (closing the last document leaves
-  the windows open on it).
+  the windows open on it); beside it (under it when narrow) Open Recent's
+  folders, a host's too (`OpenDocuments.entryName()`/`recentLocation()`):
+  a click opens one in the window, one on a host connecting first (its row
+  busy with the host's status) and added to Settings > Remote.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its

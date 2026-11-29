@@ -156,15 +156,31 @@ QUrl OpenDocuments::recentFolder(const QUrl &folder)
     return kept;
 }
 
-QString OpenDocuments::recentName(const QUrl &url)
+QString OpenDocuments::entryName(const QUrl &url)
 {
     const QString path{url.path()};
     const QString trimmed{path.size() > 1 && path.endsWith(u'/') ? path.chopped(1) : path};
     const QString name{trimmed.sliced(trimmed.lastIndexOf(u'/') + 1)};
-    if (!isRemote(url)) {
-        return name;
+    return name.isEmpty() ? QStringLiteral("/") : name;
+}
+
+QString OpenDocuments::recentName(const QUrl &url)
+{
+    return isRemote(url) ? tr("%1 — %2").arg(entryName(url), url.host()) : entryName(url);
+}
+
+QString OpenDocuments::recentLocation(const QUrl &url)
+{
+    const QString path{url.path()};
+    const QString trimmed{path.size() > 1 && path.endsWith(u'/') ? path.chopped(1) : path};
+    if (isRemote(url)) {
+        return (url.userName().isEmpty() ? QString{} : url.userName() + u'@') + url.host() + u':' + trimmed;
     }
-    return tr("%1 — %2").arg(name.isEmpty() ? QStringLiteral("/") : name, url.host());
+    const QString home{QDir::homePath()};
+    if (trimmed == home || trimmed.startsWith(home + u'/')) {
+        return u'~' + trimmed.sliced(home.size());
+    }
+    return trimmed;
 }
 
 void OpenDocuments::fileMoved(const QUrl &from, const QUrl &to)

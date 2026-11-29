@@ -1116,6 +1116,7 @@ ApplicationWindow {
             onOpenRequested: openDialog.open()
             onOpenFolderRequested: folderDialog.open()
             onConnectToServerRequested: connectToServer.open()
+            onRecentFolderChosen: folder => root.app.openFolder(folder, root)
             onContextMenuRequested: editorMenu.popup()
         }
     }

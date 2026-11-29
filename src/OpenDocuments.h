@@ -65,8 +65,12 @@ public:
     Q_INVOKABLE [[nodiscard]] static bool isRemote(const QUrl &url);
     // How a folder is kept in Open Recent: a host's with a trailing slash (isFolder() tells it then).
     Q_INVOKABLE [[nodiscard]] static QUrl recentFolder(const QUrl &folder);
+    // The file's or folder's name ("/" for a host's root).
+    Q_INVOKABLE [[nodiscard]] static QString entryName(const QUrl &url);
     // A recent entry's name for the menu: the file's or folder's, and a host's after it.
     Q_INVOKABLE [[nodiscard]] static QString recentName(const QUrl &url);
+    // Where a recent entry is, for the start page: "~/src/app", or "me@box:/srv/app" on a host.
+    Q_INVOKABLE [[nodiscard]] static QString recentLocation(const QUrl &url);
     [[nodiscard]] lsp::LanguageServers *languageServers() noexcept { return &m_languageServers; }
     // Where the symbol at `position` of `document` is defined: the language
     // server answers with locationsFound(ticket); 0: none to ask.
