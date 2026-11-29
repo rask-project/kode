@@ -6,6 +6,83 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.3.0</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.3.0</link>
+      <sparkle:version>1.3.0.1000</sparkle:version>
+      <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 29 Nov 2026 21:31:04 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Remote folders over SSH: edit a project on another machine as if it were
+here, its language servers running there. And a start page with your recent
+folders.
+
+## Remote folders (SSH)
+
+- **File ▸ Connect to Server… (⇧⌘K)**, also on the start page. Your hosts
+  from Settings ▸ Remote and `~/.ssh/config`, the one already connected
+  chosen, or any `user@host`. Browse the host's folders with a path bar,
+  open a file, or Open Folder for the sidebar.
+- **Nothing to install by hand.** Kode copies a small agent to the host the
+  first time (`~/.cache/kode/remote`; Linux x86_64 and arm64, macOS), checks
+  it on every connection and replaces it when Kode is updated.
+- **Your SSH as it is**: its keys and config, one connection per host.
+  Passwords, passphrases and unknown host keys are asked in a native
+  dialog, on the window you are using; Disconnect really disconnects.
+- **The host's folder in the sidebar**, followed as it changes there: new
+  file and folder, rename, duplicate, paste and Move to Trash, all on the
+  host. **Find File (⌘K)** searches the host.
+- **Documents read and saved through the agent**: each save is atomic and
+  checked against the version you opened; a file changed on the host
+  meanwhile asks first.
+- **Language servers run on the host**: clangd with the project's
+  compilation database, qmlls with its build folder, and the others.
+  Problems, completion, Go to Definition and quick fixes as with local
+  files.
+- **A dropped connection comes back by itself**, the folders listed and the
+  language servers started again.
+
+## Settings ▸ Remote
+
+- Your hosts, each one's connection and Kode's agent.
+- **Sign in with a key**: choose one of your keys in `~/.ssh`; Kode tells
+  whether the host takes it, and Install Key adds it to the host's
+  `authorized_keys` (making one when you have none), so no password is
+  asked again.
+- **Language servers on the host**: folders searched before its PATH (a
+  clangd or qmlls from a Qt under `/opt`), and each language's server found
+  there — a missing one with the command to install it **for that host's
+  distribution** (apt, dnf, pacman, zypper or apk; npm, pipx, cargo or go
+  otherwise). Press and hold to copy it.
+
+## Start page
+
+- **Recent folders** beside it, local and remote: a click opens one, a
+  remote one connecting first; × takes one off the list.
+- **Connect to Server…** beside Open Folder.
+- Kode launched alone opens on the start page, not an untitled document.
+- It fits a narrow window: the buttons wrap, the page scrolls, and the
+  sidebar gives way before the editor gets too narrow.
+
+## Sidebar
+
+- **New File and New Folder in a closed folder** open it, with the name
+  field ready.
+- **A name may be a path**: `src/app/main.cpp` makes the folders on the way,
+  as `mkdir -p`; ending in `/`, folders only. On hosts too.
+
+## Fixes
+
+- Quitting with ⌘Q could crash Kode.
+- Closing a window could crash Kode (Find File's blur kept the window
+  captured).
+- ⌘W in Settings closed the editor's document instead of Settings.
+- Moving a file to the Trash on a host failed for a user who never had a
+  desktop session there.
+- A custom language server added in Settings nested the ones before it.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.3.0/Kode-1.3.0-arm64.zip" length="45759117" type="application/octet-stream" sparkle:edSignature="RGqT7zDJGV+icvqfrY43NKgnVKUVUCqhSp8OZkMy7xBEWQfKU3mOsxIIxOpcLtC0z1XQQDFlaNXfNREs6KLIAw=="/>
+    </item>
+    <item>
       <title>Kode 1.2.0-beta.1</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.2.0-beta.1</link>
       <sparkle:version>1.2.0.101</sparkle:version>
