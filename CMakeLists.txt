@@ -90,6 +90,7 @@ qt_add_qml_module(kode
     IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}/external/rask/qml"
     QML_FILES
         ConnectToServer.qml
+        DiagnosticTip.qml
         DividerHandle.qml
         DocumentSwitcher.qml
         FindFile.qml

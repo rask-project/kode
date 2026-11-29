@@ -162,6 +162,10 @@ Guidance for AI agents working in this repository.
   `showHidden`), filtered by `score()` (a name starting with the query,
   then holding it, then its letters in order, word starts preferred), the
   best 200 by score then path length.
+- `DiagnosticTip.qml` — a problem's message where the pointer rests on it
+  (500 ms), in a window of its own that takes the pointer but not the focus:
+  it stays while the pointer is on the problem or on it (300 ms to cross the
+  gap), its text selectable, a Copy button.
 - `DocumentSwitcher.qml` — the Ctrl+Tab popup, as in Qt Creator: every open
   document, those the split showed first by recent use; Tab moves on while Control is held, releasing
   it shows the one selected, Escape cancels.
@@ -525,8 +529,9 @@ Guidance for AI agents working in this repository.
     words (READ, NOTIFY…) are keywords (`appendPropertyKeywords()`).
   - Diagnostics: a wave under each one's range on the rows laid out (one
     vertex-colored geometry node, `errorColor`… by severity), and
-    `diagnosticAreas` (content coordinates) for `TextEditor.qml`'s help
-    tags with the message.
+    `diagnosticAreas` (content coordinates) for `TextEditor.qml`'s
+    `DiagnosticTip` with the message (as Qt Creator's: it stays while the
+    pointer moves onto it; selectable text and a Copy button).
   - Indent guides (`showIndentGuides`, as Neovim's indent-blankline): a
     1 px line per indentation level of each row in view (a blank line takes
     its neighbours' lesser indentation), the one of the indented block at

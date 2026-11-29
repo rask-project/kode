@@ -135,11 +135,13 @@ Flickable {
         onScrollRequested: contentY => root.contentY = Math.max(0, Math.min(contentY, root.contentHeight - root.height))
     }
 
-    // A diagnostic's message where the pointer rests on it.
+    // A diagnostic's message where the pointer rests on it, in a tip it can move onto.
     Repeater {
         model: editorView.diagnosticAreas
 
         delegate: Item {
+            id: area
+
             required property var modelData
 
             x: modelData.x
@@ -147,11 +149,35 @@ Flickable {
             width: modelData.width
             height: modelData.height
 
-            HelpTag {
-                text: parent.modelData.message
-                delay: 500
+            HoverHandler {
+                id: areaHover
+
+                onHoveredChanged: {
+                    if (hovered)
+                        diagnosticTip.enter(area.modelData.message, area.mapToGlobal(areaHover.point.position));
+                    else
+                        diagnosticTip.leave();
+                }
+            }
+
+            // Passive: the editor still gets the press.
+            PointHandler {
+                acceptedButtons: Qt.AllButtons
+                onActiveChanged: {
+                    if (active)
+                        diagnosticTip.hide();
+                }
+            }
+
+            Component.onDestruction: {
+                if (areaHover.hovered)
+                    diagnosticTip.leave();
             }
         }
+    }
+
+    DiagnosticTip {
+        id: diagnosticTip
     }
 
     Completion {
