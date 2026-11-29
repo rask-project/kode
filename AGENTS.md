@@ -53,8 +53,8 @@ Guidance for AI agents working in this repository.
   folder — with its geometry and splits, saved when the window closes, its
   folder changes and on quit; reopened when the folder opens, in a new
   window replacing an unused one; a folder never opened starts on the start
-  page; launched without a folder, one window without one, nothing
-  restored), the quit review (`QuitGuard`) and the
+  page; launched without a folder, one window without one on the start
+  page, nothing restored; New Window starts on a new document), the quit review (`QuitGuard`) and the
   app-wide Settings and About windows.
 - `EditorWindow.qml` — a window without a title (its splits at least 240
   wide: the sidebar gives way first): the `Sidebar` with the

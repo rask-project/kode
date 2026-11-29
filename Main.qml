@@ -40,10 +40,12 @@ Item {
             window.width = state.width;
             window.height = state.height;
         }
+        // A folder's window, or one asked so (`startPage`), starts on the start page; else on a new document.
+        const startEmpty = folder !== "" || (state?.startPage ?? false);
         if (!state || !window.splits.restore(state.splits ?? []))
             window.splits.addView({
-                document: folder !== "" ? null : OpenDocuments.create(),
-                startEmpty: folder !== ""
+                document: startEmpty ? null : OpenDocuments.create(),
+                startEmpty: startEmpty
             });
         if (state && state.visibility === "fullscreen")
             window.showFullScreen();
@@ -376,14 +378,16 @@ Item {
     }
 
     // Launched to open a folder or files (the Finder, `kode`), they arrive
-    // just after launching; launched alone, a window without a folder.
+    // just after launching; launched alone, a window on the start page.
     Timer {
         id: launchTimer
 
         interval: 300
         onTriggered: {
             if (app.windows.length === 0)
-                app.openWindow(null);
+                app.openWindow({
+                    startPage: true
+                });
         }
     }
 
