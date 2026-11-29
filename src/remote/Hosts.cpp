@@ -60,14 +60,17 @@ Hosts::~Hosts()
 
 Hosts &Hosts::shared()
 {
-    static Hosts instance{nullptr};
-    return instance;
+    // The application's child, not a static: gone with it, after the QML
+    // engine; never at exit() (macOS quits so), where its hosts' end would
+    // reach QML bindings over a torn-down Qt.
+    static Hosts *const instance{std::make_unique<Hosts>(QCoreApplication::instance()).release()};
+    return *instance;
 }
 
 Hosts *Hosts::create(QQmlEngine * /*qmlEngine*/, QJSEngine * /*jsEngine*/)
 {
     Hosts &hosts{shared()};
-    // A function-local static: the engine must not delete it.
+    // The application's: the engine must not delete it.
     QJSEngine::setObjectOwnership(&hosts, QJSEngine::CppOwnership);
     return &hosts;
 }
