@@ -348,7 +348,7 @@ Guidance for AI agents working in this repository.
   file's bytes are never all in memory.
 - `GoToLine.qml` — the ⌘L popup ("line" or "line:column", parsed by
   `EditorView::goToLine()`).
-- `SettingsWindow.qml` — the Settings window (⌘,): `Rask.Controls`'
+- `SettingsWindow.qml` — the Settings window (⌘,), with a menu bar of its own (as Konsoll's: while it is key, ⌘W closes it and ⌘M minimizes it, not an editor window's): `Rask.Controls`'
   `SidebarLayout`, `FormGroup`, `FormRow`, bound to `Preferences`; section
   icons in `assets/settings/`. Files also has Make Default
   (`DefaultApplication`, the "Code" document type: macOS confirms each type another app opens, so it stays short) and Install for the

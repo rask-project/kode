@@ -31,6 +31,49 @@ Window {
     flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowCloseButtonHint | Qt.WindowMinimizeButtonHint | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
     color: "transparent"
 
+    signal aboutRequested
+    signal aboutQtRequested
+
+    // Its own: while it is the key window AppKit uses it, so ⌘W and ⌘M act
+    // on Settings instead of an editor window's document.
+    MenuBar {
+        Menu {
+            title: qsTr("File")
+
+            MenuItem {
+                action: Action {
+                    text: qsTr("Close")
+                    shortcut: StandardKey.Close
+                    onTriggered: root.close()
+                }
+            }
+        }
+        Menu {
+            title: qsTr("Window")
+
+            MenuItem {
+                action: Action {
+                    text: qsTr("Minimize")
+                    shortcut: "Ctrl+M"
+                    onTriggered: root.showMinimized()
+                }
+            }
+        }
+        // English on purpose: Qt moves these into the app menu by matching "About".
+        Menu {
+            title: qsTr("Help")
+
+            MenuItem {
+                text: "About Kode"
+                onTriggered: root.aboutRequested()
+            }
+            MenuItem {
+                text: "About Qt"
+                onTriggered: root.aboutQtRequested()
+            }
+        }
+    }
+
     NativeWindow {
         window: root
         color: Appearance.dark ? "#1e1e1e" : "#e8e8e8"

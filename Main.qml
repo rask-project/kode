@@ -231,6 +231,9 @@ Item {
 
     SettingsWindow {
         id: settingsWindow
+
+        onAboutRequested: app.showAbout()
+        onAboutQtRequested: app.showAboutQt()
     }
 
     AboutDialog {
