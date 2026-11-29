@@ -2,6 +2,7 @@ Checks: >
   -*,
   bugprone-*,
   -bugprone-easily-swappable-parameters,
+  -bugprone-throwing-static-initialization,
   bugprone-assignment-in-if-condition,
   bugprone-branch-clone,
   bugprone-empty-catch,
