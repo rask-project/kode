@@ -13,12 +13,12 @@ import Rask.Platform
 // with buttons for New, Open, Open Folder and Connect to Server; beside it
 // (under it when narrow) the folders opened lately, a host's too: one on a
 // host connects first, its row busy meanwhile, then opens; × (on hover)
-// takes one off the list.
+// takes one off the list. The list scrolls past the page's height.
 Item {
     id: page
 
     // The folders of Open Recent, most recent first.
-    readonly property list<url> recentFolders: RecentDocuments.files.filter(file => OpenDocuments.isFolder(file)).slice(0, 10)
+    readonly property list<url> recentFolders: RecentDocuments.files.filter(file => OpenDocuments.isFolder(file))
     // The host folder being reached, and its host.
     property url connecting
     property Host connectingHost: null
@@ -80,6 +80,8 @@ Item {
             rowSpacing: 32
 
             Column {
+                id: intro
+
                 Layout.preferredWidth: Math.min(430, page.width - 32)
                 Layout.alignment: Qt.AlignTop
                 spacing: 12
@@ -174,6 +176,8 @@ Item {
                 spacing: 2
 
                 Label {
+                    id: recentTitle
+
                     Layout.leftMargin: 8
                     Layout.bottomMargin: 6
                     text: qsTr("Recent Folders")
@@ -182,8 +186,20 @@ Item {
                     font.bold: true
                 }
 
-                Repeater {
+                ListView {
+                    id: folders
+
+                    // What the page leaves it, at least a few rows (the page scrolls then).
+                    readonly property real available: page.height - 32 - recentTitle.implicitHeight - 6 - (content.columns === 1 ? intro.implicitHeight + content.rowSpacing : 0)
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight, Math.max(4 * 44, available))
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    spacing: 2
                     model: page.recentFolders
+                    ScrollBar.vertical: OverlayScrollBar {}
 
                     delegate: Item {
                         id: recent
@@ -193,8 +209,8 @@ Item {
                         readonly property bool busy: page.connecting.toString() === modelData.toString()
                         readonly property bool failed: busy && page.connectingHost !== null && page.connectingHost.state === Host.Failed
 
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 42
+                        width: folders.width
+                        height: 42
 
                         Rectangle {
                             anchors.fill: parent

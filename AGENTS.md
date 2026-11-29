@@ -144,7 +144,7 @@ Guidance for AI agents working in this repository.
   Creator: "Open a document" and how (closing the last document leaves
   the windows open on it; its buttons in a row, two columns or one as the
   split narrows; scrolled when shorter than it); beside it (under it when narrow) Open Recent's
-  folders, a host's too (`OpenDocuments.entryName()`/`recentLocation()`):
+  folders, all of them (scrolled past the page's height), a host's too (`OpenDocuments.entryName()`/`recentLocation()`):
   a click opens one in the window, one on a host connecting first (its row
   busy with the host's status) and added to Settings > Remote; × (on hover)
   takes one off the list (`RecentDocuments.remove()`), without asking.
