@@ -6,6 +6,23 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.3.1</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.3.1</link>
+      <sparkle:version>1.3.1.1000</sparkle:version>
+      <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 29 Nov 2026 22:04:21 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Recent folders without a limit.
+
+- **The start page lists every recent folder**, its list scrolling when it is
+  taller than the window. Opening files no longer pushes folders off it:
+  Open Recent keeps every folder and the 10 latest files.
+- **The Dock's menu lists recent folders only**, and × on the start page
+  takes a folder off it too.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.3.1/Kode-1.3.1-arm64.zip" length="45761277" type="application/octet-stream" sparkle:edSignature="/hCkGyGvib7imiL45sUY4QI8PnuLujU2hqBshmnjVsg1BGYHut7R1t0BqsXGv9QzxMQBK+t5B95S+446kc3pCA=="/>
+    </item>
+    <item>
       <title>Kode 1.3.0</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.3.0</link>
       <sparkle:version>1.3.0.1000</sparkle:version>
