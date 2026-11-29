@@ -11,7 +11,8 @@ import Rask.Platform
 // What a split without a document shows, as in Qt Creator: how to open one,
 // with buttons for New, Open, Open Folder and Connect to Server; beside it
 // (under it when narrow) the folders opened lately, a host's too: one on a
-// host connects first, its row busy meanwhile, then opens.
+// host connects first, its row busy meanwhile, then opens; × (on hover)
+// takes one off the list.
 Item {
     id: page
 
@@ -174,7 +175,7 @@ Item {
                     Column {
                         anchors.left: recentIcon.right
                         anchors.leftMargin: 10
-                        anchors.right: indicator.visible ? indicator.left : parent.right
+                        anchors.right: indicator.visible ? indicator.left : (forget.visible ? forget.left : parent.right)
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -207,13 +208,50 @@ Item {
                         running: recent.busy && !recent.failed
                     }
 
+                    // Off the list, without asking: the folder itself stays.
+                    Item {
+                        id: forget
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 20
+                        height: 20
+                        visible: hover.hovered && !recent.busy
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Remove from Recent Folders")
+                        Accessible.onPressAction: RecentDocuments.remove(recent.modelData)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: forgetHover.hovered ? Qt.alpha(SystemColors.label, 0.12) : "transparent"
+                        }
+                        IconImage {
+                            anchors.centerIn: parent
+                            name: "xmark"
+                            sourceSize.width: 9
+                            sourceSize.height: 9
+                            color: forgetHover.hovered ? SystemColors.label : SystemColors.secondaryLabel
+                        }
+                        HoverHandler {
+                            id: forgetHover
+
+                            cursorShape: Qt.ArrowCursor
+                        }
+                        TapHandler {
+                            onTapped: RecentDocuments.remove(recent.modelData)
+                        }
+                    }
+
                     HoverHandler {
                         id: hover
 
                         cursorShape: Qt.PointingHandCursor
                     }
                     TapHandler {
-                        enabled: !recent.busy || recent.failed
+                        // Not on ×: that takes it off the list.
+                        enabled: (!recent.busy || recent.failed) && !forgetHover.hovered
                         onTapped: page.choose(recent.modelData)
                     }
                 }

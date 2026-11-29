@@ -144,7 +144,8 @@ Guidance for AI agents working in this repository.
   the windows open on it); beside it (under it when narrow) Open Recent's
   folders, a host's too (`OpenDocuments.entryName()`/`recentLocation()`):
   a click opens one in the window, one on a host connecting first (its row
-  busy with the host's status) and added to Settings > Remote.
+  busy with the host's status) and added to Settings > Remote; × (on hover)
+  takes one off the list (`RecentDocuments.remove()`), without asking.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its
