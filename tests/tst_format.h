@@ -23,6 +23,9 @@ private slots:
     void nothingFormatsWithoutAFormatter();
     void largeTextDoesNotBlock();
     void clangFormatUsesTheProjectStyle();
+    void customReplacesTheTable();
+    void missingCustomFormatterFails();
+    void serverFormatsWhereNoFormatterDoes();
 
 private:
     QTemporaryDir m_bin;

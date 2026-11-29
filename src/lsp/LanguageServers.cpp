@@ -967,31 +967,93 @@ void LanguageServers::applyEdit(const QJsonObject &edit, const QString &destinat
             : m_opener                                           ? m_opener(kodeUrl(destination, uri))
                                                                  : nullptr
         };
-        if (document == nullptr || document->loading()) {
-            continue;
+        if (document != nullptr && !document->loading()) {
+            applyTextEdits(*document, edits);
         }
-        TextDocument *const text{document->textDocument()};
-        const TextBuffer &buffer{text->buffer()};
-        QList<TextDocument::Change> made;
-        made.reserve(edits.size());
-        std::ranges::transform(edits, std::back_inserter(made), [&buffer](const QJsonValue &textEdit) {
-            const qsizetype from{positionIn(buffer, textEdit[u"range"_s][u"start"_s])};
-            const qsizetype to{positionIn(buffer, textEdit[u"range"_s][u"end"_s])};
-            return TextDocument::Change{
-                .range = {.position = from, .count = std::max(qsizetype{0}, to - from)},
-                .text = textEdit[u"newText"_s].toString(),
-            };
-        });
-        std::ranges::stable_sort(made, {}, [](const TextDocument::Change &change) { return change.range.position; });
-        // Apart: one overlapping the one before it is dropped.
-        QList<TextDocument::Change> apart;
-        for (const TextDocument::Change &change : std::as_const(made)) {
-            if (apart.isEmpty() || change.range.position >= apart.last().range.position + apart.last().range.count) {
-                apart.append(change);
-            }
+    }
+}
+
+void LanguageServers::applyTextEdits(Document &document, const QJsonArray &edits)
+{
+    TextDocument *const text{document.textDocument()};
+    const TextBuffer &buffer{text->buffer()};
+    QList<TextDocument::Change> made;
+    made.reserve(edits.size());
+    std::ranges::transform(edits, std::back_inserter(made), [&buffer](const QJsonValue &textEdit) {
+        const qsizetype from{positionIn(buffer, textEdit[u"range"_s][u"start"_s])};
+        const qsizetype to{positionIn(buffer, textEdit[u"range"_s][u"end"_s])};
+        return TextDocument::Change{
+            .range = {.position = from, .count = std::max(qsizetype{0}, to - from)},
+            .text = textEdit[u"newText"_s].toString(),
+        };
+    });
+    std::ranges::stable_sort(made, {}, [](const TextDocument::Change &change) { return change.range.position; });
+    // Apart: one overlapping the one before it is dropped; and none that changes nothing.
+    QList<TextDocument::Change> apart;
+    for (const TextDocument::Change &change : std::as_const(made)) {
+        const bool overlaps{
+            !apart.isEmpty() && change.range.position < apart.last().range.position + apart.last().range.count
+        };
+        const bool same{buffer.text(change.range.position, change.range.count) == change.text};
+        if (!overlaps && !same) {
+            apart.append(change);
         }
+    }
+    if (!apart.isEmpty()) {
         text->replaceEach(apart, text->place().caret);
     }
+}
+
+bool LanguageServers::format(Document *document, qsizetype start, qsizetype end, std::function<void(QString)> done)
+{
+    const auto found{m_entries.find(document)};
+    LanguageServer *const server{
+        found != m_entries.end() && found->document != nullptr ? find(found->server) : nullptr
+    };
+    if (server == nullptr || !server->formats()) {
+        return false;
+    }
+    const TextDocument &text{*document->textDocument()};
+    QJsonObject params{
+        {u"textDocument"_s, QJsonObject{{u"uri"_s, found->uri.toString()}}},
+        {u"options"_s, QJsonObject{{u"tabSize"_s, text.indentWidth()}, {u"insertSpaces"_s, !text.indentWithTabs()}}},
+    };
+    const bool ranged{start != end && server->formatsRange()};
+    if (ranged) {
+        const TextBuffer &buffer{text.buffer()};
+        const qsizetype from{std::min(start, end)};
+        const qsizetype to{std::max(start, end)};
+        const qsizetype startLine{buffer.lineAt(from)};
+        const qsizetype endLine{buffer.lineAt(to)};
+        params.insert(
+            u"range"_s,
+            QJsonObject{
+                {u"start"_s, protocolPosition(startLine, from - buffer.lineStart(startLine))},
+                {u"end"_s, protocolPosition(endLine, to - buffer.lineStart(endLine))},
+            }
+        );
+    }
+    const QPointer<Document> target{document};
+    server->request(
+        ranged ? u"textDocument/rangeFormatting"_s : u"textDocument/formatting"_s,
+        params,
+        [this, target, version = found->version, done = std::move(done)](const QJsonValue &result) {
+            // An error has no result (none to make is null).
+            if (result.isUndefined()) {
+                done(tr("The language server could not format it."));
+                return;
+            }
+            const auto entry{m_entries.constFind(target.data())};
+            // Edited meanwhile: the edits are for another text.
+            if (target == nullptr || entry == m_entries.cend() || entry->version != version) {
+                done({});
+                return;
+            }
+            applyTextEdits(*target, result.toArray());
+            done({});
+        }
+    );
+    return true;
 }
 
 QStringList LanguageServers::completionTriggers(const Document *document) const
@@ -1482,7 +1544,8 @@ void LanguageServers::showStatus(const Entry &entry)
     const bool analyzing{!entry.fileState.isEmpty() && entry.fileState != u"idle"_s};
     entry.document->textDocument()->setLanguageServer(
         QFileInfo{server->program()}.fileName(),
-        analyzing ? tr("Analyzing") : server->activity()
+        analyzing ? tr("Analyzing") : server->activity(),
+        server->formats()
     );
 }
 

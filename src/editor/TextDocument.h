@@ -50,6 +50,8 @@ class TextDocument : public QObject
     // is busy with ("Analyzing", "Indexing 12/120 (10%)"; empty: idle).
     Q_PROPERTY(QString languageServer READ languageServer NOTIFY languageServerChanged)
     Q_PROPERTY(QString languageServerActivity READ languageServerActivity NOTIFY languageServerChanged)
+    // That server formats it (Edit > Format Document where no formatter does).
+    Q_PROPERTY(bool languageServerFormats READ languageServerFormats NOTIFY languageServerChanged)
 public:
     // A caret and the selection's other end.
     struct Caret {
@@ -132,7 +134,8 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantList diagnosticList(qint32 limit) const;
     [[nodiscard]] QString languageServer() const { return m_languageServer; }
     [[nodiscard]] QString languageServerActivity() const { return m_languageServerActivity; }
-    void setLanguageServer(const QString &name, const QString &activity);
+    [[nodiscard]] bool languageServerFormats() const noexcept { return (m_flags & ServerFormats) != 0U; }
+    void setLanguageServer(const QString &name, const QString &activity, bool formats = false);
     [[nodiscard]] Place place() const noexcept { return m_place; }
     void setPlace(const Place &place) noexcept { m_place = place; }
 
@@ -207,6 +210,7 @@ private:
     static constexpr quint64 MergeOpen{1U << 0U};
     static constexpr quint64 IndentWithTabs{1U << 1U};
     static constexpr quint64 DefaultIndentWithTabs{1U << 2U};
+    static constexpr quint64 ServerFormats{1U << 3U};
 
     // Applies `step`'s edits and records it, merging typing into the last one.
     void commit(Step step, bool mergeable);

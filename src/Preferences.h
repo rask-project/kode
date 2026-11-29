@@ -56,6 +56,8 @@ class Preferences : public QObject
     Q_PROPERTY(qint32 clangdThreads READ clangdThreads WRITE setClangdThreads NOTIFY changed)
     // The user's own language servers: each {syntax, command, languageId}.
     Q_PROPERTY(QVariantList customLanguageServers READ customLanguageServers NOTIFY changed)
+    // The user's formatters, each {syntax, command}: replacing the built-in one for that syntax.
+    Q_PROPERTY(QVariantList customFormatters READ customFormatters NOTIFY changed)
     // The hosts of Settings > Remote, as ssh names them, and each one's
     // folders searched for language servers before its PATH ({destination: [folder…]}).
     Q_PROPERTY(QStringList remoteHosts READ remoteHosts NOTIFY changed)
@@ -113,6 +115,10 @@ public:
     // One per syntax: replaces the one it had. False without a syntax or a command.
     Q_INVOKABLE bool addCustomLanguageServer(const QString &syntax, const QString &command, const QString &languageId);
     Q_INVOKABLE void removeCustomLanguageServer(qint32 index);
+    [[nodiscard]] static QVariantList customFormatters();
+    // Replaces any for `syntax`; false when either is empty.
+    Q_INVOKABLE bool addCustomFormatter(const QString &syntax, const QString &command);
+    Q_INVOKABLE void removeCustomFormatter(qint32 index);
     [[nodiscard]] static QStringList remoteHosts();
     // False when ssh could not take it as a destination.
     Q_INVOKABLE bool addRemoteHost(const QString &destination);

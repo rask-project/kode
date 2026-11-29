@@ -15,6 +15,7 @@
 #include <QStandardPaths>
 #include <QTest>
 #include <QTimer>
+#include <QVariantMap>
 
 #include <algorithm>
 
@@ -128,6 +129,7 @@ slow) sleep 1; tr a-z A-Z ;;
 hang) sleep 30 ;;
 *) cat ;;
 esac)"_s);
+    writeScript(m_bin.filePath(u"my-formatter"_s), u"cat >/dev/null; echo \"custom $1\""_s);
     // Python's two: each writes its name.
     writeScript(m_bin.filePath(u"ruff"_s), u"cat >/dev/null; echo ruff"_s);
     writeScript(m_bin.filePath(u"black"_s), u"cat >/dev/null; echo black"_s);
@@ -303,7 +305,8 @@ void TestFormat::nothingFormatsWithoutAFormatter()
     Setup setup;
     prepare(setup, m_bin.path());
     Document document;
-    fill(document, u"Fortran"_s, u"program x\nend\n"_s);
+    fill(document, u"Dockerfile"_s, u"FROM alpine\n"_s);
+    QCOMPARE(document.textDocument()->syntax(), u"Dockerfile"_s);
     QVERIFY(!setup.formatters.format(&document, 0, 0));
     QVERIFY(!setup.formatters.format(nullptr, 0, 0));
 }
@@ -372,6 +375,88 @@ void TestFormat::clangFormatUsesTheProjectStyle()
     QVERIFY(setup.formatters.format(&document, 0, 0));
     QVERIFY(formatted.wait());
     QCOMPARE(text.text(), u"int f() { return 1; }\nint g() { return 2; }\n"_s);
+}
+
+void TestFormat::customReplacesTheTable()
+{
+    qputenv("KODE_TEST_FORMAT", "upper");
+    Setup setup;
+    prepare(setup, m_bin.path());
+    setup.formatters.setCustomFormatters({QVariantMap{
+        {u"syntax"_s, u"Go"_s},
+        {u"command"_s, u"my-formatter \"an argument\""_s},
+    }});
+    QCOMPARE(setup.formatters.custom().first().toMap().value(u"path"_s), m_bin.filePath(u"my-formatter"_s));
+    Document document;
+    fill(document, u"Go"_s, u"package main\n"_s);
+    QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(formatted.wait());
+    QCOMPARE(document.textDocument()->text(), u"custom an argument\n"_s);
+    // Removed: the table's again.
+    setup.formatters.setCustomFormatters({});
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(formatted.wait());
+    QCOMPARE(document.textDocument()->text(), u"CUSTOM AN ARGUMENT\n"_s);
+}
+
+void TestFormat::missingCustomFormatterFails()
+{
+    Setup setup;
+    prepare(setup, m_bin.path());
+    setup.formatters.setCustomFormatters({QVariantMap{{u"syntax"_s, u"Go"_s}, {u"command"_s, u"no-such-formatter"_s}}});
+    QVERIFY(setup.formatters.custom().first().toMap().value(u"path"_s).toString().isEmpty());
+    Document document;
+    fill(document, u"Go"_s, u"package main\n"_s);
+    QSignalSpy failed{&setup.formatters, &Formatters::formatFailed};
+    // Not the table's in its place: the user asked for this one.
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(failed.wait());
+    QVERIFY(failed.first().at(1).toString().startsWith(u"no-such-formatter: "_s));
+    QCOMPARE(document.textDocument()->text(), u"package main\n"_s);
+}
+
+void TestFormat::serverFormatsWhereNoFormatterDoes()
+{
+    const QString clangd{QStandardPaths::findExecutable(
+        u"clangd"_s,
+        {u"/opt/homebrew/opt/llvm/bin"_s, u"/opt/homebrew/bin"_s, u"/usr/local/bin"_s}
+    )};
+    if (clangd.isEmpty()) {
+        QSKIP("clangd is not installed");
+    }
+    QTemporaryDir project;
+    QFile style{project.filePath(u".clang-format"_s)};
+    QVERIFY(style.open(QIODevice::WriteOnly));
+    style.write("BasedOnStyle: LLVM\nIndentWidth: 4\nAllowShortFunctionsOnASingleLine: None\n");
+    style.close();
+    const QString path{project.filePath(u"a.cpp"_s)};
+    QFile source{path};
+    QVERIFY(source.open(QIODevice::WriteOnly));
+    source.write("int f(){return 1;}\n");
+    source.close();
+    // clangd as the server of a syntax without a formatter in the table.
+    kode::lsp::LanguageServers servers;
+    servers.setCustomServers({QVariantMap{
+        {u"syntax"_s, u"Dockerfile"_s},
+        {u"command"_s, clangd},
+        {u"languageId"_s, u"cpp"_s},
+    }});
+    Formatters formatters{servers};
+    Document document;
+    QVERIFY(document.load(QUrl::fromLocalFile(path)));
+    document.textDocument()->setSyntax(u"Dockerfile"_s);
+    QCOMPARE(document.textDocument()->syntax(), u"Dockerfile"_s);
+    servers.add(&document);
+    QTRY_VERIFY_WITH_TIMEOUT(document.textDocument()->languageServerFormats(), 30000);
+    QSignalSpy formatted{&formatters, &Formatters::formatted};
+    QSignalSpy failed{&formatters, &Formatters::formatFailed};
+    QVERIFY(formatters.format(&document, 0, 0));
+    QVERIFY2(formatted.wait(30000), qPrintable(failed.isEmpty() ? QString{} : failed.first().at(1).toString()));
+    QCOMPARE(document.textDocument()->text(), u"int f() {\n    return 1;\n}\n"_s);
+    QVERIFY(document.textDocument()->undo().has_value());
+    QCOMPARE(document.textDocument()->text(), u"int f(){return 1;}\n"_s);
+    servers.remove(&document);
 }
 
 QTEST_MAIN(TestFormat)

@@ -202,13 +202,14 @@ Again.
 
 ### Settings > Formatters
 
-- Each language group of the table: the formatter found (its path), or its
-  install command (press and hold to copy), as Language Servers shows the
-  servers; "Language server" where none is installed but the server
-  formats.
+- Each formatter of the table: found (its path), or its install command
+  (press and hold to copy), as Language Servers shows the servers.
 - **Custom formatters**: a syntax (from `Syntaxes.all`) and a command, as
-  custom servers; one set for a syntax replaces the table's there; Remove
-  goes back to it. In `Preferences.formatters`.
+  custom servers (split as Qt does: double quotes group, single quotes do
+  not; `{file}` and `{temp}` as in the table); one set for a syntax
+  replaces the table's there, even when its program is missing (Format
+  then says so: the user chose it); Remove goes back to it. In
+  `Preferences.customFormatters`.
 
 ### When
 
@@ -319,7 +320,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 |---|---|
 | F0 — Survey | ✅ |
 | F1 — The formatters' table | ✅ |
-| F2 — Custom formatters and the server's fallback | ⬜ |
+| F2 — Custom formatters and the server's fallback | ✅ |
 | F3 — Format on save | ⬜ |
 | F4 — Formatting on a host | ⬜ |
 | F5 — Findings with their linter | ⬜ |
@@ -387,7 +388,24 @@ selection formatted alone (`--lines`); an edit made while formatting drops
 the result; 10 MB formatted without blocking the GUI thread (measured as
 `kode-work-bench` does).
 
-### F2 — Custom formatters and the server's fallback
+### F2 — Custom formatters and the server's fallback ✅
+
+Done: Settings > Formatters' custom formatters (`Preferences.customFormatters`,
+bound to `Formatters.customFormatters`; `custom` with each one's path),
+replacing the table's for their syntax. The server's formatting where
+nothing else formats, and for a host's documents (their server runs there):
+`LanguageServer` offers `formatting`/`rangeFormatting` and keeps what the
+server provides; `LanguageServers::format()` (`textDocument/formatting`, or
+`rangeFormatting` with a selection where offered; the document's
+indentation as `options`; an error answer told, an answer to an older
+version dropped); `applyTextEdits()` out of `applyEdit()` (edits that
+change nothing left out: no empty undo step); `TextDocument`'s
+`languageServerFormats` enables Edit > Format for it. Tests: a custom
+command replaces the table's and removing it goes back; a missing one fails
+saying so; clangd (as the server of a syntax the table has no formatter
+for) formats with the project's `.clang-format`, one undo step.
+
+Planned:
 
 Settings > Formatters' custom formatters (`Preferences.formatters`),
 replacing the table's for their syntax. The server's formatting where

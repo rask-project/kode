@@ -368,6 +368,11 @@ Item {
         value: Preferences.customLanguageServers
     }
     Binding {
+        target: OpenDocuments.formatters
+        property: "customFormatters"
+        value: Preferences.customFormatters
+    }
+    Binding {
         target: OpenDocuments.languageServers
         property: "hostFolders"
         value: Preferences.remoteServerFolders

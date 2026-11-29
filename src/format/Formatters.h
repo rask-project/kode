@@ -7,7 +7,10 @@
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "Formatter.h"
+
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace kode
@@ -23,8 +26,6 @@ class LanguageServers;
 namespace format
 {
 
-class Formatter;
-
 // Each language's formatter (clang-format, ruff, prettier…), run on the
 // document's text: a table of commands by syntax, found on the language
 // servers' search path. Where a language has two, the one whose
@@ -37,40 +38,67 @@ class Formatters : public QObject
     // Each formatter of the table: {name, languages, path (empty: not
     // found), install (a command; empty: `note` says how)}.
     Q_PROPERTY(QVariantList tools READ tools NOTIFY toolsChanged)
-    // The syntaxes a formatter found formats.
+    // The syntaxes a formatter found (or the user's) formats.
     Q_PROPERTY(QStringList syntaxes READ syntaxes NOTIFY toolsChanged)
+    // The user's own, replacing the table's for their syntax: each {syntax
+    // (KSyntaxHighlighting's name), command}. `custom`: the same with each
+    // one's `path` found (empty: none).
+    Q_PROPERTY(QVariantList customFormatters READ customFormatters WRITE setCustomFormatters NOTIFY
+                   customFormattersChanged)
+    Q_PROPERTY(QVariantList custom READ custom NOTIFY toolsChanged)
 public:
-    explicit Formatters(const lsp::LanguageServers &servers, QObject *parent = nullptr);
+    explicit Formatters(lsp::LanguageServers &servers, QObject *parent = nullptr);
     ~Formatters() override;
     Q_DISABLE_COPY_MOVE(Formatters)
 
     [[nodiscard]] QVariantList tools() const { return m_tools; }
     [[nodiscard]] QStringList syntaxes() const { return m_syntaxes; }
+    [[nodiscard]] QVariantList customFormatters() const { return m_customFormatters; }
+    void setCustomFormatters(const QVariantList &formatters);
+    [[nodiscard]] QVariantList custom() const { return m_customFound; }
     // Looks for the formatters again (one installed since).
     Q_INVOKABLE void detect();
     // Puts the `index`th formatter's install command on the clipboard.
     Q_INVOKABLE static void copyInstallCommand(qint32 index);
     // Formats `document`'s characters [start, end) (the lines they touch, if
     // its formatter takes a range; else all), or all of it when start ==
-    // end; false when nothing can (no formatter, a document on a host, one
-    // still loading). formatted() or formatFailed() follow.
+    // end: by the user's command for its syntax, else the table's formatter,
+    // else its language server; false when nothing can. formatted() or
+    // formatFailed() follow.
     Q_INVOKABLE bool format(kode::Document *document, qint64 start, qint64 end);
 
 signals:
     void toolsChanged();
+    void customFormattersChanged();
     void formatted(kode::Document *document);
     // `message` says which formatter and why.
     void formatFailed(kode::Document *document, const QString &message);
 
 private:
+    // A command to run, and the name its errors are told with.
+    struct Run {
+        QString name;
+        Command command;
+    };
+
+    // The search path, then Xcode's toolchain.
+    [[nodiscard]] QStringList folders() const;
+    [[nodiscard]] Run runIn(const Document &document, QString name, QString program, QStringList arguments) const;
+    [[nodiscard]] std::optional<Run> custom(Document &document) const;
+    [[nodiscard]] std::optional<Run> fromTable(Document &document, qint64 start, qint64 end) const;
+    void startRun(Document &document, Run run);
+    bool byServer(Document &document, qint64 start, qint64 end);
+    void finish(Document *document, const QString &name, const QString &error);
     void remove(const Formatter *formatter);
 
     std::vector<std::unique_ptr<Formatter>> m_running;
     // The path of each formatter found, by name.
     QHash<QString, QString> m_found;
     QVariantList m_tools;
+    QVariantList m_customFormatters;
+    QVariantList m_customFound;
     QStringList m_syntaxes;
-    const lsp::LanguageServers *m_servers{nullptr};
+    lsp::LanguageServers *m_servers{nullptr};
 };
 
 } // namespace format

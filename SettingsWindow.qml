@@ -757,6 +757,80 @@ Window {
                 }
             }
 
+            FormGroup {
+                FormRow {
+                    label: qsTr("Custom formatters")
+                    detail: qsTr("Your own command for a language, used instead of the one above: the text on its input, the formatted text on its output; {file} is the document's path")
+                    showSeparator: false
+                }
+
+                Repeater {
+                    model: OpenDocuments.formatters.custom
+
+                    delegate: FormRow {
+                        id: customFormatterRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool found: modelData.path !== ""
+
+                        label: qsTr("%1: %2").arg(modelData.syntax).arg(modelData.command)
+                        detail: found ? modelData.path : qsTr("Not found in the search path")
+                        monospaceDetail: found
+                        leading: IconImage {
+                            name: customFormatterRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                            sourceSize.width: 14
+                            sourceSize.height: 14
+                            color: customFormatterRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                        }
+
+                        Button {
+                            focusPolicy: Qt.TabFocus
+                            text: qsTr("Remove")
+                            onClicked: Preferences.removeCustomFormatter(customFormatterRow.index)
+                        }
+                    }
+                }
+
+                FormRow {
+                    label: qsTr("Language")
+                    detail: qsTr("Its files as Kode highlights them")
+
+                    ComboBox {
+                        id: customFormatterSyntax
+
+                        focusPolicy: Qt.TabFocus
+                        Layout.preferredWidth: 160
+                        model: Syntaxes.all
+                    }
+                }
+                FormRow {
+                    id: customFormatterCommandRow
+
+                    label: qsTr("Command")
+                    detail: qsTr("The program and its arguments, e.g. clang-format-19 --assume-filename={file}")
+
+                    FilledTextField {
+                        id: customFormatterCommand
+
+                        Layout.preferredWidth: 220
+                        placeholderText: "formatter -"
+                        onAccepted: customFormatterCommandRow.add()
+                    }
+                    Button {
+                        focusPolicy: Qt.TabFocus
+                        text: qsTr("Add")
+                        enabled: customFormatterCommand.text.trim() !== ""
+                        onClicked: customFormatterCommandRow.add()
+                    }
+
+                    function add() {
+                        if (Preferences.addCustomFormatter(customFormatterSyntax.currentText, customFormatterCommand.text))
+                            customFormatterCommand.clear();
+                    }
+                }
+            }
+
             Item {
                 Layout.fillHeight: true
             }

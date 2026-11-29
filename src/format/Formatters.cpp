@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QVariantMap>
@@ -398,9 +399,27 @@ QString commandPath(QStringList folders)
     return folders.join(u':');
 }
 
+// A command typed by the user: its program (a path, '~' for the home
+// folder, or a name looked for in `folders`) and arguments, split as a shell
+// would; the program empty when not found.
+QStringList commandLine(const QString &command, const QStringList &folders)
+{
+    QStringList arguments{QProcess::splitCommand(command)};
+    if (arguments.isEmpty()) {
+        return {};
+    }
+    QString &program{arguments.first()};
+    if (program.startsWith(u'~')) {
+        program = QDir::homePath() + program.sliced(1);
+    }
+    program = program.contains(u'/') ? (QFileInfo{program}.isExecutable() ? program : QString{})
+                                     : QStandardPaths::findExecutable(program, folders);
+    return arguments;
+}
+
 } // namespace
 
-Formatters::Formatters(const lsp::LanguageServers &servers, QObject *parent) : QObject(parent), m_servers{&servers}
+Formatters::Formatters(lsp::LanguageServers &servers, QObject *parent) : QObject(parent), m_servers{&servers}
 {
     // The servers' search path changes with Settings and once the login shell tells its PATH.
     connect(&servers, &lsp::LanguageServers::serversChanged, this, &Formatters::detect);
@@ -409,14 +428,20 @@ Formatters::Formatters(const lsp::LanguageServers &servers, QObject *parent) : Q
 
 Formatters::~Formatters() = default;
 
-void Formatters::detect()
+QStringList Formatters::folders() const
 {
     QStringList folders{m_servers->searchPath()};
     std::ranges::copy(extraFolders, std::back_inserter(folders));
+    return folders;
+}
+
+void Formatters::detect()
+{
+    const QStringList searched{folders()};
     m_found.clear();
     m_tools.clear();
     for (const Tool &tool : toolTable) {
-        const QString path{QStandardPaths::findExecutable(QString{tool.name}, folders)};
+        const QString path{QStandardPaths::findExecutable(QString{tool.name}, searched)};
         if (!path.isEmpty()) {
             m_found.insert(QString{tool.name}, path);
         }
@@ -428,14 +453,36 @@ void Formatters::detect()
             {u"note"_s, QString{tool.note}},
         });
     }
+    m_customFound.clear();
     m_syntaxes.clear();
+    for (const QVariant &item : std::as_const(m_customFormatters)) {
+        QVariantMap custom{item.toMap()};
+        const QStringList line{commandLine(custom.value(u"command"_s).toString(), searched)};
+        const QString path{line.isEmpty() ? QString{} : line.first()};
+        custom.insert(u"path"_s, path);
+        m_customFound.append(custom);
+        if (!path.isEmpty()) {
+            m_syntaxes.append(custom.value(u"syntax"_s).toString());
+        }
+    }
     for (const Language &language : languages) {
         const QStringList names{words(language.tools)};
         if (std::ranges::any_of(names, [this](const QString &name) { return m_found.contains(name); })) {
             m_syntaxes.append(QString{language.syntax});
         }
     }
+    m_syntaxes.removeDuplicates();
     emit toolsChanged();
+}
+
+void Formatters::setCustomFormatters(const QVariantList &formatters)
+{
+    if (formatters == m_customFormatters) {
+        return;
+    }
+    m_customFormatters = formatters;
+    emit customFormattersChanged();
+    detect();
 }
 
 void Formatters::copyInstallCommand(qint32 index)
@@ -447,23 +494,80 @@ void Formatters::copyInstallCommand(qint32 index)
 
 bool Formatters::format(Document *document, qint64 start, qint64 end)
 {
-    if (document == nullptr || document->loading() ||
-        !(document->fileUrl().isEmpty() || document->fileUrl().isLocalFile())) {
-        return false;
-    }
-    const Language *const language{languageFor(document->textDocument()->syntax())};
-    const QString file{document->fileUrl().toLocalFile()};
-    const QString folder{file.isEmpty() ? QString{} : QFileInfo{file}.absolutePath()};
-    const Tool *const tool{language != nullptr ? choose(*language, m_found, folder) : nullptr};
-    if (tool == nullptr) {
+    if (document == nullptr || document->loading()) {
         return false;
     }
     // One at a time per document: a second request while one runs is that one.
     if (std::ranges::any_of(m_running, [document](const auto &running) { return running->document() == document; })) {
         return true;
     }
+    // A host's documents: by their server only, for now.
+    const QUrl url{document->fileUrl()};
+    if (url.isEmpty() || url.isLocalFile()) {
+        if (std::optional<Run> run{custom(*document)}) {
+            startRun(*document, std::move(*run));
+            return true;
+        }
+        if (std::optional<Run> run{fromTable(*document, start, end)}) {
+            startRun(*document, std::move(*run));
+            return true;
+        }
+    }
+    return byServer(*document, start, end);
+}
+
+Formatters::Run Formatters::runIn(const Document &document, QString name, QString program, QStringList arguments) const
+{
+    const QString file{document.fileUrl().toLocalFile()};
+    const QString folder{file.isEmpty() ? QString{} : QFileInfo{file}.absolutePath()};
+    const bool temp{arguments.contains(u"{temp}"_s)};
+    return Run{
+        .name = std::move(name),
+        .command =
+            Command{
+                .program = std::move(program),
+                .arguments = std::move(arguments),
+                .workingDirectory = folder.isEmpty() ? QDir::homePath() : folder,
+                .path = commandPath(m_servers->searchPath()),
+                .tempName = temp ? (file.isEmpty() ? u"Untitled"_s : QFileInfo{file}.fileName()) : QString{},
+            },
+    };
+}
+
+std::optional<Formatters::Run> Formatters::custom(Document &document) const
+{
+    const QString syntax{document.textDocument()->syntax()};
+    const auto found{std::ranges::find_if(m_customFormatters, [&syntax](const QVariant &item) {
+        return item.toMap().value(u"syntax"_s).toString() == syntax;
+    })};
+    if (found == m_customFormatters.cend()) {
+        return std::nullopt;
+    }
+    const QString command{found->toMap().value(u"command"_s).toString()};
+    QStringList line{commandLine(command, folders())};
+    const QString typed{QProcess::splitCommand(command).value(0)};
+    const QString program{line.isEmpty() ? QString{} : line.takeFirst()};
+    const QString file{document.fileUrl().toLocalFile()};
+    // Not found: run as typed, to fail saying so.
+    return runIn(
+        document,
+        QFileInfo{typed}.fileName(),
+        program.isEmpty() ? typed : program,
+        resolve(line, Values{.file = file, .config = {}, .edition = {}, .first = {}, .last = {}})
+    );
+}
+
+std::optional<Formatters::Run> Formatters::fromTable(Document &document, qint64 start, qint64 end) const
+{
+    const Language *const language{languageFor(document.textDocument()->syntax())};
+    const QString file{document.fileUrl().toLocalFile()};
+    const QString folder{file.isEmpty() ? QString{} : QFileInfo{file}.absolutePath()};
+    const Tool *const tool{language != nullptr ? choose(*language, m_found, folder) : nullptr};
+    if (tool == nullptr) {
+        return std::nullopt;
+    }
     const bool ranged{start != end && !tool->range.isEmpty()};
-    const TextBuffer &buffer{document->textDocument()->buffer()};
+    const TextBuffer &buffer{document.textDocument()->buffer()};
     const qsizetype from{std::min(start, end)};
     // A selection ending at a line's start does not take that line.
     const qsizetype to{std::max(from, std::max(start, end) - 1)};
@@ -475,35 +579,50 @@ bool Formatters::format(Document *document, qint64 start, qint64 end)
         .first = ranged ? QString::number(buffer.lineAt(from) + 1) : QString{},
         .last = ranged ? QString::number(buffer.lineAt(to) + 1) : QString{},
     };
-    const QStringList arguments{resolve(argumentsOf(*tool, *language, ranged), values)};
-    Command command{
-        .program = m_found.value(QString{tool->name}),
-        .arguments = arguments,
-        .workingDirectory = folder.isEmpty() ? QDir::homePath() : folder,
-        .path = commandPath(m_servers->searchPath()),
-        .tempName =
-            arguments.contains(u"{temp}"_s) ? (file.isEmpty() ? u"Untitled"_s : QFileInfo{file}.fileName()) : QString{},
-    };
-    const auto &formatter{m_running.emplace_back(std::make_unique<Formatter>(*document, std::move(command)))};
+    return runIn(
+        document,
+        QString{tool->name},
+        m_found.value(QString{tool->name}),
+        resolve(argumentsOf(*tool, *language, ranged), values)
+    );
+}
+
+void Formatters::startRun(Document &document, Run run)
+{
+    const auto &formatter{m_running.emplace_back(std::make_unique<Formatter>(document, std::move(run.command)))};
     const Formatter *const started{formatter.get()};
-    const QPointer<Document> target{document};
+    const QPointer<Document> target{&document};
     connect(
         formatter.get(),
         &Formatter::finished,
         this,
-        [this, started, target, name = QString{tool->name}](const QString &error) {
+        [this, started, target, name = run.name](const QString &error) {
             remove(started);
-            if (target == nullptr) {
-                return;
-            }
-            if (error.isEmpty()) {
-                emit formatted(target.data());
-            } else {
-                emit formatFailed(target.data(), tr("%1: %2").arg(name, error));
-            }
+            finish(target.data(), name, error);
         }
     );
-    return true;
+}
+
+bool Formatters::byServer(Document &document, qint64 start, qint64 end)
+{
+    const QPointer<Document> target{&document};
+    return m_servers->format(&document, start, end, [this, target](const QString &error) {
+        if (target != nullptr) {
+            finish(target.data(), target->textDocument()->languageServer(), error);
+        }
+    });
+}
+
+void Formatters::finish(Document *document, const QString &name, const QString &error)
+{
+    if (document == nullptr) {
+        return;
+    }
+    if (error.isEmpty()) {
+        emit formatted(document);
+    } else {
+        emit formatFailed(document, tr("%1: %2").arg(name, error));
+    }
 }
 
 void Formatters::remove(const Formatter *formatter)

@@ -64,6 +64,8 @@ QJsonObject clientCapabilities()
                    }},
                   {QStringLiteral("isPreferredSupport"), true},
               }},
+             {QStringLiteral("formatting"), QJsonObject{{QStringLiteral("dynamicRegistration"), false}}},
+             {QStringLiteral("rangeFormatting"), QJsonObject{{QStringLiteral("dynamicRegistration"), false}}},
              // Plain text only: no snippets to expand.
              {QStringLiteral("completion"),
               QJsonObject{
@@ -228,6 +230,17 @@ void LanguageServer::initialize(const QJsonObject &options)
             std::ranges::transform(triggers, std::back_inserter(m_completionTriggers), [](const QJsonValue &trigger) {
                 return trigger.toString();
             });
+        }
+        // A provider is `true` or its options.
+        const auto offers{[&result](const QString &provider) {
+            const QJsonValue value{result[QStringLiteral("capabilities")][provider]};
+            return value.toBool() || value.isObject();
+        }};
+        if (offers(QStringLiteral("documentFormattingProvider"))) {
+            m_flags |= Formats;
+        }
+        if (offers(QStringLiteral("documentRangeFormattingProvider"))) {
+            m_flags |= FormatsRange;
         }
         m_flags |= Initialized;
         write(

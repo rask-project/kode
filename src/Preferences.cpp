@@ -37,6 +37,7 @@ const QString languageServersKey{QStringLiteral("languageServers/enabled")};
 const QString languageServerFoldersKey{QStringLiteral("languageServers/folders")};
 const QString clangdThreadsKey{QStringLiteral("languageServers/clangdThreads")};
 const QString customLanguageServersKey{QStringLiteral("languageServers/custom")};
+const QString customFormattersKey{QStringLiteral("formatters/custom")};
 const QString remoteHostsKey{QStringLiteral("remote/hosts")};
 const QString remoteServerFoldersKey{QStringLiteral("remote/serverFolders")};
 const QString remoteIdentitiesKey{QStringLiteral("remote/identities")};
@@ -312,6 +313,37 @@ void Preferences::removeCustomLanguageServer(qint32 index)
     if (index >= 0 && index < servers.size()) {
         servers.removeAt(index);
         store(customLanguageServersKey, servers);
+    }
+}
+
+QVariantList Preferences::customFormatters()
+{
+    return QSettings().value(customFormattersKey).toList();
+}
+
+bool Preferences::addCustomFormatter(const QString &syntax, const QString &command)
+{
+    if (syntax.isEmpty() || command.trimmed().isEmpty()) {
+        return false;
+    }
+    QVariantList formatters(customFormatters());
+    formatters.removeIf([&syntax](const QVariant &item) {
+        return item.toMap().value(QStringLiteral("syntax")).toString() == syntax;
+    });
+    formatters.append(QVariantMap{
+        {QStringLiteral("syntax"), syntax},
+        {QStringLiteral("command"), command.trimmed()},
+    });
+    store(customFormattersKey, formatters);
+    return true;
+}
+
+void Preferences::removeCustomFormatter(qint32 index)
+{
+    QVariantList formatters(customFormatters());
+    if (index >= 0 && index < formatters.size()) {
+        formatters.removeAt(index);
+        store(customFormattersKey, formatters);
     }
 }
 

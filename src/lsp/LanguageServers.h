@@ -130,6 +130,10 @@ public:
     qint32 requestCodeActions(const Document *document, qsizetype start, qsizetype end);
     // Makes the `index`th action of the last ones found (`ticket`'s).
     void applyCodeAction(qint32 ticket, qint32 index);
+    // Formats `document` by its server: characters [start, end) where it
+    // formats a range, else all of it; `done` with an error (empty: made, or
+    // dropped after an edit). false: no server that formats it.
+    bool format(Document *document, qsizetype start, qsizetype end, std::function<void(QString error)> done);
     // How a document is opened for an edit to a file not open yet.
     void setOpener(std::function<Document *(const QUrl &)> opener) { m_opener = std::move(opener); }
     // What typed asks `document`'s server for completions besides a word.
@@ -249,6 +253,8 @@ private:
     // document's as one undo step.
     // `destination`: the host of the server that sent it (its file:// URIs are there).
     void applyEdit(const QJsonObject &edit, const QString &destination = {});
+    // A file's TextEdits, as one undo step (overlapping ones dropped).
+    static void applyTextEdits(Document &document, const QJsonArray &edits);
     // Stops the servers and opens the documents again with the settings.
     void restart();
 

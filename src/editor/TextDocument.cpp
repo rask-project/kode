@@ -205,13 +205,14 @@ QVariantList TextDocument::diagnosticList(qint32 limit) const
     return list;
 }
 
-void TextDocument::setLanguageServer(const QString &name, const QString &activity)
+void TextDocument::setLanguageServer(const QString &name, const QString &activity, bool formats)
 {
-    if (name == m_languageServer && activity == m_languageServerActivity) {
+    if (name == m_languageServer && activity == m_languageServerActivity && formats == languageServerFormats()) {
         return;
     }
     m_languageServer = name;
     m_languageServerActivity = activity;
+    m_flags = formats ? (m_flags | ServerFormats) : (m_flags & ~ServerFormats);
     emit languageServerChanged();
 }
 

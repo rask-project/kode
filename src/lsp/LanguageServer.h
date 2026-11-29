@@ -58,6 +58,9 @@ public:
     // It offers completion; what typed starts it besides a word (".", "->"…).
     [[nodiscard]] bool completes() const noexcept { return (m_flags & Completes) != 0U; }
     [[nodiscard]] QStringList completionTriggers() const { return m_completionTriggers; }
+    // It formats a document, and a range of one.
+    [[nodiscard]] bool formats() const noexcept { return (m_flags & Formats) != 0U; }
+    [[nodiscard]] bool formatsRange() const noexcept { return (m_flags & FormatsRange) != 0U; }
     // It styles names (semantic tokens), sending only what changed when `delta`.
     [[nodiscard]] bool semanticTokens() const noexcept { return (m_flags & SemanticTokens) != 0U; }
     [[nodiscard]] bool semanticDelta() const noexcept { return (m_flags & SemanticDelta) != 0U; }
@@ -91,6 +94,8 @@ private:
     static constexpr quint64 Completes{1U << 1U};
     static constexpr quint64 SemanticTokens{1U << 2U};
     static constexpr quint64 SemanticDelta{1U << 3U};
+    static constexpr quint64 Formats{1U << 4U};
+    static constexpr quint64 FormatsRange{1U << 5U};
 
     // Work in progress ($/progress), by token.
     struct Progress {

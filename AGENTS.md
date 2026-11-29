@@ -284,7 +284,10 @@ Guidance for AI agents working in this repository.
   placeholders `{file}`, `{first}`/`{last}` (a range), `{config}`,
   `{edition}` (Cargo.toml's), `{temp}` (a temporary copy, for qmlformat);
   `format()` (Edit > Format Document / Selection, ⌃⇧I; Settings >
-  Formatters). `Formatter`: one run (text and diff on workers, the command,
+  Formatters): the user's command for the syntax (`customFormatters`, from
+  `Preferences.customFormatters`), else the table's, else the document's
+  language server (`LanguageServers::format()`; the only way for a host's
+  documents for now; `TextDocument::languageServerFormats`). `Formatter`: one run (text and diff on workers, the command,
   one undo step; dropped when the text changes meanwhile; stdout ignored on
   a nonzero exit). `TextDiff`: `textDiff()`, the changes from one text to
   another (Myers by lines, bounded, narrowed to characters).
