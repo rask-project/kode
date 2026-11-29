@@ -26,6 +26,7 @@ Item {
     signal newDocumentRequested
     signal openRequested
     signal openFolderRequested
+    signal connectToServerRequested
     signal contextMenuRequested
 
     NodeLoader {
@@ -123,6 +124,9 @@ Item {
                 }
                 function onOpenFolderRequested() {
                     layout.openFolderRequested();
+                }
+                function onConnectToServerRequested() {
+                    layout.connectToServerRequested();
                 }
                 function onContextMenuRequested() {
                     layout.contextMenuRequested();

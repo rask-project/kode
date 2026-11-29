@@ -318,7 +318,7 @@ Guidance for AI agents working in this repository.
   this Mac's keys in `~/.ssh`, chosen per host: checked with only that key,
   or made and added to the host's `authorized_keys`). `Main.qml` shows ssh's
   prompts on the window in use (Settings when it is active). `ConnectToServer.qml` —
-  File > Connect to Server… (⇧⌘K), which adds the host to Settings > Remote.
+  File > Connect to Server… (⇧⌘K, and the start page's button), which adds the host to Settings > Remote.
   `Kode.app` bundles the agents in `Contents/Resources/remote/<os>-<arch>`
   (this Mac's, and those in `KODE_REMOTE_AGENTS_DIR`).
 - `src/Session.{h,cpp}` — `Session` (QML singleton): each folder's state,

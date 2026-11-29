@@ -6,13 +6,14 @@ import QtQuick.Controls
 import Rask.Platform
 
 // What a split without a document shows, as in Qt Creator: how to open one,
-// with buttons for New, Open and Open Folder.
+// with buttons for New, Open, Open Folder and Connect to Server.
 Item {
     id: page
 
     signal newRequested
     signal openRequested
     signal openFolderRequested
+    signal connectToServerRequested
 
     Column {
         anchors.centerIn: parent
@@ -45,6 +46,11 @@ Item {
                 focusPolicy: Qt.TabFocus
                 onClicked: page.openFolderRequested()
             }
+            Button {
+                text: qsTr("Connect to Server…")
+                focusPolicy: Qt.TabFocus
+                onClicked: page.connectToServerRequested()
+            }
         }
 
         Rectangle {
@@ -54,7 +60,7 @@ Item {
         }
 
         Repeater {
-            model: [qsTr("Or from the File menu: ⌘N, ⌘O, ⇧⌘O"), qsTr("File > Open Recent"), qsTr("Switch between the open documents with ⌃Tab"), qsTr("Split with ⌘D (side by side) or ⇧⌘D (top and bottom)"), qsTr("Drag and drop files here")]
+            model: [qsTr("Or from the File menu: ⌘N, ⌘O, ⇧⌘O"), qsTr("A folder on a server over SSH: File > Connect to Server… (⇧⌘K)"), qsTr("File > Open Recent"), qsTr("Switch between the open documents with ⌃Tab"), qsTr("Split with ⌘D (side by side) or ⇧⌘D (top and bottom)"), qsTr("Drag and drop files here")]
 
             Label {
                 required property string modelData

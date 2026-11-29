@@ -1115,6 +1115,7 @@ ApplicationWindow {
             onNewDocumentRequested: root.newDocument()
             onOpenRequested: openDialog.open()
             onOpenFolderRequested: folderDialog.open()
+            onConnectToServerRequested: connectToServer.open()
             onContextMenuRequested: editorMenu.popup()
         }
     }

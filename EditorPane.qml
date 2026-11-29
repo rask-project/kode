@@ -53,6 +53,7 @@ Item {
     signal newDocumentRequested
     signal openRequested
     signal openFolderRequested
+    signal connectToServerRequested
     // A right click in the editor.
     signal contextMenuRequested
 
@@ -560,6 +561,7 @@ Item {
         onNewRequested: pane.newDocumentRequested()
         onOpenRequested: pane.openRequested()
         onOpenFolderRequested: pane.openFolderRequested()
+        onConnectToServerRequested: pane.connectToServerRequested()
     }
 
     TextEditor {
