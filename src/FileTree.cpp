@@ -401,7 +401,8 @@ void FileTree::ask(
     const QJsonObject &params,
     const QString &folder,
     const QUrl &from,
-    const QUrl &to
+    const QUrl &to,
+    bool relist
 )
 {
     remote::Connection *const link{connection()};
@@ -410,7 +411,7 @@ void FileTree::ask(
         return;
     }
     const QPointer<FileTree> self{this};
-    link->request(method, params, [self, folder, from, to](const remote::Connection::Result &result) {
+    link->request(method, params, [self, folder, from, to, relist](const remote::Connection::Result &result) {
         if (self == nullptr) {
             return;
         }
@@ -418,6 +419,9 @@ void FileTree::ask(
             emit self->errorOccurred(result.error().message);
             self->m_remote.refresh(folder);
             return;
+        }
+        if (relist) {
+            self->m_remote.refresh(folder);
         }
         if (!from.isEmpty()) {
             emit self->moved(from, to);
@@ -440,29 +444,78 @@ QUrl FileTree::remoteCreate(const QUrl &folder, bool isFolder)
 
 QUrl FileTree::remoteRename(const QUrl &url, const QString &name)
 {
-    const QString trimmed{name.trimmed()};
-    if (trimmed.isEmpty() || trimmed.contains(u'/') || trimmed == QLatin1String(".") ||
-        trimmed == QLatin1String("..")) {
-        emit errorOccurred(tr("“%1” is not a valid name.").arg(name));
+    const std::expected<QString, QString> typed{files::typedPath(name)};
+    if (!typed) {
+        emit errorOccurred(typed.error());
         return {};
     }
+    const bool asFolder{typed->endsWith(u'/') && !m_remote.knowsFolder(url.path())};
+    const QString relative{typed->endsWith(u'/') ? typed->chopped(1) : *typed};
     const QString parent{parentOf(url.path())};
-    if (trimmed == url.fileName()) {
+    if (relative == url.fileName() && !asFolder) {
         return url;
     }
-    if (m_remote.has(parent, trimmed)) {
-        emit errorOccurred(tr("The name “%1” is already taken.").arg(trimmed));
+    // A path's first folder may be one there: the host tells whether its end is taken.
+    if (!relative.contains(u'/') && m_remote.has(parent, relative)) {
+        emit errorOccurred(tr("The name “%1” is already taken.").arg(relative));
         return {};
     }
-    const QString to{childOf(parent, trimmed)};
+    const QString to{childOf(parent, relative)};
     const QUrl renamed{m_remote.host()->fileUrl(to)};
-    m_remote.rename(url.path(), trimmed);
+    if (asFolder) {
+        m_remote.remove(url.path());
+        remoteFileIntoFolder(url.path(), to, parent);
+        return renamed;
+    }
+    if (relative.contains(u'/')) {
+        // Folders made on the way: listed once there.
+        m_remote.remove(url.path());
+    } else {
+        m_remote.rename(url.path(), relative);
+    }
     ask(QStringLiteral("fs/rename"),
         {{QStringLiteral("from"), url.path()}, {QStringLiteral("to"), to}},
         parent,
         url,
-        renamed);
+        renamed,
+        relative.contains(u'/'));
     return renamed;
+}
+
+void FileTree::remoteFileIntoFolder(const QString &file, const QString &folder, const QString &parent)
+{
+    remote::Connection *const link{connection()};
+    if (link == nullptr) {
+        m_remote.refresh(parent);
+        return;
+    }
+    const QPointer<FileTree> self{this};
+    // Only an empty file (New File's): one with contents stays.
+    link->request(
+        QStringLiteral("fs/stat"),
+        {{QStringLiteral("path"), file}},
+        [self, file, folder, parent](const remote::Connection::Result &result) {
+            if (self == nullptr) {
+                return;
+            }
+            if (!result || result->toObject().value(QStringLiteral("size")).toInteger() != 0) {
+                emit self->errorOccurred(
+                    tr("“%1” is not empty: only an empty file becomes a folder.").arg(file.section(u'/', -1))
+                );
+                self->m_remote.refresh(parent);
+                return;
+            }
+            self->ask(QStringLiteral("fs/remove"), {{QStringLiteral("path"), file}}, parent);
+            self->ask(
+                QStringLiteral("fs/create"),
+                {{QStringLiteral("path"), folder}, {QStringLiteral("folder"), true}},
+                parent,
+                {},
+                {},
+                true
+            );
+        }
+    );
 }
 
 QUrl FileTree::remoteCopy(const QUrl &url, const QString &folder, bool move)

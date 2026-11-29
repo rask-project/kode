@@ -569,6 +569,11 @@ void Fs::create(yyjson_val *params, Reply reply)
         return;
     }
     const bool folder{yyjson_get_bool(yyjson_obj_get(params, "folder"))};
+    // Its folders as mkdir -p makes them: a path typed in the sidebar.
+    if (!makeFolders(folderOf(*path))) {
+        failWithErrno(reply, "Cannot create " + folderOf(*path));
+        return;
+    }
     const bool made{
         folder ? ::mkdir(path->c_str(), 0777) == 0
                : Fd{::open(path->c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666)}.valid()
@@ -600,6 +605,10 @@ void Fs::rename(yyjson_val *params, Reply reply)
     };
     if (taken) {
         reply.error(error::exists, "The name is taken: " + *to);
+        return;
+    }
+    if (!makeFolders(folderOf(*to))) {
+        failWithErrno(reply, "Cannot create " + folderOf(*to));
         return;
     }
     if (::rename(from->c_str(), to->c_str()) != 0) {

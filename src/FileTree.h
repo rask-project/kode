@@ -112,15 +112,19 @@ private:
     // `name` in the host's `folder`, or with `suffix` and a number until free there.
     [[nodiscard]] QString remoteFreeName(const QString &folder, const QString &name, const QString &suffix = {}) const;
     // `method` with `params` on the host; a failure is reported and `folder`
-    // listed again. Done, a move from `from` to `to` (when given) is told (moved()).
+    // listed again. Done, a move from `from` to `to` (when given) is told
+    // (moved()), and with `relist` `folder` listed again (folders made on the way).
     void
     ask(const QString &method,
         const QJsonObject &params,
         const QString &folder,
         const QUrl &from = {},
-        const QUrl &to = {});
+        const QUrl &to = {},
+        bool relist = false);
     QUrl remoteCreate(const QUrl &folder, bool isFolder);
     QUrl remoteRename(const QUrl &url, const QString &name);
+    // `file` (empty) replaced by the folder `folder`, in `parent` or under it.
+    void remoteFileIntoFolder(const QString &file, const QString &folder, const QString &parent);
     QUrl remoteCopy(const QUrl &url, const QString &folder, bool move);
 
     QFileSystemModel m_files;

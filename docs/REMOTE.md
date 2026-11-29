@@ -619,7 +619,7 @@ renaming is still seen; kqueue on macOS, a replaced file opened again;
 folder's files on a channel, one relative path a line, walked without
 recursion as Kode takes them: .git, build, cmake-build-*, node_modules,
 hidden ones and links to folders left out, at most 200 000), and `fs`'s
-`fs/create`, `fs/rename` (a name taken refused, a change of case allowed),
+`fs/create`, `fs/rename` (a name taken refused, a change of case allowed; the missing folders made, as mkdir -p: a path typed in the sidebar),
 `fs/copy` (a folder with what it holds), `fs/remove` and `fs/trash` (the
 freedesktop Trash on Linux, with its `.trashinfo`; `~/.Trash` on macOS;
 another disk is said so). Kode: `Host::watch()`/`unwatch()` (counted, one

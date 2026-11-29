@@ -15,6 +15,7 @@ private slots:
     void dropsTheTrailingSlash();
     void createsUntitledEntries();
     void renamesUnlessTaken();
+    void renamesToAPath();
     void copiesAndDuplicates();
     void movesButNotIntoItself();
     void pastesACutFileByMovingIt();

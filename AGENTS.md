@@ -103,7 +103,9 @@ Guidance for AI agents working in this repository.
   the window's folder); Collapse All (View, ⌥⌘-, and the right-click menus
   of a folder and of the folder's name); the right-click menu's file
   operations on the selection, else the folder (New File/Folder, named in
-  place, Open ⌘↓, Rename in place F2, Duplicate, Move to Trash ⌘Delete or
+  place — the folder opened first, the name field keeping the focus the
+  TreeView takes as entries arrive; a name may be a path, its folders made
+  as mkdir -p, a trailing '/' a folder —, Open ⌘↓, Rename in place F2, Duplicate, Move to Trash ⌘Delete or
   Delete, confirmed, Cut/Copy/Paste — the Edit menu's, acting on the tree
   while it has the focus —, Copy Path ⌥⌘C, Reveal in Finder ⌥⌘R; shortcuts
   only while the tree has the focus); text, icon
@@ -283,7 +285,7 @@ Guidance for AI agents working in this repository.
     `Sha256`, `services/` (`System`: `system/ping`; `Fs`: `fs/stat`,
     `fs/list`, `fs/read` on a channel, `fs/write` from one — atomic, checked
     against the expected version, mode, owner and links kept —, `fs/create`,
-    `fs/rename`, `fs/copy`, `fs/remove`, `fs/trash`; `Watch`: `watch/set`,
+    `fs/rename` (both making the missing folders, as mkdir -p), `fs/copy`, `fs/remove`, `fs/trash`; `Watch`: `watch/set`,
     `watch/changed` pushed, inotify/kqueue; `Search`: `search/files` on a
     channel; `Process`: `process/which` in the folders given, then on the login shell's PATH (told back),
     `process/spawn` with stdin/stdout on channels, `process/signal`,

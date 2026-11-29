@@ -115,9 +115,47 @@ void TestFileTree::renamesUnlessTaken()
     QCOMPARE(*renamed, QDir{dir.path()}.filePath(QStringLiteral("notes.txt")));
     const QString other{*kode::files::createFile(dir.path())};
     QVERIFY(!kode::files::rename(other, QStringLiteral("notes.txt")));
-    QVERIFY(!kode::files::rename(other, QStringLiteral("a/b")));
+    QVERIFY(!kode::files::rename(other, QStringLiteral("a/../b")));
+    QVERIFY(!kode::files::rename(other, QStringLiteral(" / ")));
     QVERIFY(!kode::files::rename(other, QString{}));
     QVERIFY(QFileInfo::exists(other));
+}
+
+// As mkdir -p: a path makes its folders; a trailing '/' turns New File's empty file into folders.
+void TestFileTree::renamesToAPath()
+{
+    const QTemporaryDir dir;
+    const QDir root{dir.path()};
+    const QString file{*kode::files::createFile(dir.path())};
+    const std::expected<QString, QString> moved{kode::files::rename(file, QStringLiteral("/src//app/main.cpp"))};
+    QVERIFY(moved);
+    QCOMPARE(*moved, root.filePath(QStringLiteral("src/app/main.cpp")));
+    QVERIFY(QFileInfo{*moved}.isFile());
+    QVERIFY(!QFileInfo::exists(file));
+
+    const QString folder{*kode::files::createFolder(dir.path())};
+    QCOMPARE(
+        *kode::files::rename(folder, QStringLiteral("src/lib/core")),
+        root.filePath(QStringLiteral("src/lib/core"))
+    );
+    QVERIFY(QFileInfo{root.filePath(QStringLiteral("src/lib/core"))}.isDir());
+
+    const QString empty{*kode::files::createFile(dir.path())};
+    QCOMPARE(*kode::files::rename(empty, QStringLiteral("docs/api/")), root.filePath(QStringLiteral("docs/api")));
+    QVERIFY(QFileInfo{root.filePath(QStringLiteral("docs/api"))}.isDir());
+    QVERIFY(!QFileInfo::exists(empty));
+
+    // One with contents stays a file.
+    const QString full{*kode::files::createFile(dir.path())};
+    QFile written{full};
+    QVERIFY(written.open(QIODevice::WriteOnly));
+    written.write("text");
+    written.close();
+    QVERIFY(!kode::files::rename(full, QStringLiteral("notes/")));
+    QVERIFY(QFileInfo{full}.isFile());
+
+    QCOMPARE(*kode::files::typedPath(QStringLiteral(" a//b/ ")), QStringLiteral("a/b/"));
+    QVERIFY(!kode::files::typedPath(QStringLiteral("./a")));
 }
 
 void TestFileTree::copiesAndDuplicates()

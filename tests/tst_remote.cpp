@@ -1069,13 +1069,27 @@ void TestRemote::makesTheSidebarsOperations()
                 {{QStringLiteral("from"), file}, {QStringLiteral("to"), sub + QStringLiteral("/b.txt")}}
     ).has_value());
     QVERIFY(QFileInfo::exists(sub + QStringLiteral("/b.txt")));
+    // A path typed in the sidebar: its folders made, as mkdir -p.
+    QVERIFY(askWith(
+                *connection,
+                QStringLiteral("fs/rename"),
+                {{QStringLiteral("from"), sub + QStringLiteral("/b.txt")},
+                 {QStringLiteral("to"), sub + QStringLiteral("/x/y/b.txt")}}
+    ).has_value());
+    QVERIFY(QFileInfo{sub + QStringLiteral("/x/y/b.txt")}.isFile());
+    QVERIFY(askWith(
+                *connection,
+                QStringLiteral("fs/create"),
+                {{QStringLiteral("path"), sub + QStringLiteral("/p/q/r")}, {QStringLiteral("folder"), true}}
+    ).has_value());
+    QVERIFY(QFileInfo{sub + QStringLiteral("/p/q/r")}.isDir());
     QVERIFY(askWith(*connection, QStringLiteral("fs/remove"), {{QStringLiteral("path"), sub + QStringLiteral(" copy")}})
                 .has_value());
     QVERIFY(!QFileInfo::exists(sub + QStringLiteral(" copy")));
     // The Trash is on another disk than a temporary folder on some Macs: then it says so.
     const auto trashed{askWith(*connection, QStringLiteral("fs/trash"), {{QStringLiteral("path"), sub}})};
     if (trashed) {
-        QVERIFY(QFileInfo::exists(home + QStringLiteral("/.Trash/sub/b.txt")));
+        QVERIFY(QFileInfo::exists(home + QStringLiteral("/.Trash/sub/x/y/b.txt")));
         QVERIFY(!QFileInfo::exists(sub));
     } else {
         QVERIFY2(trashed.error().message.contains(QStringLiteral("another disk")), qPrintable(trashed.error().message));
