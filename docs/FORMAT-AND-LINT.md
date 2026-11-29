@@ -221,9 +221,16 @@ Again.
 - **Format on save** (Settings > Editor): Off (the default, as
   `reindentOnSave`), Edited Lines, Whole Document. Edited Lines formats
   `TextDocument::editedLines()`' ranges where the formatter takes a range,
-  else the whole document. Saving waits for the result up to 2 s, then
-  saves as it is. With a formatter, re-indenting on save is skipped;
-  without one, `reindentOnSave` works as today.
+  else the whole document. Several ranges go as each formatter takes them:
+  its range options repeated (clang-format, black, swift-format,
+  google-java-format, ktfmt), one option with the ranges separated by commas
+  (gersemi), or their span where only one is taken (ruff, and a language
+  server's `rangeFormatting`). Saving waits for the result up to 2 s, then
+  saves as it is, the formatter stopped (a language server's answer cannot
+  be stopped: one later than that is still made, leaving the document
+  modified). With a formatter, re-indenting on save is skipped; without
+  one, `reindentOnSave` works as today. Untitled documents are not
+  formatted on save (the save panel comes first).
 
 ---
 
@@ -321,7 +328,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 | F0 — Survey | ✅ |
 | F1 — The formatters' table | ✅ |
 | F2 — Custom formatters and the server's fallback | ✅ |
-| F3 — Format on save | ⬜ |
+| F3 — Format on save | ✅ |
 | F4 — Formatting on a host | ⬜ |
 | F5 — Findings with their linter | ⬜ |
 | F6 — Apply Fixes… | ⬜ |
@@ -416,7 +423,20 @@ nothing else formats: `requestFormatting()`, `applyTextEdits()` out of
 a syntax without a formatter formatted by clangd when clang-format is not
 on the search path; the server's answer dropped after an edit.
 
-### F3 — Format on save
+### F3 — Format on save ✅
+
+Done: `Preferences.formatOnSave` (Settings > Editor: Off, Edited Lines,
+Whole Document); `Formatters::formatEdited()` (`TextDocument::editedLines()`
+as ranges, by each formatter's way of taking several) and `prepareSave()`
+(`savable()` once formatted, failed, or after 2 s with the formatter
+stopped); `EditorWindow.qml`'s `save()` waits for `savable()` (the quit
+review and the other saves go through it), re-indenting only when nothing
+formats. Tests: only the edited lines formatted by clang-format, all of it
+by a formatter without a range, gersemi's and ruff's range arguments,
+saving after the formatter, after 2 s of one that hangs (nothing later),
+after one that fails (told), at once when nothing formats.
+
+Planned:
 
 `Preferences.formatOnSave` (Off, Edited Lines, Whole Document), in
 `EditorWindow.qml`'s `save()`: format, then `document.save()` once

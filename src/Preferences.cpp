@@ -25,6 +25,7 @@ const QString showInvisiblesKey{QStringLiteral("view/showInvisibles")};
 const QString showIndentGuidesKey{QStringLiteral("view/showIndentGuides")};
 const QString showMinimapKey{QStringLiteral("view/showMinimap")};
 const QString reindentOnSaveKey{QStringLiteral("editor/reindentOnSave")};
+const QString formatOnSaveKey{QStringLiteral("editor/formatOnSave")};
 const QString indentWithTabsKey{QStringLiteral("editor/indentWithTabs")};
 const QString indentWidthKey{QStringLiteral("editor/indentWidth")};
 const QString windowBlurKey{QStringLiteral("window/blur")};
@@ -147,6 +148,16 @@ bool Preferences::reindentOnSave()
 void Preferences::setReindentOnSave(bool reindent)
 {
     store(reindentOnSaveKey, reindent);
+}
+
+qint32 Preferences::formatOnSave()
+{
+    return std::clamp(QSettings().value(formatOnSaveKey, 0).toInt(), 0, 2);
+}
+
+void Preferences::setFormatOnSave(qint32 mode)
+{
+    store(formatOnSaveKey, std::clamp(mode, 0, 2));
 }
 
 bool Preferences::indentWithTabs()

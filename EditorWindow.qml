@@ -29,6 +29,8 @@ ApplicationWindow {
     // The save that runs `afterSaving` once it is done (a remote one answers later).
     property Document savingDocument: null
     property var afterSaving: null
+    // Saves waiting for Format on Save: each {document, then}.
+    property var formattingSaves: []
     // The folder the sidebar shows; none for a window of files alone.
     property url folder
     property bool sidebarVisible: false
@@ -60,9 +62,17 @@ ApplicationWindow {
     }
 
     // Saves `document`, asking for a file when it has none, then runs `then`.
-    // With Re-indent on save, a split showing it re-indents the lines edited
-    // since the last save first (one that is shown nowhere is saved as it is).
+    // With Format on Save, its formatter formats it first (written once that
+    // is done); else with Re-indent on save, a split showing it re-indents
+    // the lines edited since the last save (one shown nowhere is saved as it is).
     function save(document: Document, then) {
+        if (document.fileUrl.toString() !== "" && OpenDocuments.formatters.prepareSave(document, Preferences.formatOnSave)) {
+            root.formattingSaves.push({
+                document: document,
+                then: then
+            });
+            return;
+        }
         if (Preferences.reindentOnSave) {
             const view = root.activeDocument === document ? root.activeView : root.app.viewsOf(document)[0] ?? null;
             view?.editor.reindentEdited();
@@ -307,6 +317,20 @@ ApplicationWindow {
         id: connectToServer
 
         window: root
+    }
+
+    Connections {
+        target: OpenDocuments.formatters
+
+        function onSavable(document: Document) {
+            const index = root.formattingSaves.findIndex(waiting => waiting.document === document);
+            if (index < 0)
+                return;
+            const then = root.formattingSaves[index].then;
+            root.formattingSaves.splice(index, 1);
+            root.startSaving(document, then);
+            document.save();
+        }
     }
 
     Connections {

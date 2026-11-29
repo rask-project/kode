@@ -66,6 +66,20 @@ public:
     // else its language server; false when nothing can. formatted() or
     // formatFailed() follow.
     Q_INVOKABLE bool format(kode::Document *document, qint64 start, qint64 end);
+    // The same for the lines edited since it was opened or saved (all of it
+    // where the formatter takes no range); false when none were.
+    Q_INVOKABLE bool formatEdited(kode::Document *document);
+    // Preferences.formatOnSave's values.
+    enum FormatOnSave : qint8 {
+        Off,
+        EditedLines,
+        WholeDocument
+    };
+    Q_ENUM(FormatOnSave)
+    // Formats `document` as `mode` says before it is saved: savable() once
+    // done, or after 2 s (the formatter stopped); false: nothing to format,
+    // save it now.
+    Q_INVOKABLE bool prepareSave(kode::Document *document, qint32 mode);
 
 signals:
     void toolsChanged();
@@ -73,6 +87,8 @@ signals:
     void formatted(kode::Document *document);
     // `message` says which formatter and why.
     void formatFailed(kode::Document *document, const QString &message);
+    // prepareSave()'s formatting is over.
+    void savable(kode::Document *document);
 
 private:
     // A command to run, and the name its errors are told with.
@@ -85,20 +101,26 @@ private:
     [[nodiscard]] QStringList folders() const;
     [[nodiscard]] Run runIn(const Document &document, QString name, QString program, QStringList arguments) const;
     [[nodiscard]] std::optional<Run> custom(Document &document) const;
-    [[nodiscard]] std::optional<Run> fromTable(Document &document, qint64 start, qint64 end) const;
+    // `ranges`: the lines to format, sorted (none: all of it).
+    bool formatLines(Document &document, const QList<TextDocument::Lines> &ranges);
+    [[nodiscard]] std::optional<Run> fromTable(Document &document, const QList<TextDocument::Lines> &ranges) const;
     void startRun(Document &document, Run run);
-    bool byServer(Document &document, qint64 start, qint64 end);
+    bool byServer(Document &document, const QList<TextDocument::Lines> &ranges);
+    void readyToSave(Document *document);
     void finish(Document *document, const QString &name, const QString &error);
     void remove(const Formatter *formatter);
 
     std::vector<std::unique_ptr<Formatter>> m_running;
     // The path of each formatter found, by name.
     QHash<QString, QString> m_found;
+    // The documents prepareSave() formats, each with its ticket.
+    QHash<const Document *, quint64> m_saving;
     QVariantList m_tools;
     QVariantList m_customFormatters;
     QVariantList m_customFound;
     QStringList m_syntaxes;
     lsp::LanguageServers *m_servers{nullptr};
+    quint64 m_lastSave{0U};
 };
 
 } // namespace format

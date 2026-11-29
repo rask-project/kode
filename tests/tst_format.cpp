@@ -20,6 +20,7 @@
 #include <algorithm>
 
 using kode::Document;
+using kode::TextBuffer;
 using kode::TextDocument;
 using kode::format::Formatters;
 using kode::format::textDiff;
@@ -131,7 +132,9 @@ hang) sleep 30 ;;
 esac)"_s);
     writeScript(m_bin.filePath(u"my-formatter"_s), u"cat >/dev/null; echo \"custom $1\""_s);
     // Python's two: each writes its name.
-    writeScript(m_bin.filePath(u"ruff"_s), u"cat >/dev/null; echo ruff"_s);
+    writeScript(m_bin.filePath(u"ruff"_s), u"cat >/dev/null; echo \"ruff $*\""_s);
+    // CMake's: writes its arguments.
+    writeScript(m_bin.filePath(u"gersemi"_s), u"cat >/dev/null; echo \"$*\""_s);
     writeScript(m_bin.filePath(u"black"_s), u"cat >/dev/null; echo black"_s);
     const QString clangFormat{QStandardPaths::findExecutable(
         u"clang-format"_s,
@@ -286,18 +289,19 @@ void TestFormat::projectConfigurationChooses()
         return document.textDocument()->text();
     }};
     const QString file{project.filePath(u"src/a.py"_s)};
+    const auto named{[&formatWith](const QString &file) { return formatWith(file).section(u' ', 0, 0).trimmed(); }};
     // None: the first of the table.
-    QCOMPARE(formatWith(file), u"ruff\n"_s);
+    QCOMPARE(named(file), u"ruff"_s);
     QFile pyproject{project.filePath(u"pyproject.toml"_s)};
     QVERIFY(pyproject.open(QIODevice::WriteOnly));
     pyproject.write("[project]\nname = \"x\"\n\n[tool.black]\nline-length = 100\n");
     pyproject.close();
-    QCOMPARE(formatWith(file), u"black\n"_s);
+    QCOMPARE(named(file), u"black"_s);
     // A nearer one wins.
     QFile ruff{project.filePath(u"src/ruff.toml"_s)};
     QVERIFY(ruff.open(QIODevice::WriteOnly));
     ruff.close();
-    QCOMPARE(formatWith(file), u"ruff\n"_s);
+    QCOMPARE(named(file), u"ruff"_s);
 }
 
 void TestFormat::nothingFormatsWithoutAFormatter()
@@ -457,6 +461,158 @@ void TestFormat::serverFormatsWhereNoFormatterDoes()
     QVERIFY(document.textDocument()->undo().has_value());
     QCOMPARE(document.textDocument()->text(), u"int f(){return 1;}\n"_s);
     servers.remove(&document);
+}
+
+namespace
+{
+
+// A file of `text` in `folder`, loaded as `syntax`.
+bool open(Document &document, const QString &path, const QByteArray &text, const QString &syntax)
+{
+    QFile file{path};
+    if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size()) {
+        return false;
+    }
+    file.close();
+    if (!document.load(QUrl::fromLocalFile(path))) {
+        return false;
+    }
+    document.textDocument()->setSyntax(syntax);
+    return true;
+}
+
+// Replaces line `line`'s text (0-based) with `text`.
+void editLine(TextDocument &document, qsizetype line, const QString &text)
+{
+    const TextBuffer &buffer{document.buffer()};
+    document.replace(buffer.lineStart(line), buffer.lineLength(line), text, false, {});
+}
+
+} // namespace
+
+void TestFormat::editedLinesFormatOnlyThem()
+{
+    if (!QFileInfo::exists(m_bin.filePath(u"clang-format"_s))) {
+        QSKIP("clang-format is not installed");
+    }
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    Document document;
+    QVERIFY(open(document, project.filePath(u"a.cpp"_s), "int  a;\nint  b;\nint  c;\nint  d;\n", u"C++"_s));
+    TextDocument &text{*document.textDocument()};
+    editLine(text, 1, u"int  bb;"_s);
+    editLine(text, 3, u"int  dd;"_s);
+    QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+    QVERIFY(setup.formatters.formatEdited(&document));
+    QVERIFY(formatted.wait());
+    QCOMPARE(text.text(), u"int  a;\nint bb;\nint  c;\nint dd;\n"_s);
+}
+
+void TestFormat::editedLinesWithoutARangeFormatAll()
+{
+    qputenv("KODE_TEST_FORMAT", "upper");
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    Document document;
+    QVERIFY(open(document, project.filePath(u"a.go"_s), "package main\nfunc f() {}\n", u"Go"_s));
+    QVERIFY(!setup.formatters.formatEdited(&document));
+    editLine(*document.textDocument(), 1, u"func g() {}"_s);
+    QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+    QVERIFY(setup.formatters.formatEdited(&document));
+    QVERIFY(formatted.wait());
+    QCOMPARE(document.textDocument()->text(), u"PACKAGE MAIN\nFUNC G() {}\n"_s);
+}
+
+void TestFormat::rangesAsEachFormatterTakesThem()
+{
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    const auto argumentsFor{[&setup](Document &document) {
+        TextDocument &text{*document.textDocument()};
+        editLine(text, 0, text.buffer().line(0) + u" "_s);
+        editLine(text, 2, text.buffer().line(2) + u" "_s);
+        QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+        if (!setup.formatters.formatEdited(&document) || !formatted.wait()) {
+            return QString{};
+        }
+        return text.text().trimmed();
+    }};
+    // gersemi: one argument, the ranges separated by commas.
+    Document cmake;
+    QVERIFY(open(cmake, project.filePath(u"CMakeLists.txt"_s), "set(a 1)\nset(b 2)\nset(c 3)\n", u"CMake"_s));
+    QVERIFY(argumentsFor(cmake).contains(u"--line-ranges 1-1,3-3"_s));
+    // ruff: one range, their span.
+    Document python;
+    QVERIFY(open(python, project.filePath(u"a.py"_s), "a = 1\nb = 2\nc = 3\n", u"Python"_s));
+    QVERIFY(argumentsFor(python).contains(u"--range=1-3"_s));
+}
+
+void TestFormat::saveWaitsForFormatting()
+{
+    qputenv("KODE_TEST_FORMAT", "slow");
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    Document document;
+    QVERIFY(open(document, project.filePath(u"a.go"_s), "package main\n", u"Go"_s));
+    QSignalSpy savable{&setup.formatters, &Formatters::savable};
+    QVERIFY(setup.formatters.prepareSave(&document, Formatters::WholeDocument));
+    QVERIFY(savable.wait(5000));
+    QCOMPARE(savable.count(), 1);
+    QCOMPARE(document.textDocument()->text(), u"PACKAGE MAIN\n"_s);
+}
+
+void TestFormat::saveStopsWaitingAfterTwoSeconds()
+{
+    qputenv("KODE_TEST_FORMAT", "hang");
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    Document document;
+    QVERIFY(open(document, project.filePath(u"a.go"_s), "package main\n", u"Go"_s));
+    QSignalSpy savable{&setup.formatters, &Formatters::savable};
+    QElapsedTimer clock;
+    clock.start();
+    QVERIFY(setup.formatters.prepareSave(&document, Formatters::WholeDocument));
+    QVERIFY(savable.wait(5000));
+    QVERIFY(clock.elapsed() >= 1900 && clock.elapsed() < 4000);
+    // The formatter was stopped: nothing comes later.
+    QTest::qWait(500);
+    QCOMPARE(savable.count(), 1);
+    QCOMPARE(document.textDocument()->text(), u"package main\n"_s);
+}
+
+void TestFormat::saveGoesOnWhenFormattingFails()
+{
+    qputenv("KODE_TEST_FORMAT", "fail");
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    Document document;
+    QVERIFY(open(document, project.filePath(u"a.go"_s), "package main\n", u"Go"_s));
+    QSignalSpy savable{&setup.formatters, &Formatters::savable};
+    QSignalSpy failed{&setup.formatters, &Formatters::formatFailed};
+    QVERIFY(setup.formatters.prepareSave(&document, Formatters::WholeDocument));
+    QVERIFY(savable.wait());
+    QCOMPARE(failed.count(), 1);
+}
+
+void TestFormat::nothingToFormatSavesNow()
+{
+    Setup setup;
+    prepare(setup, m_bin.path());
+    QTemporaryDir project;
+    Document document;
+    QVERIFY(open(document, project.filePath(u"a.go"_s), "package main\n", u"Go"_s));
+    QVERIFY(!setup.formatters.prepareSave(&document, Formatters::Off));
+    // Nothing edited.
+    QVERIFY(!setup.formatters.prepareSave(&document, Formatters::EditedLines));
+    Document plain;
+    QVERIFY(open(plain, project.filePath(u"notes.txt"_s), "notes\n", QString{}));
+    QVERIFY(!setup.formatters.prepareSave(&plain, Formatters::WholeDocument));
 }
 
 QTEST_MAIN(TestFormat)

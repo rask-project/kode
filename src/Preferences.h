@@ -35,6 +35,8 @@ class Preferences : public QObject
     Q_PROPERTY(bool showMinimap READ showMinimap WRITE setShowMinimap NOTIFY changed)
     // Re-Indent the whole text before saving it.
     Q_PROPERTY(bool reindentOnSave READ reindentOnSave WRITE setReindentOnSave NOTIFY changed)
+    // Formatting before saving: Formatters::FormatOnSave (off, the lines edited, the whole document).
+    Q_PROPERTY(qint32 formatOnSave READ formatOnSave WRITE setFormatOnSave NOTIFY changed)
     // For new documents and files whose indentation cannot be told.
     Q_PROPERTY(bool indentWithTabs READ indentWithTabs WRITE setIndentWithTabs NOTIFY changed)
     Q_PROPERTY(qint32 indentWidth READ indentWidth WRITE setIndentWidth NOTIFY changed)
@@ -87,6 +89,8 @@ public:
     void setShowMinimap(bool show);
     [[nodiscard]] static bool reindentOnSave();
     void setReindentOnSave(bool reindent);
+    [[nodiscard]] static qint32 formatOnSave();
+    void setFormatOnSave(qint32 mode);
     [[nodiscard]] static bool indentWithTabs();
     void setIndentWithTabs(bool tabs);
     [[nodiscard]] static qint32 indentWidth();

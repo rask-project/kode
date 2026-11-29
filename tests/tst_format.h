@@ -26,6 +26,13 @@ private slots:
     void customReplacesTheTable();
     void missingCustomFormatterFails();
     void serverFormatsWhereNoFormatterDoes();
+    void editedLinesFormatOnlyThem();
+    void editedLinesWithoutARangeFormatAll();
+    void rangesAsEachFormatterTakesThem();
+    void saveWaitsForFormatting();
+    void saveStopsWaitingAfterTwoSeconds();
+    void saveGoesOnWhenFormattingFails();
+    void nothingToFormatSavesNow();
 
 private:
     QTemporaryDir m_bin;

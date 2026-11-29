@@ -12,6 +12,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -31,6 +32,16 @@ using namespace Qt::StringLiterals;
 // replaced inside one: {file}, {config}, {edition}, {temp}), those added for
 // a line range ({first}, {last}), the configuration files it reads (a
 // "name:text" counts only holding the text) and how to install it.
+// How a formatter takes several line ranges.
+enum class Ranges : quint8 {
+    // Its range arguments again for each.
+    Repeated,
+    // One argument, the ranges separated by commas.
+    CommaSeparated,
+    // One range only: the span of all.
+    Single,
+};
+
 struct Tool {
     QLatin1StringView name;
     QLatin1StringView languages;
@@ -242,6 +253,9 @@ constexpr std::array extraFolders{
     "/Library/Developer/CommandLineTools/usr/bin"_L1,
 };
 
+// How long saving waits for formatting.
+constexpr qint32 saveWaitMs{2000};
+
 // A configuration file larger than this is not read for its text.
 constexpr qint64 maxConfigSize{qint64{1024} * 1024};
 
@@ -345,18 +359,14 @@ struct Values {
     QString file;
     QString config;
     QString edition;
-    QString first;
-    QString last;
 };
 
 QStringList resolve(const QStringList &arguments, const Values &values)
 {
-    const std::array<std::pair<QString, const QString *>, 5> placeholders{{
+    const std::array<std::pair<QString, const QString *>, 3> placeholders{{
         {u"{file}"_s, &values.file},
         {u"{config}"_s, &values.config},
         {u"{edition}"_s, &values.edition},
-        {u"{first}"_s, &values.first},
-        {u"{last}"_s, &values.last},
     }};
     QStringList resolved;
     for (QString argument : arguments) {
@@ -374,16 +384,65 @@ QStringList resolve(const QStringList &arguments, const Values &values)
     return resolved;
 }
 
-// The tool's arguments, a range's before a last "-" (stdin) or at the end, then the language's.
-QStringList argumentsOf(const Tool &tool, const Language &language, bool ranged)
+Ranges rangesOf(const Tool &tool)
+{
+    if (tool.name == "ruff"_L1) {
+        return Ranges::Single;
+    }
+    return tool.name == "gersemi"_L1 ? Ranges::CommaSeparated : Ranges::Repeated;
+}
+
+// `word` for the 0-based `lines`: {first} and {last} 1-based.
+QString forLines(QString word, TextDocument::Lines lines)
+{
+    return word.replace(u"{first}"_s, QString::number(lines.first + 1))
+        .replace(u"{last}"_s, QString::number(lines.last + 1));
+}
+
+// The tool's arguments for `ranges` (sorted; none: all of it).
+QStringList rangeArguments(const Tool &tool, const QList<TextDocument::Lines> &ranges)
+{
+    const QStringList template_{words(tool.range)};
+    if (ranges.isEmpty() || template_.isEmpty()) {
+        return {};
+    }
+    QStringList arguments;
+    switch (rangesOf(tool)) {
+    case Ranges::Single:
+        std::ranges::transform(template_, std::back_inserter(arguments), [&ranges](const QString &word) {
+            return forLines(word, {.first = ranges.first().first, .last = ranges.last().last});
+        });
+        break;
+    case Ranges::Repeated:
+        for (const TextDocument::Lines &lines : ranges) {
+            std::ranges::transform(template_, std::back_inserter(arguments), [lines](const QString &word) {
+                return forLines(word, lines);
+            });
+        }
+        break;
+    case Ranges::CommaSeparated:
+        std::ranges::transform(template_, std::back_inserter(arguments), [&ranges](const QString &word) {
+            if (!word.contains(u"{first}"_s)) {
+                return word;
+            }
+            QStringList each;
+            std::ranges::transform(ranges, std::back_inserter(each), [&word](TextDocument::Lines lines) {
+                return forLines(word, lines);
+            });
+            return each.join(u',');
+        });
+        break;
+    }
+    return arguments;
+}
+
+// The tool's arguments, the ranges' before a last "-" (stdin) or at the end, then the language's.
+QStringList argumentsOf(const Tool &tool, const Language &language, const QStringList &range)
 {
     QStringList arguments{words(tool.arguments)};
-    if (ranged) {
-        const bool stdinLast{!arguments.isEmpty() && arguments.last() == u"-"_s};
-        const QStringList range{words(tool.range)};
-        for (const QString &argument : range) {
-            arguments.insert(stdinLast ? arguments.size() - 1 : arguments.size(), argument);
-        }
+    const bool stdinLast{!arguments.isEmpty() && arguments.last() == u"-"_s};
+    for (const QString &argument : range) {
+        arguments.insert(stdinLast ? arguments.size() - 1 : arguments.size(), argument);
     }
     return arguments + words(language.extra);
 }
@@ -497,23 +556,70 @@ bool Formatters::format(Document *document, qint64 start, qint64 end)
     if (document == nullptr || document->loading()) {
         return false;
     }
+    QList<TextDocument::Lines> ranges;
+    if (start != end) {
+        const TextBuffer &buffer{document->textDocument()->buffer()};
+        const qsizetype from{std::min(start, end)};
+        // A selection ending at a line's start does not take that line.
+        const qsizetype to{std::max(from, std::max(start, end) - 1)};
+        ranges.append({.first = buffer.lineAt(from), .last = buffer.lineAt(to)});
+    }
+    return formatLines(*document, ranges);
+}
+
+bool Formatters::formatEdited(Document *document)
+{
+    if (document == nullptr || document->loading() || document->textDocument()->editedLines().isEmpty()) {
+        return false;
+    }
+    return formatLines(*document, document->textDocument()->editedLines());
+}
+
+bool Formatters::formatLines(Document &document, const QList<TextDocument::Lines> &ranges)
+{
     // One at a time per document: a second request while one runs is that one.
-    if (std::ranges::any_of(m_running, [document](const auto &running) { return running->document() == document; })) {
+    if (std::ranges::any_of(m_running, [&document](const auto &running) { return running->document() == &document; })) {
         return true;
     }
     // A host's documents: by their server only, for now.
-    const QUrl url{document->fileUrl()};
+    const QUrl url{document.fileUrl()};
     if (url.isEmpty() || url.isLocalFile()) {
-        if (std::optional<Run> run{custom(*document)}) {
-            startRun(*document, std::move(*run));
+        if (std::optional<Run> run{custom(document)}) {
+            startRun(document, std::move(*run));
             return true;
         }
-        if (std::optional<Run> run{fromTable(*document, start, end)}) {
-            startRun(*document, std::move(*run));
+        if (std::optional<Run> run{fromTable(document, ranges)}) {
+            startRun(document, std::move(*run));
             return true;
         }
     }
-    return byServer(*document, start, end);
+    return byServer(document, ranges);
+}
+
+bool Formatters::prepareSave(Document *document, qint32 mode)
+{
+    const bool started{mode == EditedLines ? formatEdited(document) : mode == WholeDocument && format(document, 0, 0)};
+    if (!started) {
+        return false;
+    }
+    const quint64 ticket{++m_lastSave};
+    m_saving.insert(document, ticket);
+    // Not waited for longer: saved as it is, the formatter stopped.
+    QTimer::singleShot(saveWaitMs, this, [this, target = QPointer<Document>{document}, ticket]() {
+        if (target == nullptr || m_saving.value(target.data()) != ticket) {
+            return;
+        }
+        std::erase_if(m_running, [&target](const auto &running) { return running->document() == target.data(); });
+        readyToSave(target.data());
+    });
+    return true;
+}
+
+void Formatters::readyToSave(Document *document)
+{
+    if (m_saving.remove(document)) {
+        emit savable(document);
+    }
 }
 
 Formatters::Run Formatters::runIn(const Document &document, QString name, QString program, QStringList arguments) const
@@ -553,11 +659,11 @@ std::optional<Formatters::Run> Formatters::custom(Document &document) const
         document,
         QFileInfo{typed}.fileName(),
         program.isEmpty() ? typed : program,
-        resolve(line, Values{.file = file, .config = {}, .edition = {}, .first = {}, .last = {}})
+        resolve(line, Values{.file = file, .config = {}, .edition = {}})
     );
 }
 
-std::optional<Formatters::Run> Formatters::fromTable(Document &document, qint64 start, qint64 end) const
+std::optional<Formatters::Run> Formatters::fromTable(Document &document, const QList<TextDocument::Lines> &ranges) const
 {
     const Language *const language{languageFor(document.textDocument()->syntax())};
     const QString file{document.fileUrl().toLocalFile()};
@@ -566,24 +672,17 @@ std::optional<Formatters::Run> Formatters::fromTable(Document &document, qint64 
     if (tool == nullptr) {
         return std::nullopt;
     }
-    const bool ranged{start != end && !tool->range.isEmpty()};
-    const TextBuffer &buffer{document.textDocument()->buffer()};
-    const qsizetype from{std::min(start, end)};
-    // A selection ending at a line's start does not take that line.
-    const qsizetype to{std::max(from, std::max(start, end) - 1)};
     const std::optional<Found> config{nearestConfig(folder, tool->configs)};
     const Values values{
         .file = file,
         .config = config ? config->path : QString{},
         .edition = tool->name == "rustfmt"_L1 ? cargoEdition(folder) : QString{},
-        .first = ranged ? QString::number(buffer.lineAt(from) + 1) : QString{},
-        .last = ranged ? QString::number(buffer.lineAt(to) + 1) : QString{},
     };
     return runIn(
         document,
         QString{tool->name},
         m_found.value(QString{tool->name}),
-        resolve(argumentsOf(*tool, *language, ranged), values)
+        resolve(argumentsOf(*tool, *language, rangeArguments(*tool, ranges)), values)
     );
 }
 
@@ -603,8 +702,14 @@ void Formatters::startRun(Document &document, Run run)
     );
 }
 
-bool Formatters::byServer(Document &document, qint64 start, qint64 end)
+bool Formatters::byServer(Document &document, const QList<TextDocument::Lines> &ranges)
 {
+    // One range to a server: their span.
+    const TextBuffer &buffer{document.textDocument()->buffer()};
+    const qsizetype start{ranges.isEmpty() ? 0 : buffer.lineStart(ranges.first().first)};
+    const qsizetype end{
+        ranges.isEmpty() ? 0 : buffer.lineStart(ranges.last().last) + buffer.lineLength(ranges.last().last)
+    };
     const QPointer<Document> target{&document};
     return m_servers->format(&document, start, end, [this, target](const QString &error) {
         if (target != nullptr) {
@@ -623,6 +728,7 @@ void Formatters::finish(Document *document, const QString &name, const QString &
     } else {
         emit formatFailed(document, tr("%1: %2").arg(name, error));
     }
+    readyToSave(document);
 }
 
 void Formatters::remove(const Formatter *formatter)

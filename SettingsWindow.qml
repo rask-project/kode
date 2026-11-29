@@ -272,8 +272,20 @@ Window {
                     }
                 }
                 FormRow {
+                    label: qsTr("Format on save")
+                    detail: qsTr("With the language's formatter (Settings > Formatters), else its language server")
+
+                    ComboBox {
+                        focusPolicy: Qt.TabFocus
+                        Layout.preferredWidth: 150
+                        model: [qsTr("Off"), qsTr("Edited Lines"), qsTr("Whole Document")]
+                        currentIndex: Preferences.formatOnSave
+                        onActivated: index => Preferences.formatOnSave = index
+                    }
+                }
+                FormRow {
                     label: qsTr("Re-indent on save")
-                    detail: qsTr("The lines edited since the last save, by the brackets, as Edit > Re-Indent (not for Python and the like)")
+                    detail: qsTr("Where nothing formats: the lines edited since the last save, by the brackets, as Edit > Re-Indent (not for Python and the like)")
 
                     Switch {
                         checked: Preferences.reindentOnSave
