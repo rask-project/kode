@@ -535,6 +535,11 @@ folder (the project's own types found), its tokens refined by their text.
   with preview is built as a plugin, not in the core.
 - **Remote folders over SSH**: documents, the sidebar, Find File and the
   language servers on another machine; the plan is `docs/REMOTE.md`.
+- **Formatting and linting**: each language's formatter (`clang-format`,
+  `ruff`, `prettier`…, the language server as a fallback, a command set by
+  hand replacing it), the linters' findings (clang-tidy by `.clang-tidy`)
+  fixed many at once, here and on a host; the plan is
+  `docs/FORMAT-AND-LINT.md`.
 - Compare mode (diff), Quick Look and Spotlight integration,
   AppleScript/Shortcuts support.
 

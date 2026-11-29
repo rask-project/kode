@@ -611,7 +611,8 @@ Guidance for AI agents working in this repository.
   then the Sparkle appcast on the `appcast` branch, signed with the
   `SPARKLE_ED_PRIVATE_KEY` secret: `tools/update-appcast.py`)
   and `pages.yml` (the site).
-- `docs/` — `ROADMAP.md`, `RELEASE.md` (releasing; the bundle; Developer
+- `docs/` — `ROADMAP.md`, `FORMAT-AND-LINT.md` (formatting and linting:
+  the plan, its stages marked as done), `RELEASE.md` (releasing; the bundle; Developer
   ID), `releases/` (each release's notes), `editor-bench.md`, `SCREENSHOTS.md` (how each
   image in `docs/images/` is taken; retake them when the UI they show
   changes).

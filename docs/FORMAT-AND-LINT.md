@@ -1,0 +1,403 @@
+# Kode — Formatting and linting
+
+A plan for formatting documents with each language's formatter, and for
+showing and fixing a linter's findings, local and on a host over SSH
+(`docs/REMOTE.md`).
+
+Status: **proposal**, not yet a stage of `ROADMAP.md`. Stages are marked
+✅ done · 🚧 in progress · ⬜ not started.
+
+---
+
+## 1. Where it starts
+
+What Kode has today (Stage 11, A5–A6):
+
+| Piece | State |
+|---|---|
+| Diagnostics | `textDocument/publishDiagnostics`, versioned; a wave, a help tag, the status bar's count and list |
+| Quick fixes | `textDocument/codeAction` at the caret or selection (⌥↩), one at a time, a native menu; `applyEdit()` makes a `WorkspaceEdit` one undo step per file (`TextDocument::replaceEach()`) |
+| Indentation | Re-Indent (⌃I) and re-indenting the edited lines on save (`Preferences.reindentOnSave`), by brackets, no language knowledge |
+| Server settings | `workspace/configuration` answered empty |
+| Finding programs | the servers' table, looked for in `searchFolders` then the login shell's PATH; on a host by `process/which`; install commands here (Homebrew) and per distribution (`HostInstall`) |
+| Remote | the servers run on the host (`RemoteProcess`); `process/spawn` drops stderr |
+
+Missing: formatting of any kind, the linter behind a diagnostic (`source`,
+`code`), and fixing many findings at once.
+
+---
+
+## 2. Principles
+
+- **Kode has a formatter of its own: a table of each language's formatter**
+  (`clang-format`, `qmlformat`, `ruff`, `prettier`, `rustfmt`, `gofmt`…),
+  found and installed as the language servers are. It runs the program
+  itself; it does not need a language server.
+- **Order:** the user's command for the syntax, if set; else the table's
+  formatter, if installed; else the language server's formatting, if it
+  has one; else Format is disabled. A command set by hand **replaces** the
+  table's, in every project and on every host.
+- **The project's configuration files are the configuration.** Kode adds no
+  style settings: `clang-format` reads `.clang-format`, `qmlformat`
+  `.qmlformat.ini`, ruff `pyproject.toml`/`ruff.toml`, prettier
+  `.prettierrc`, rustfmt `rustfmt.toml`, clangd's clang-tidy `.clang-tidy`.
+  The same file gives the same result in Kode, in CI and on the command
+  line. Kode only says *which* tool runs and *when*.
+- **One undo step, the caret kept.** A format or a batch of fixes is one
+  edit through `replaceEach()`, never `setText()`: the caret, folds,
+  diagnostics and semantic tokens move with the text.
+- **Never stale.** A result computed for a version of the document is
+  dropped if it changed meanwhile.
+- **Nothing blocks typing.** Processes and requests are asynchronous; a
+  formatter's output is diffed off the GUI thread; saving waits for
+  formatting only up to a timeout.
+- **Remote is the same table.** The formatter runs on the host (the agent's
+  `process` service), so it finds the host's tools and the project's files
+  where they are.
+
+---
+
+## 3. The formatters
+
+Kode's table (`src/format/Formatters.cpp`), by syntax, as `LanguageServers`'
+`languages` and `serverGroups`: candidates in order (the first found is
+used), each a program and its arguments, text on stdin, the formatted text
+on stdout. `{file}` is the document's path (formatters look for their
+configuration from it and pick the dialect by its extension). Some take a
+line range (`{first}`, `{last}`, 1-based), for Format Selection and
+formatting the edited lines.
+
+| Languages | Formatter | Command | Range | Install (Mac) |
+|---|---|---|---|---|
+| C, C++, Objective-C(++) | clang-format | `clang-format --assume-filename={file}` | `--lines={first}:{last}` | `brew install clang-format` |
+| QML | qmlformat | `qmlformat {file}`¹ | — | with Qt (`searchFolders`) |
+| Python | ruff, then black | `ruff format --stdin-filename {file} -` · `black -q --stdin-filename {file} -` | ruff: `--range={first}-{last}` | `brew install ruff` |
+| JavaScript, TypeScript, JSON, CSS, HTML, YAML, Markdown | prettier | `prettier --stdin-filepath {file}` | — | `brew install prettier` |
+| Rust | rustfmt | `rustfmt --emit stdout` | — | `rustup component add rustfmt` |
+| Go | gofmt | `gofmt` | — | `brew install go` |
+| Swift | swift-format | `swift-format format --assume-filename {file}` | — | `brew install swift-format` |
+| Bash | shfmt | `shfmt -filename {file}` | — | `brew install shfmt` |
+| Lua | stylua | `stylua --stdin-filepath {file} -` | — | `brew install stylua` |
+| TOML | taplo | `taplo fmt --stdin-filepath {file} -` | — | `brew install taplo` |
+| Terraform | terraform | `terraform fmt -` | — | `brew install hashicorp/tap/terraform` |
+| CMake | gersemi | `gersemi -` | — | `pipx install gersemi` |
+| Java | google-java-format | `google-java-format -` | — | `brew install google-java-format` |
+| Kotlin | ktfmt | `ktfmt -` | — | `brew install ktfmt` |
+
+¹ qmlformat reads a file, not stdin, as far as known: F0 checks it. If it
+cannot read stdin, QML has no table entry and qmlls formats (it uses
+qmlformat itself, with `.qmlformat.ini`).
+
+Every row is checked in F0 (flags, stdin, exit codes, the range syntax).
+Linux hosts get each formatter's package by distribution, as the servers do
+(`HostInstall`'s `LinuxPackages`).
+
+Languages without an entry (Dockerfile, Zsh…) fall back to their server's
+formatting. Note that the server's formatting and the table's usually match:
+clangd formats with clang-format's library and the same `.clang-format`.
+The table is there so formatting works without a server, for languages whose
+server does not format (pyright, marksman), and with the same program and
+version CI runs.
+
+---
+
+## 4. Formatting
+
+### Running a formatter
+
+- `format::Formatter` runs one command: a `QProcess` with the document's
+  text on stdin (in its encoding as UTF-8; the line endings as `\n`), in
+  the document's folder (an untitled one: the window's folder, without
+  `{file}`), with the search path Kode uses for servers. stdout is the
+  result; a nonzero exit or more than 5 s fails, the first lines of stderr
+  told in an alert on the window; nothing is changed.
+- The command is split as a shell would (the custom servers' parser), then
+  `{file}`, `{first}`, `{last}` replaced in each argument (never through a
+  shell).
+- Its output is the whole text: a **line diff** (`TextDiff`, Myers; inside a
+  changed line, the common prefix and suffix kept) turns it into the edits
+  for `replaceEach()`, on a worker (`QPromise`: the text copied once, the
+  result dropped if the document changed). An unchanged output makes no
+  edit and no undo step.
+- A range: the command's range arguments added when the formatter takes
+  one; else the whole document is formatted (Format Selection) or the save
+  formats the whole document (Edited Lines).
+
+### By the language server (fallback)
+
+- Client capabilities `textDocument.formatting` and `rangeFormatting`;
+  `LanguageServer` keeps `documentFormattingProvider` and
+  `documentRangeFormattingProvider`.
+- `LanguageServers::requestFormatting(document, range)`: `options` from the
+  document's indentation (`tabSize`, `insertSpaces`). The `TextEdit[]` go
+  through the per-file part of `applyEdit()`, factored out as
+  `applyTextEdits(Document *, const QJsonArray &)`.
+
+### Choosing
+
+`format::Formatters` (owned by `OpenDocuments`, beside `LanguageServers`):
+for a document, which formatter applies — the user's command, the table's
+found, or the server — and runs it (`format(document, range)` → a ticket,
+`formatted(ticket, ok, error)`). The table's programs are found with the
+servers' search (`searchFolders`, then the shell's PATH) and again on Detect
+Again.
+
+### Settings > Formatters
+
+- Each language group of the table: the formatter found (its path), or its
+  install command (press and hold to copy), as Language Servers shows the
+  servers; "Language server" where none is installed but the server
+  formats.
+- **Custom formatters**: a syntax (from `Syntaxes.all`) and a command, as
+  custom servers; one set for a syntax replaces the table's there; Remove
+  goes back to it. In `Preferences.formatters`.
+
+### When
+
+- **Edit > Format Document** (⌃⇧I, `Meta+Shift+I`: free today, and Xcode's
+  Format File; Re-Indent stays ⌃I) and **Format Selection** (the same
+  shortcut with a selection). The item names the formatter: "Format
+  Document (clang-format)". Also in the editor's right-click menu, beside
+  Quick Fix.
+- **Format on save** (Settings > Editor): Off (the default, as
+  `reindentOnSave`), Edited Lines, Whole Document. Edited Lines formats
+  `TextDocument::editedLines()`' ranges where the formatter takes a range,
+  else the whole document. Saving waits for the result up to 2 s, then
+  saves as it is. With a formatter, re-indenting on save is skipped;
+  without one, `reindentOnSave` works as today.
+
+---
+
+## 5. Linting
+
+Linters come through the language servers: clangd runs clang-tidy, qmlls
+qmllint, bash-language-server shellcheck, rust-analyzer `cargo check`.
+
+### What a finding says
+
+- A diagnostic keeps its `source`, `code` and `codeDescription.href`
+  (`clang-tidy`, `readability-braces-around-statements`; `shellcheck`,
+  `SC2086`). The help tag and the status bar's list show them; ⌥click on a
+  list item opens the check's page.
+- A finding with a fix is marked in the list.
+
+### Its fixes
+
+- clangd sends the fixes with each diagnostic when asked
+  (`textDocument.publishDiagnostics.codeActionsInline`): kept with the
+  diagnostic and moved with it by edits. Other servers: one
+  `textDocument/codeAction` over the whole document with all its
+  diagnostics, `only: ["quickfix"]`, when the sheet opens.
+- `source.fixAll` (`source.fixAll.ts`, ruff's, ESLint's) asked for
+  separately and offered as one item: "Fix all auto-fixable problems".
+
+### Apply Fixes… (the sheet)
+
+Edit > Apply Fixes… (⌥⇧↩), and "Apply Fixes…" at the top of the status
+bar's list when any finding has a fix. A sheet on the window (QML: an
+`NSAlert` holds no list):
+
+```
+┌ Apply Fixes ──────────────────────────────── main.cpp ┐
+│ ☑ readability-braces-around-statements (clang-tidy)  4 │
+│     ☑ 12  if (ready) return;     → { return; }         │
+│     ☑ 40  …                                            │
+│ ☑ modernize-use-nullptr (clang-tidy)                 2 │
+│ ☐ misc-const-correctness (clang-tidy)                9 │
+│ ☑ Fix all auto-fixable problems (ruff)                 │
+│                                                        │
+│ 15 fixes · 2 overlap and wait for the next pass        │
+│                              [Cancel]  [Apply 15 Fixes]│
+└────────────────────────────────────────────────────────┘
+```
+
+- Grouped by `code` (a check), each group with its count and a checkbox for
+  its fixes; each fix with its line, the message and its change on that
+  line (before → after). A click on a row shows the place in the split.
+- **Apply** makes the selected fixes in **one undo step per file**; a fix
+  overlapping one already taken is left for the next pass and counted.
+- Only fixes that are a `WorkspaceEdit` go in a batch; one that is a server
+  `command` is listed apart and applied alone, as Quick Fix does.
+- A fix in another file (a header) goes through `applyEdit()`: opened if
+  needed, one undo step there too.
+- If the document changes while the sheet is open, the sheet says so and
+  asks the server again.
+
+### clang-tidy specifically
+
+- The checks are `.clang-tidy`'s (`Checks`, `CheckOptions`), read by clangd
+  from the file's folder up; nothing to configure in Kode. clangd needs the
+  compilation database (Kode already finds it).
+- clangd runs clang-tidy on open documents only and may skip checks it
+  considers slow (`FastCheckFilter` in `.clangd`). The whole project with
+  every check is `run-clang-tidy`'s: see Later.
+
+---
+
+## 6. Remote
+
+- **The table on the host**: each formatter found there by `process/which`
+  (the host's server folders, `remoteServerFolders`, then its PATH), run in
+  the document's folder on the host. Settings > Remote lists the formatters
+  found on the host, a missing one's install command for its distribution
+  (press and hold to copy), as it lists the servers. A custom command runs
+  the same on every host.
+- **The agent gains `process/run {argv, cwd, timeout}`**: stdin from a
+  channel of Kode's, stdout on one of the agent's (at most 16 MB), answered
+  with `{code, stderr}` (its last 4 KB) once it ended, killed past the
+  timeout. One request for the whole run, instead of spawn/exited/signal,
+  and stderr for a formatter's errors.
+- **Through a server**: formatting fallback, findings and fixes work as
+  they do here; the server reads the host's `.clang-tidy`; its `file://`
+  URIs in fix edits are already mapped back to `ssh://` ones.
+- Saving waits for formatting up to the same 2 s; a host offline formats
+  nothing (saving refuses anyway).
+
+---
+
+## 7. Stages
+
+| Stage | Status |
+|---|---|
+| F0 — Survey | ⬜ |
+| F1 — The formatters' table | ⬜ |
+| F2 — Custom formatters and the server's fallback | ⬜ |
+| F3 — Format on save | ⬜ |
+| F4 — Formatting on a host | ⬜ |
+| F5 — Findings with their linter | ⬜ |
+| F6 — Apply Fixes… | ⬜ |
+| F7 — Server settings | ⬜ |
+| F8 — A second server for linting | ⬜ |
+
+Each ends with something usable and tested; none depends on a later one.
+
+### F0 — Survey
+
+Each formatter of section 3 run by hand on a small file with a
+configuration file beside it: stdin and stdout, the flags, the exit code on
+a syntax error, the range syntax. Each language server's `initialize`
+answer (formatting, code-action kinds). Section 3 corrected from it.
+
+**Done when:** every row of section 3 comes from a run.
+
+### F1 — The formatters' table
+
+`src/format/`: `Formatters` (the table, found on the search path, the
+choice for a document), `Formatter` (the process), `TextDiff` (free
+functions: the edits from the old and new text). Edit > Format Document /
+Format Selection (⌃⇧I), the right-click menu, disabled where nothing
+formats. Settings > Formatters: each group's formatter found or its install
+command; Detect Again.
+
+**Tests** (`tst_format`): `TextDiff` randomized against applying its edits
+to a `QString` (as `tst_textbuffer`); a stand-in formatter script
+(uppercase, fail with stderr, sleep past the timeout, echo unchanged);
+with clang-format installed, a file with a `.clang-format` beside it
+formatted as `clang-format` does, one undo step, the caret on its text, a
+selection formatted alone (`--lines`); an edit made while formatting drops
+the result; 10 MB formatted without blocking the GUI thread (measured as
+`kode-work-bench` does).
+
+### F2 — Custom formatters and the server's fallback
+
+Settings > Formatters' custom formatters (`Preferences.formatters`),
+replacing the table's for their syntax. The server's formatting where
+nothing else formats: `requestFormatting()`, `applyTextEdits()` out of
+`applyEdit()`.
+
+**Tests:** a custom command replaces the table's; removing it goes back;
+a syntax without a formatter formatted by clangd when clang-format is not
+on the search path; the server's answer dropped after an edit.
+
+### F3 — Format on save
+
+`Preferences.formatOnSave` (Off, Edited Lines, Whole Document), in
+`EditorWindow.qml`'s `save()`: format, then `document.save()` once
+`formatted` (or the 2 s timeout) arrives; re-indent on save only when
+nothing formats. The quit review and Save All go the same way.
+
+**Tests:** Edited Lines formats only the lines edited with a ranged
+formatter (a badly formatted line elsewhere left as it is) and the whole
+document with one without a range; a formatter that never ends delays
+saving 2 s and saves; a failing one saves as it is and says so.
+
+### F4 — Formatting on a host
+
+`process/run` in the agent; `RemoteProcess` gains a run of its own;
+`Formatters` finds the table's programs on each host (`process/which`) and
+runs there; Settings > Remote lists them with their install commands per
+distribution.
+
+**Tests** (`tst_remote`): `process/run` (exit code, stderr's tail, the
+timeout, 3 MB through); a remote document formatted on the stand-in host by
+a stand-in formatter found on its PATH; a host without it falls back to the
+server or disables Format.
+
+### F5 — Findings with their linter
+
+`source`, `code`, `codeDescription` kept with each diagnostic
+(`TextDocument`'s diagnostics gain them), shown in the help tag and the
+status bar's list; ⌥click opens the check's page. clangd's
+`codeActionsInline`; fixes kept with their diagnostic and moved by edits.
+
+**Tests:** a `.clang-tidy` enabling `readability-braces-around-statements`
+on a file breaking it: the finding comes as clang-tidy's with its code and
+a fix; with the check off, it is gone.
+
+### F6 — Apply Fixes…
+
+The sheet of section 5 (`ApplyFixes.qml`), its model in C++ (`lsp::Fixes`:
+groups and fixes, the selection, the overlap counted; from the inline fixes
+or one `codeAction` request, and `source.fixAll`); applying in
+`LanguageServers` (one `replaceEach()` per file). Edit > Apply Fixes… (⌥⇧↩)
+and the status bar's list.
+
+**Tests:** three findings of two checks fixed at once, one undo step; two
+overlapping fixes: one made, one left and counted; a fix in a header opened
+and made; a document edited while the sheet is open asks again; a remote
+document through the stand-in host.
+
+### F7 — Server settings (only if needed)
+
+Some findings need a server setting, not a file: rust-analyzer's clippy
+(`rust-analyzer.check.command`), gopls's staticcheck, pylsp's plugins.
+`workspace/configuration` answered from a JSON object per server, sent
+again with `workspace/didChangeConfiguration` when it changes; edited in
+Settings > Language Servers as text. Done only if F0 shows a common
+language that lints poorly without it.
+
+### F8 — A second server for linting
+
+Python's and JavaScript's linters are servers of their own beside the main
+one: `ruff server` and `vscode-eslint-language-server` (which also needs
+F7). A document gets a main server and linters: diagnostics merged by
+server (each replaces only its own), code actions asked of both and listed
+together. Formatting stays the table's.
+
+---
+
+## 8. Later (not planned now)
+
+- **Linting the whole project**: `run-clang-tidy -export-fixes`, ruff,
+  ESLint on every file, in a Problems list per file; their fixes through
+  the same sheet. On a host, it needs the task service of
+  `docs/REMOTE.md`'s Later list.
+- Formatting on type (`textDocument/onTypeFormatting`) and on paste.
+- Organize Imports (`source.organizeImports`) as an item of its own.
+
+---
+
+## 9. Decided
+
+- Kode has its own table of formatters; the language server's formatting is
+  the fallback.
+- A command set for a syntax replaces the table's formatter there,
+  everywhere; no per-project choice.
+- Format on save stays, Off by default.
+- Format Document / Format Selection: ⌃⇧I.
+
+## 10. Open decisions
+
+- Where a language has two formatters (ruff/black; prettier/biome), the
+  first found, or the one whose configuration the project has
+  (`[tool.black]`, `biome.json`).
