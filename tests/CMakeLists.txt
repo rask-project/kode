@@ -42,6 +42,8 @@ set(remote_sources
     ../src/remote/Host.cpp
     ../src/remote/Hosts.h
     ../src/remote/Hosts.cpp
+    ../src/remote/RemoteFolder.h
+    ../src/remote/RemoteFolder.cpp
     ../src/remote/RemoteProcess.h
     ../src/remote/RemoteProcess.cpp
     ../src/remote/RemoteTree.h

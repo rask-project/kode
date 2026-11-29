@@ -11,6 +11,7 @@
 #include "remote/Files.h"
 #include "remote/Host.h"
 #include "remote/Hosts.h"
+#include "remote/RemoteFolder.h"
 #include "remote/RemoteProcess.h"
 #include "remote/Ssh.h"
 
@@ -1094,6 +1095,32 @@ void TestRemote::makesTheSidebarsOperations()
     } else {
         QVERIFY2(trashed.error().message.contains(QStringLiteral("another disk")), qPrintable(trashed.error().message));
     }
+}
+
+// Connect to Server's list, from one host to another: the other's home, not the first one's folder.
+void TestRemote::startsAtTheNewHostsHome()
+{
+    const RemoteHost first;
+    const RemoteHost second;
+    first.write(QStringLiteral("only-first.txt"), "1");
+    kode::remote::Host *const one{Hosts::shared().host(first.destination)};
+    kode::remote::Host *const other{Hosts::shared().host(second.destination)};
+    one->connectToHost();
+    other->connectToHost();
+    QTRY_COMPARE_WITH_TIMEOUT(one->state(), kode::remote::Host::State::Online, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(other->state(), kode::remote::Host::State::Online, 10000);
+    QVERIFY(one->home() != other->home());
+
+    kode::remote::RemoteFolder list;
+    list.setHost(one);
+    QCOMPARE(list.folder(), one->home());
+    list.setFolder(first.path(QString{}));
+    QTRY_VERIFY_WITH_TIMEOUT(!list.loading() && list.rowCount() == 1, 10000);
+
+    list.setHost(other);
+    QCOMPARE(list.folder(), other->home());
+    QTRY_VERIFY_WITH_TIMEOUT(!list.loading(), 10000);
+    QVERIFY(list.errorString().isEmpty());
 }
 
 void TestRemote::showsARemoteFolder()

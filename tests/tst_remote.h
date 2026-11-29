@@ -78,6 +78,7 @@ private slots:
     // FileTree over a host's folder: its entries; a new file and a rename
     // shown at once and made there; a file made elsewhere shows (watched);
     // Move to Trash.
+    void startsAtTheNewHostsHome();
     void showsARemoteFolder();
     // FileSearch over a host's folder.
     void findsRemoteFiles();

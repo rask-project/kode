@@ -21,6 +21,16 @@ void RemoteFolder::setHost(Host *host)
     if (m_host != nullptr) {
         connect(m_host, &Host::stateChanged, this, &RemoteFolder::refresh);
     }
+    // The other host's folder and entries are not this one's: its home, once online.
+    ++m_generation;
+    beginResetModel();
+    m_entries.clear();
+    endResetModel();
+    m_folder.clear();
+    m_error.clear();
+    m_loading = 0U;
+    emit folderChanged();
+    emit loadingChanged();
     emit hostChanged();
     refresh();
 }
