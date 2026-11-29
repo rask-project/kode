@@ -200,6 +200,25 @@ write_demo_settings() {
     defaults write "$DOMAIN" sidebar.syncWithEditor -bool true
 }
 
+# The copy's own ~/.ssh (it runs with HOME="$DIR/home"): the hosts Connect to
+# Server and Settings > Remote list, and one key, linked from yours. ssh itself
+# still reads your ~/.ssh (it takes the home from the user database, not
+# HOME), so every name here must be a host your ~/.ssh/config resolves.
+write_demo_ssh() {
+    local ssh="$DIR/home/.ssh" host key=${KODE_DOCS_SSH_KEY:-id_ed25519}
+    rm -rf "$ssh"
+    mkdir -p "$ssh"
+    chmod 700 "$ssh"
+    : >"$ssh/config"
+    for host in ${KODE_DOCS_SSH_HOSTS:-devbox staging build-server}; do
+        printf 'Host %s\n' "$host" >>"$ssh/config"
+    done
+    if [[ -f $HOME/.ssh/$key && -f $HOME/.ssh/$key.pub ]]; then
+        ln -s "$HOME/.ssh/$key" "$ssh/$key"
+        ln -s "$HOME/.ssh/$key.pub" "$ssh/$key.pub"
+    fi
+}
+
 cmd_setup() {
     local build_dir=${1:-$ROOT/build/Qt_6_12_0_for_macOS_Debug}
     mkdir -p "$DIR" "$BIN" "$SHOTS"
@@ -210,6 +229,7 @@ cmd_setup() {
     build_isolated_app "$build_dir"
     write_demo_project
     write_demo_settings
+    write_demo_ssh
     write_backdrop
     cmd_session dark
     echo "Ready in $DIR. Next: $0 launch"
@@ -244,7 +264,8 @@ cmd_launch() {
     [[ -n $(pid_of app || true) ]] && die "already running (pid $(pid_of app))"
     (
         cd "$DIR/home" || exit 1
-        nohup "$APP" "$PROJECT" >"$DIR/app.log" 2>&1 &
+        # Its own ~/.ssh: no host or key of yours in the images.
+        HOME="$DIR/home" nohup "$APP" "$PROJECT" >"$DIR/app.log" 2>&1 &
         echo $! >"$DIR/app.pid"
     )
     local i
@@ -415,6 +436,7 @@ shift
 case $command in
 setup) cmd_setup "$@" ;;
 session) cmd_session "$@" ;;
+ssh-config) write_demo_ssh ;;
 launch) cmd_launch ;;
 stop) cmd_stop ;;
 backdrop) cmd_backdrop "$@" ;;

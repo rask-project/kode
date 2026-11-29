@@ -23,6 +23,7 @@ images. Run it without arguments for the full command list.
 | --- | --- |
 | `setup [BUILD_DIR]` | Builds the copy (default build dir `build/Qt_6_12_0_for_macOS_Debug`), the Swift helpers, the demo project, the settings and the backdrop |
 | `session [dark\|light]` | Writes the demo session (the project in the sidebar, `Forecast.cpp` beside `ForecastView.qml`) and the appearance; the app must be stopped |
+| `ssh-config` | Writes the copy's own `~/.ssh` again (sample hosts, one linked key; see *Remote images*) |
 | `launch` / `stop` | Starts the copy (window at 60,90, 1560×880 pt) / quits it with the backdrop and the HUD |
 | `backdrop on [IMAGE\|wallpaper]` / `backdrop off` | A click-through full-screen background behind the app: the gradient `setup` made, an image, or the wallpaper from `wallpaper` |
 | `hud show X Y` / `hud say TEXT` / `hud off` | A caption pill for GIFs (the key being pressed) |
@@ -106,8 +107,25 @@ In the 1560×880 window, line *N* of the left split is at y ≈ 372 + (*N* −
 | `settings-lsp.png` | Settings ▸ Language Servers, scrolled to Custom servers and Servers | `shot NAME 40` |
 | `document-switcher.png` | ⌃Tab over `fetch_readings.py`, seven documents listed | `open` `Forecast.h`, `main.cpp`, `stations.json`, `fetch_readings.py`; hold Control with `osascript -e 'tell application "System Events"' -e 'key down control' -e 'key code 48' -e 'delay 3' -e 'key up control' -e 'end tell' &`, `shot` after 1.6 s |
 | `sidebar.png` | The right-click menu on `Forecast.h` | `rclick 160 309`, cropped to the left 1500×1380 px |
+| `remote-servers.png` | Connect to Server before connecting: the copy's sample hosts | ⇧⌘K; cropped to the panel (`sips -c 1120 1200 … --cropOffset 250 1040`) |
+| `remote-connect.png` | Connected to `devbox`, browsing `aurora` | Connect, double-click `aurora`; cropped as above |
+| `remote-editing.png` | `aurora` on the host in the sidebar, its `Forecast.cpp` and `ForecastView.qml` open from there, clangd running on the host | Open Folder, open both from the sidebar, the host's Qt folders added in Settings ▸ Remote |
+| `settings-remote.png` | Settings ▸ Remote scrolled to the host's folders and servers; Go missing with its `apt` command | `shot NAME 40` |
 | `settings.png` | Settings' Appearance, Editor and Files sections side by side | ⌘,; the editor window `place`d out of the way; `shot NAME 40` per section, each scaled to 800 px, `hstack` |
 
+### Remote images
+
+They need a real host and keep yours out of sight: the copy runs with
+`HOME=$KODE_DOCS_DIR/home`, whose `.ssh` (`setup`, or `ssh-config` alone) has
+only sample hosts (`KODE_DOCS_SSH_HOSTS`, default `devbox staging
+build-server`) and one key linked from yours (`KODE_DOCS_SSH_KEY`, default
+`id_ed25519`). ssh still reads your `~/.ssh/config`, so the host used must be
+an alias there (a temporary `Host devbox` block, removed afterwards); copy
+`demo/aurora` to the host and configure it with CMake
+(`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`) so clangd has its compilation
+database. Capture only inside `aurora`: the host's home folder lists its own
+files.
+
 Before committing, check every image for anything personal: paths under
-your home folder, other apps' windows or notifications, and the menu-bar
-clock.
+your home folder, host and key names, recent folders, other apps' windows or
+notifications, and the menu-bar clock.

@@ -32,6 +32,9 @@ modules.
   (<kbd>⌥↩</kbd>), completion, Go to Definition (<kbd>F2</kbd>,
   <kbd>⌘</kbd>-click), Switch Header/Source (<kbd>F4</kbd>) and semantic
   colors in Qt Creator's palette.
+- **Remote folders over SSH** (<kbd>⇧⌘K</kbd>): a folder on a Linux server or
+  another Mac in the sidebar, its files and language servers on the host,
+  Kode's agent installed there by itself.
 - **Find File** (<kbd>⌘K</kbd>), as Qt Creator's Locate, and **Back and
   Forward through places**: where you edited, clicked or jumped from.
 - **Splits, not tabs**, as in Qt Creator: split side by side or top and
@@ -66,6 +69,23 @@ or on <kbd>⌃Space</kbd>.
 ![A missing semicolon gets a wave; Option-Return inserts it](docs/images/quick-fix.gif)
 
 ![Completions for m_readings.la](docs/images/completion.png)
+
+### Remote folders
+
+File ▸ Connect to Server… (<kbd>⇧⌘K</kbd>) reaches a host over SSH — one from
+your `~/.ssh/config`, or `user@host` — with your keys and config; a password
+or passphrase is asked in a native dialog. Browse its folders and open one in
+the sidebar: files open, save (checked against the version you opened) and
+follow changes on the host, and the language servers run there, next to the
+code and its build. Kode copies a small agent to the host on the first
+connection (`~/.cache/kode/remote`) and replaces it when Kode is updated.
+Settings ▸ Remote lists the hosts, signs in with one of your keys, says where
+to look for language servers and which are missing, with the command to
+install them for that host's distribution.
+
+![A folder on a host in the sidebar, its C++ and QML open, clangd running there](docs/images/remote-editing.png)
+
+<p align="center"><img src="docs/images/remote-connect.png" width="600" alt="Connect to Server, browsing a folder on devbox"></p>
 
 ### Navigation
 
@@ -149,10 +169,14 @@ so does the theme's version.
 - **Files**: hidden files, the sidebar's size and syncing it with the editor.
 - **Language Servers**: on or off, where to look for them, clangd's threads,
   your own servers, and each language's server found or how to install it.
+- **Remote**: the hosts, signing in with a key, where each host's language
+  servers are, and which it has or how to install them there.
 
 ![The Appearance, Editor and Files sections of Settings](docs/images/settings.png)
 
 ![Settings, Language Servers](docs/images/settings-lsp.png)
+
+![Settings, Remote: a host's language servers, a missing one with its apt command](docs/images/settings-remote.png)
 
 ## Keyboard
 
