@@ -321,7 +321,7 @@ Guidance for AI agents working in this repository.
   on `LanguageServers::searchPath()` (then Homebrew's LLVM, Xcode's
   toolchain), the user's `customLinters` (`Preferences.customLinters`,
   compiler-style output) replacing it for their syntax; `analyze()` (Edit >
-  Analyze Project…, Apply Fixes…' Project scope): the project's files
+  Analyze Project…, ⇧⌘B, Apply Fixes…' Project scope): the project's files
   (not the build folder nor the git submodules: others' code)
   (clang-tidy: `compile_commands.json`'s; qmllint: each QML file with its
   module's options from the build, CMake's `.rcc/qmllint/<target>.rsp`, as

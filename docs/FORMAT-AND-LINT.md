@@ -337,7 +337,7 @@ the rest) and its output read by a parser of its own. From the survey
 
 ### Running
 
-- Edit > Analyze Project (and the sheet's **Analyze** button): every
+- Edit > Analyze Project, ⇧⌘B (and the sheet's **Analyze** button): every
   linter found, as many files at a time as the Mac has cores; the sheet
   shows the files done of all, and **Stop**. Findings arrive as each file
   ends. Nothing runs by itself: a large project takes minutes.

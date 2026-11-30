@@ -761,6 +761,8 @@ ApplicationWindow {
                     text: qsTr("Analyze Project…")
                     // Its folder's files, by each language's linter (Settings > Linters; a host's: Settings > Remote).
                     enabled: root.folder.toString() !== ""
+                    // ⇧⌘B, as Xcode's Analyze.
+                    shortcut: "Ctrl+Shift+B"
                     onTriggered: applyFixes.analyze()
                 }
             }
