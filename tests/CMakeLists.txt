@@ -196,11 +196,14 @@ qt_add_executable(tst_preferences
     tst_preferences.cpp
     ../src/Preferences.h
     ../src/Preferences.cpp
+    ../src/FontFamilies.h
+    ../src/FontFamilies.mm
     ../src/remote/Ssh.h
     ../src/remote/Ssh.cpp
 )
+set_source_files_properties(../src/FontFamilies.mm TARGET_DIRECTORY tst_preferences PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 target_include_directories(tst_preferences PRIVATE ../src)
-target_link_libraries(tst_preferences PRIVATE Qt6::Gui Qt6::Qml Qt6::Test)
+target_link_libraries(tst_preferences PRIVATE Qt6::Gui Qt6::Qml Qt6::Test "-framework CoreText" "-framework Foundation")
 add_test(NAME tst_preferences COMMAND tst_preferences)
 set_tests_properties(tst_preferences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 

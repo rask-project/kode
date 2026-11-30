@@ -1,5 +1,7 @@
 #include "Preferences.h"
 
+#include "FontFamilies.h"
+
 #include "remote/Ssh.h"
 
 #include <QDir>
@@ -254,10 +256,7 @@ void Preferences::setSidebarSize(qint32 size)
 
 QStringList Preferences::monospacedFamilies()
 {
-    QStringList families{QFontDatabase::families()};
-    families.removeIf([](const QString &family) {
-        return family.startsWith(QLatin1Char('.')) || !QFontDatabase::isFixedPitch(family);
-    });
+    QStringList families{monospacedFontFamilies()};
     std::ranges::sort(families, [](const QString &a, const QString &b) { return a.localeAwareCompare(b) < 0; });
     return families;
 }

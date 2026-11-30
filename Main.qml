@@ -21,6 +21,7 @@ Item {
 
     property list<EditorWindow> windows: []
     property EditorWindow lastActiveWindow: null
+    readonly property SettingsWindow settingsWindow: settingsLoader.item as SettingsWindow
 
     // A window with the folder and splits of `state` (see
     // EditorWindow.state()), else one split with a new document (none in a
@@ -191,7 +192,7 @@ Item {
             app.lastActiveWindow = app.windows.length > 0 ? app.windows[app.windows.length - 1] : null;
         // Settings would otherwise keep the app running without an editor.
         if (app.windows.length === 0)
-            settingsWindow.close();
+            app.settingsWindow?.close();
         Qt.callLater(() => window.destroy());
     }
 
@@ -210,9 +211,11 @@ Item {
     }
 
     function showSettings() {
-        settingsWindow.show();
-        settingsWindow.raise();
-        settingsWindow.requestActivate();
+        settingsLoader.active = true;
+        const settings = app.settingsWindow;
+        settings.show();
+        settings.raise();
+        settings.requestActivate();
     }
 
     function showAbout() {
@@ -231,11 +234,16 @@ Item {
         }
     }
 
-    SettingsWindow {
-        id: settingsWindow
+    // Made when shown, gone when closed: its pages and the fonts it lists are not kept.
+    Loader {
+        id: settingsLoader
 
-        onAboutRequested: app.showAbout()
-        onAboutQtRequested: app.showAboutQt()
+        active: false
+        sourceComponent: SettingsWindow {
+            onAboutRequested: app.showAbout()
+            onAboutQtRequested: app.showAboutQt()
+            onClosing: Qt.callLater(() => settingsLoader.active = false)
+        }
     }
 
     AboutDialog {
@@ -255,7 +263,7 @@ Item {
 
         property int promptId: -1
 
-        window: settingsWindow.active ? settingsWindow : app.lastActiveWindow
+        window: app.settingsWindow?.active ? app.settingsWindow : app.lastActiveWindow
         informativeText: qsTr("Kode is connecting to this host over SSH.")
         onFinished: (button, value) => Hosts.answer(sshPrompt.promptId, button === 0, value)
     }
@@ -265,7 +273,7 @@ Item {
 
         property int promptId: -1
 
-        window: settingsWindow.active ? settingsWindow : app.lastActiveWindow
+        window: app.settingsWindow?.active ? app.settingsWindow : app.lastActiveWindow
         style: Alert.Warning
         buttons: [qsTr("Connect"), qsTr("Cancel")]
         onFinished: button => Hosts.answer(sshQuestion.promptId, button === 0, "yes")
