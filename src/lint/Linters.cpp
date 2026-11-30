@@ -54,6 +54,28 @@ constexpr std::array extraFolders{
     "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin"_L1,
 };
 
+// Every build folder of `root` (not linted: generated code): build/, and those under `root` or build/
+// holding a CMakeCache.txt or compile_commands.json; not `root` itself (a build in the sources).
+QStringList buildFolders(const QString &root)
+{
+    QStringList folders;
+    const QString build{root + u"/build"_s};
+    if (QFileInfo{build}.isDir()) {
+        folders.append(QFileInfo{build}.canonicalFilePath());
+    }
+    for (const QString &parent : {root, build}) {
+        for (const QFileInfo &folder : QDir{parent}.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            const QString path{folder.filePath()};
+            if (QFileInfo::exists(path + u"/CMakeCache.txt"_s) ||
+                QFileInfo::exists(path + u"/compile_commands.json"_s)) {
+                folders.append(folder.canonicalFilePath());
+            }
+        }
+    }
+    folders.removeDuplicates();
+    return folders;
+}
+
 // The newest folder under `root` or `root`/build holding `name`, `root`'s
 // own first.
 QString buildFolderWith(const QString &root, const QString &name)
@@ -160,9 +182,7 @@ QList<Linters::Job> jobsIn(
     const auto [database, qmllint]{special};
     const QmllintOptions qml{qmllint >= 0 ? qmllintOptions(build) : QmllintOptions{}};
     QStringList skipped{submodules(root)};
-    if (!build.isEmpty()) {
-        skipped.append(build);
-    }
+    skipped.append(buildFolders(root));
     QList<Linters::Job> jobs;
     if (database >= 0) {
         for (const QString &file : databaseFiles(compileDatabase, root, skipped)) {
@@ -748,9 +768,7 @@ void Linters::lintFile(const QString &file)
         QStringList notes;
         made.plans = plans(made.compileDatabase, notes);
         made.skipped = submodules(root);
-        if (!made.build.isEmpty()) {
-            made.skipped.append(made.build);
-        }
+        made.skipped.append(buildFolders(root));
         context = m_contexts.insert(root, std::move(made));
     }
     if ((context->flags & ContextRead) != 0U) {

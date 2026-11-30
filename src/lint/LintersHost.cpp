@@ -121,6 +121,22 @@ QStringList buildCandidates(
     return paths;
 }
 
+// Every build folder stat-ed (a CMakeCache.txt or compile_commands.json there), and build/; not `root` itself.
+QStringList buildFoldersIn(const QList<remote::files::Entry> &found, const QString &root)
+{
+    QStringList folders;
+    for (const remote::files::Entry &entry : found) {
+        const QString folder{parentOf(entry.name)};
+        const bool build{entry.name.endsWith(u"/CMakeCache.txt"_s) || entry.name.endsWith(u"/compile_commands.json"_s)};
+        if (entry.type != u"missing"_s && build && folder != root) {
+            folders.append(folder);
+        }
+    }
+    folders.append(root + u"/build"_s);
+    folders.removeDuplicates();
+    return folders;
+}
+
 // The folder holding the newest `name` stat-ed (empty: none).
 QString newestWith(const QList<remote::files::Entry> &found, const QString &name)
 {
@@ -627,9 +643,7 @@ void Linters::hostContextRead(const QString &key, const QList<remote::files::Ent
     context->build = newestWith(found, u"CMakeCache.txt"_s);
     context->compileDatabase = newestWith(found, u"compile_commands.json"_s);
     context->plans = plans(context->compileDatabase, context->notes, context->destination);
-    if (!context->build.isEmpty()) {
-        context->skipped.append(context->build);
-    }
+    context->skipped.append(buildFoldersIn(found, root));
     const bool submodules{std::ranges::any_of(found, [&root](const remote::files::Entry &entry) {
         return entry.name == root + u"/.gitmodules"_s && entry.type != u"missing"_s;
     })};

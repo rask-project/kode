@@ -16,6 +16,7 @@ private slots:
     void readsCompilerLines();
     void linksClangTidyChecks();
     void analyzesAProject();
+    void skipsEveryBuildFolder();
     void headerFindingCountsOnce();
     void appliesAcrossFiles();
     void readsLineEndsAndByteOrderMarks();

@@ -265,6 +265,35 @@ void TestLint::analyzesAProject()
     }
 }
 
+void TestLint::skipsEveryBuildFolder()
+{
+    // The database is Debug's (its generated sources listed); Release, newer, has none.
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    QVERIFY(write(bin.filePath(u"clang-tidy"_s), standInClangTidy, true));
+    QVERIFY(write(project.filePath(u"common.h"_s), "int value;\n"));
+    QVERIFY(write(project.filePath(u"a.cpp"_s), "#include \"common.h\"\n"));
+    const QString root{QFileInfo{project.path()}.canonicalFilePath()};
+    const QString debug{root + u"/build/debug"_s};
+    QVERIFY(write(debug + u"/moc_a.cpp"_s, "int moc;\n"));
+    QVERIFY(write(
+        debug + u"/compile_commands.json"_s,
+        u"[{\"directory\": \"%1\", \"file\": \"a.cpp\", \"command\": \"c++ a.cpp\"},"
+        "{\"directory\": \"%2\", \"file\": \"moc_a.cpp\", \"command\": \"c++ moc_a.cpp\"}]"_s.arg(root, debug)
+            .toUtf8()
+    ));
+    QVERIFY(write(debug + u"/CMakeCache.txt"_s, ""));
+    QTest::qWait(1100);
+    QVERIFY(write(root + u"/build/release/CMakeCache.txt"_s, ""));
+
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(root)));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.filesTotal(), 1);
+}
+
 void TestLint::headerFindingCountsOnce()
 {
     QTemporaryDir bin;
