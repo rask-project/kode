@@ -46,6 +46,8 @@ class Fixes : public QAbstractListModel
     Q_PROPERTY(qint32 selectedCount READ selectedCount NOTIFY selectionChanged)
     // Selected fixes that overlap one before them: left for the next pass.
     Q_PROPERTY(qint32 overlapping READ overlapping NOTIFY selectionChanged)
+    // Every group collapsed (its fixes hidden).
+    Q_PROPERTY(bool allCollapsed READ allCollapsed NOTIFY collapsedChanged)
 public:
     enum Role : quint16 {
         IsGroupRole = Qt::UserRole + 1,
@@ -64,6 +66,8 @@ public:
         FileUrlRole,
         // It has a fix (the project's findings are listed with or without).
         FixableRole,
+        // A group's: its fixes hidden.
+        CollapsedRole,
     };
 
     explicit Fixes(QObject *parent = nullptr);
@@ -90,6 +94,10 @@ public:
 
     // A group's row: all its fixes on (or off when all are); a fix's: it.
     Q_INVOKABLE void toggle(qint32 row);
+    // A group's row: its fixes hidden, or shown again.
+    Q_INVOKABLE void toggleCollapsed(qint32 row);
+    Q_INVOKABLE void setAllCollapsed(bool collapsed);
+    [[nodiscard]] bool allCollapsed() const;
     // Makes the selected fixes, one undo step; those overlapping wait.
     Q_INVOKABLE void apply();
     // Reads the problems again (and asks the server where it must).
@@ -103,6 +111,7 @@ signals:
     void activeChanged();
     void loadingChanged();
     void selectionChanged();
+    void collapsedChanged();
 
 private:
     static constexpr quint64 Active{1U << 0U};
@@ -146,6 +155,8 @@ private:
     void serverFixes(const QUrl &uri, const QJsonArray &actions);
     // Items in by group, the rows built from them.
     void setItems(QList<Item> items);
+    // The rows of the groups and of the fixes of those not collapsed.
+    void layOutRows();
     void describe(Item &item) const;
     // The selected items that fit (no overlap), in order, and how many do not.
     struct Taken {
@@ -170,6 +181,8 @@ private:
     QList<Row> m_rows;
     // Checks turned off, kept across reloads.
     QSet<QString> m_off;
+    // By check, kept as the list is read again.
+    QSet<QString> m_collapsed;
     QPointer<Document> m_document;
     QPointer<LanguageServers> m_servers;
     QPointer<lint::Linters> m_linters;

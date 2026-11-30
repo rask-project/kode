@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 
 import Rask.Controls
@@ -143,14 +144,37 @@ Sheet {
                 required property string file
                 required property url fileUrl
                 required property bool fixable
+                required property bool collapsed
 
                 width: ListView.view.width
                 height: row.isGroup ? 26 : 36
 
+                // A group's disclosure, as a list's in the Finder: its fixes shown or hidden.
+                IconImage {
+                    x: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.isGroup
+                    name: "chevron.right"
+                    sourceSize.width: 10
+                    sourceSize.height: 10
+                    rotation: row.collapsed ? 0 : 90
+                    color: SystemColors.secondaryLabel
+
+                    Behavior on rotation {
+                        NumberAnimation {
+                            duration: 120
+                        }
+                    }
+                    TapHandler {
+                        margin: 6
+                        onTapped: fixes.toggleCollapsed(row.index)
+                    }
+                }
+
                 CheckBox {
                     id: box
 
-                    x: row.isGroup ? 0 : 22
+                    x: row.isGroup ? 18 : 40
                     anchors.verticalCenter: parent.verticalCenter
                     // A finding without a fix: listed, not chosen.
                     opacity: row.fixable ? 1 : 0
@@ -180,6 +204,11 @@ Sheet {
                     Label {
                         text: row.count
                         color: SystemColors.secondaryLabel
+                    }
+
+                    // The name too shows or hides the group's fixes.
+                    TapHandler {
+                        onTapped: fixes.toggleCollapsed(row.index)
                     }
                 }
 
@@ -246,6 +275,11 @@ Sheet {
             Layout.fillWidth: true
             spacing: 8
 
+            Button {
+                visible: list.count > 0
+                text: fixes.allCollapsed ? qsTr("Expand All") : qsTr("Collapse All")
+                onClicked: fixes.setAllCollapsed(!fixes.allCollapsed)
+            }
             Item {
                 Layout.fillWidth: true
             }

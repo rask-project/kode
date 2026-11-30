@@ -40,6 +40,8 @@ private slots:
     void fixesApplyAsOneUndoStep();
     void overlappingFixWaits();
     void checkTurnedOffStaysOff();
+    // A check's fixes hidden and shown; still applied while hidden.
+    void groupsCollapse();
     // A server that does not send its fixes along: asked over the whole
     // document, its quick fix and its "fix all" listed and made.
     void fixesAskedOfAServer();

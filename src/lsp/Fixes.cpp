@@ -115,6 +115,8 @@ QVariant Fixes::data(const QModelIndex &index, qint32 role) const
             return static_cast<qint32>(state);
         case FixableRole:
             return fixable > 0;
+        case CollapsedRole:
+            return m_collapsed.contains(group.code);
         default:
             return {};
         }
@@ -159,6 +161,7 @@ QHash<qint32, QByteArray> Fixes::roleNames() const
 {
     return {
         {IsGroupRole, "isGroup"},
+        {CollapsedRole, "collapsed"},
         {TitleRole, "title"},
         {SourceRole, "source"},
         {CountRole, "count"},
@@ -439,14 +442,68 @@ void Fixes::setItems(QList<Item> items)
         m_groups[*group].items.append(index);
         m_checked.append(item.fixable() && !m_off.contains(name));
     }
+    layOutRows();
+    endResetModel();
+    selectionMade();
+    emit collapsedChanged();
+}
+
+void Fixes::layOutRows()
+{
+    m_rows.clear();
     for (qint32 group{0}; group < m_groups.size(); ++group) {
         m_rows.append({.group = group, .item = -1});
+        if (m_collapsed.contains(m_groups.at(group).code)) {
+            continue;
+        }
         for (const qint32 item : std::as_const(m_groups.at(group).items)) {
             m_rows.append({.group = group, .item = item});
         }
     }
+}
+
+void Fixes::toggleCollapsed(qint32 row)
+{
+    if (row < 0 || row >= m_rows.size() || m_rows.at(row).item >= 0) {
+        return;
+    }
+    const Group &group{m_groups.at(m_rows.at(row).group)};
+    const auto count{static_cast<qint32>(group.items.size())};
+    if (m_collapsed.remove(group.code)) {
+        beginInsertRows({}, row + 1, row + count);
+        m_rows.insert(row + 1, count, {});
+        std::ranges::transform(group.items, m_rows.begin() + row + 1, [at = m_rows.at(row).group](qint32 item) {
+            return Row{.group = at, .item = item};
+        });
+        endInsertRows();
+    } else {
+        m_collapsed.insert(group.code);
+        beginRemoveRows({}, row + 1, row + count);
+        m_rows.remove(row + 1, count);
+        endRemoveRows();
+    }
+    emit dataChanged(index(row), index(row), {CollapsedRole});
+    emit collapsedChanged();
+}
+
+void Fixes::setAllCollapsed(bool collapsed)
+{
+    beginResetModel();
+    for (const Group &group : std::as_const(m_groups)) {
+        if (collapsed) {
+            m_collapsed.insert(group.code);
+        } else {
+            m_collapsed.remove(group.code);
+        }
+    }
+    layOutRows();
     endResetModel();
-    selectionMade();
+    emit collapsedChanged();
+}
+
+bool Fixes::allCollapsed() const
+{
+    return std::ranges::all_of(m_groups, [this](const Group &group) { return m_collapsed.contains(group.code); });
 }
 
 void Fixes::toggle(qint32 row)
@@ -477,7 +534,8 @@ void Fixes::toggle(qint32 row)
     // The group's row and its fixes'.
     const auto first{std::ranges::find_if(m_rows, [&chosen](const Row &each) { return each.group == chosen.group; })};
     const auto firstRow{static_cast<qint32>(first - m_rows.begin())};
-    emit dataChanged(index(firstRow), index(firstRow + static_cast<qint32>(group.items.size())), {CheckedRole});
+    const auto shown{m_collapsed.contains(group.code) ? 0 : static_cast<qint32>(group.items.size())};
+    emit dataChanged(index(firstRow), index(firstRow + shown), {CheckedRole});
     selectionMade();
 }
 

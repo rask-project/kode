@@ -517,6 +517,39 @@ void TestLsp::fixesApplyAsOneUndoStep()
     QCOMPARE(text->text(), u"a = 0;\nb = 0;\nc = 1;\n"_s);
 }
 
+void TestLsp::groupsCollapse()
+{
+    kode::Document document;
+    TextDocument *const text{document.textDocument()};
+    text->setText(u"a = 0;\nb = 0;\nc = 1;\n"_s);
+    text->setDiagnostics({
+        finding(u"use-nullptr"_s, 4, 4, 1, u"nullptr"_s),
+        finding(u"use-nullptr"_s, 11, 11, 1, u"nullptr"_s),
+        finding(u"magic-numbers"_s, 18, 18, 1, u"one"_s),
+    });
+    kode::lsp::Fixes fixes;
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    QVERIFY(!fixes.allCollapsed());
+    fixes.toggleCollapsed(0);
+    QCOMPARE(fixes.rowCount(), 3);
+    QVERIFY(fixes.data(fixes.index(0), kode::lsp::Fixes::CollapsedRole).toBool());
+    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::TitleRole).toString(), u"magic-numbers"_s);
+    // Read again: still collapsed.
+    fixes.reload();
+    QCOMPARE(fixes.rowCount(), 3);
+    fixes.setAllCollapsed(true);
+    QVERIFY(fixes.allCollapsed());
+    QCOMPARE(fixes.rowCount(), 2);
+    fixes.toggleCollapsed(0);
+    QCOMPARE(fixes.rowCount(), 4);
+    QCOMPARE(fixes.data(fixes.index(2), kode::lsp::Fixes::BeforeRole).toString(), u"b = 0;"_s);
+    fixes.setAllCollapsed(true);
+    QCOMPARE(fixes.selectedCount(), 3);
+    fixes.apply();
+    QCOMPARE(text->text(), u"a = nullptr;\nb = nullptr;\nc = one;\n"_s);
+}
+
 void TestLsp::overlappingFixWaits()
 {
     kode::Document document;
