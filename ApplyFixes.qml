@@ -124,25 +124,11 @@ Popup {
             }
 
             // The scope: this document's problems, or the project's analysis.
-            Row {
-                ButtonGroup {
-                    id: scopes
-                }
-                Button {
-                    checkable: true
-                    checked: !fixes.project
-                    ButtonGroup.group: scopes
-                    text: qsTr("This File")
-                    onClicked: fixes.project = false
-                }
-                Button {
-                    checkable: true
-                    checked: fixes.project
-                    enabled: root.folder.toString() !== ""
-                    ButtonGroup.group: scopes
-                    text: qsTr("Project")
-                    onClicked: fixes.project = true
-                }
+            SegmentedControl {
+                visible: root.folder.toString() !== ""
+                segments: [qsTr("This File"), qsTr("Project")]
+                currentIndex: fixes.project ? 1 : 0
+                onActivated: index => fixes.project = index === 1
             }
 
             Item {
