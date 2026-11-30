@@ -167,10 +167,10 @@ Guidance for AI agents working in this repository.
   meanwhile (`EditorWindow`'s `workArea.dropTarget`); it slides in and out
   (shown, hidden, moved: `workArea.reveal`, `movePanel()`); its edge
   resizes it; where it is, its width and height and whether it shows are
-  saved with the session. Shown and hidden by the button at the title
-  bar's right (`panelButton`; the top-right split's bar ends before it:
-  `trailingInset`), View > Show Panel (⌥⌘0) and, at the bottom, its page's
-  button in the status bar. Its page, `ApplyFixes.qml` (Apply Fixes…,
+  saved with the session. Shown and hidden by View > Show Panel (⌥⌘0) and, at the
+  right, the button at the title bar's right (`panelButton`; the top-right
+  split's bar ends before it: `trailingInset`), at the bottom its pages'
+  buttons in the status bar instead (the title bar's button gone). Its page, `ApplyFixes.qml` (Apply Fixes…,
   Analyze Project; at the bottom its controls beside the list:
   `horizontal`), is made while it shows and gone when it hides; what must
   outlive it stays outside: Apply Fixes' `Fixes` is the window's, the

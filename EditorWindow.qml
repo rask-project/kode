@@ -1320,8 +1320,8 @@ ApplicationWindow {
                         // Those at the top fill the title bar; at its left, after the sidebar button.
                         topInset: root.titleBarHeight
                         leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
-                        // Before the panel button, unless the panel is under it.
-                        trailingInset: !root.panelAtBottom && workArea.width - panel.x >= 40 ? 0 : root.width - panelButton.x - 6
+                        // Before the panel button, unless the panel is under it (none with the panel at the bottom).
+                        trailingInset: root.panelAtBottom || workArea.width - panel.x >= 40 ? 0 : root.width - panelButton.x - 6
                         nativeWindow: windowStyle
                         onDocumentChosen: (view, document) => root.showDocument(document, view)
                         onReviewRequested: (document, action) => root.review([document], action)
@@ -1521,9 +1521,11 @@ ApplicationWindow {
     }
 
     // At the title bar's right, as Xcode's inspectors' button: it stays there with the panel hidden.
+    // With the panel at the bottom, its pages' buttons in the status bar do this.
     BarButton {
         id: panelButton
 
+        visible: !root.panelAtBottom
         x: root.width - width - 8
         y: (root.titleBarHeight - height) / 2
         icon.name: "sidebar.right"
