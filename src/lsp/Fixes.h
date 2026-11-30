@@ -36,6 +36,8 @@ class Fixes : public QAbstractListModel
     Q_PROPERTY(kode::lint::Linters *linters READ linters WRITE setLinters NOTIFY lintersChanged)
     // The scope: the project's findings (else the document's problems).
     Q_PROPERTY(bool project READ project WRITE setProject NOTIFY projectChanged)
+    // The project's folder: only the findings in its files are listed.
+    Q_PROPERTY(QUrl folder READ folder WRITE setFolder NOTIFY folderChanged)
     // The last apply()'s fixes left: their file changed since the analysis.
     Q_PROPERTY(qint32 leftOut READ leftOut NOTIFY selectionChanged)
     // Followed while shown: read again as the problems change.
@@ -87,6 +89,8 @@ public:
     void setLinters(lint::Linters *linters);
     [[nodiscard]] bool project() const noexcept { return (m_flags & Project) != 0U; }
     void setProject(bool project);
+    [[nodiscard]] QUrl folder() const { return m_folder; }
+    void setFolder(const QUrl &folder);
     [[nodiscard]] qint32 leftOut() const noexcept { return m_leftOut; }
     [[nodiscard]] qint32 fixCount() const;
     [[nodiscard]] qint32 selectedCount() const;
@@ -108,6 +112,7 @@ signals:
     void serversChanged();
     void lintersChanged();
     void projectChanged();
+    void folderChanged();
     void activeChanged();
     void loadingChanged();
     void selectionChanged();
@@ -187,6 +192,9 @@ private:
     QPointer<Document> m_document;
     QPointer<LanguageServers> m_servers;
     QPointer<lint::Linters> m_linters;
+    // The folder's path as the file system has it, with a trailing '/'.
+    QString m_folderPath;
+    QUrl m_folder;
     quint64 m_flags{0U};
     // Each request's number: only the last one's answer counts.
     qint64 m_request{0};

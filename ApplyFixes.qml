@@ -44,6 +44,7 @@ Sheet {
         document: root.document
         servers: OpenDocuments.languageServers
         linters: root.linters
+        folder: root.folder
         active: root.visible
     }
 

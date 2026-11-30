@@ -6,6 +6,7 @@
 #include "TextBuffer.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QHash>
 
 #include <algorithm>
@@ -138,9 +139,8 @@ QVariant Fixes::data(const QModelIndex &index, qint32 role) const
     case ColumnRole:
         return item.column;
     case FileRole:
-        return m_linters != nullptr && !item.file.isEmpty()
-                   ? QDir{m_linters->folder().toLocalFile()}.relativeFilePath(item.file)
-                   : QString{};
+        return m_linters != nullptr && !item.file.isEmpty() ? QDir{m_folderPath}.relativeFilePath(item.file)
+                                                            : QString{};
     case FileUrlRole:
         return item.file.isEmpty() ? (m_document != nullptr ? m_document->fileUrl() : QUrl{})
                                    : QUrl::fromLocalFile(item.file);
@@ -248,6 +248,20 @@ void Fixes::setLinters(lint::Linters *linters)
     emit lintersChanged();
 }
 
+void Fixes::setFolder(const QUrl &folder)
+{
+    if (folder == m_folder) {
+        return;
+    }
+    m_folder = folder;
+    const QString path{QFileInfo{folder.toLocalFile()}.canonicalFilePath()};
+    m_folderPath = path.isEmpty() || !folder.isLocalFile() ? QString{} : path + u'/';
+    emit folderChanged();
+    if (active() && project()) {
+        reload();
+    }
+}
+
 void Fixes::setProject(bool project)
 {
     if (project == this->project()) {
@@ -337,6 +351,9 @@ void Fixes::readProject()
     items.reserve(findings.size());
     for (qsizetype index{0}; index < findings.size(); ++index) {
         const lint::Finding &finding{findings.at(index)};
+        if (m_folderPath.isEmpty() || !finding.file.startsWith(m_folderPath)) {
+            continue;
+        }
         items.append({
             .code = finding.code,
             .source = finding.source,

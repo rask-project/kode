@@ -1,6 +1,7 @@
 #include "tst_lint.h"
 
 #include "Document.h"
+#include "Fixes.h"
 #include "LanguageServers.h"
 #include "LintOutput.h"
 #include "Linters.h"
@@ -515,6 +516,39 @@ void TestLint::lintsAFileAlone()
     QVERIFY(linters.findings().isEmpty());
     text.setText(u"y = 1\n"_s);
     QVERIFY(linters.diagnosticsFor(file, text)->isEmpty());
+}
+
+void TestLint::projectsKeepTheirFindings()
+{
+    QTemporaryDir bin;
+    QTemporaryDir first;
+    QTemporaryDir second;
+    QVERIFY(write(bin.filePath(u"ruff"_s), standInRuff, true));
+    QVERIFY(write(first.filePath(u"a.py"_s), "x = 1\n"));
+    QVERIFY(write(second.filePath(u"b.py"_s), "x = 2\n"));
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(first.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(second.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.findings().size(), 2);
+
+    kode::lsp::Fixes fixes;
+    fixes.setLinters(&linters);
+    fixes.setProject(true);
+    fixes.setFolder(QUrl::fromLocalFile(first.path()));
+    fixes.setActive(true);
+    // Its check and its one finding.
+    QCOMPARE(fixes.rowCount(), 2);
+    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::FileRole).toString(), u"a.py"_s);
+    fixes.setFolder(QUrl::fromLocalFile(second.path()));
+    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::FileRole).toString(), u"b.py"_s);
+    // Analyzed again: its own replaced, the other's kept.
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(first.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.findings().size(), 2);
 }
 
 QTEST_MAIN(TestLint)

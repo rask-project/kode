@@ -529,9 +529,16 @@ bool Linters::analyze(const QUrl &folder)
         return false;
     }
     m_root = root;
-    m_findings.clear();
-    m_seen.clear();
-    m_hashes.clear();
+    // This project's findings go; other projects' (their windows', files linted alone) stay.
+    QStringList cleared;
+    for (const Finding &finding : std::as_const(m_findings)) {
+        if (under(finding.file, root) && !cleared.contains(finding.file)) {
+            cleared.append(finding.file);
+        }
+    }
+    m_findings.removeIf([&root](const Finding &finding) { return under(finding.file, root); });
+    m_seen.removeIf([&root](const QString &key) { return under(key, root); });
+    m_hashes.removeIf([&root](const auto &hash) { return under(hash.key(), root); });
     m_notes.clear();
     m_done = 0;
     m_total = 0;
@@ -539,7 +546,9 @@ bool Linters::analyze(const QUrl &folder)
     m_compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
     m_plans = plans(m_compileDatabase, m_notes);
     emit findingsChanged();
-    emit filesLinted({});
+    if (!cleared.isEmpty()) {
+        emit filesLinted(cleared);
+    }
     if (m_plans.isEmpty()) {
         m_notes.append(tr("No linter found for this project's languages (Settings > Linters)"));
         emit progressChanged();

@@ -28,4 +28,6 @@ private slots:
     // A file linted alone (as it opens or saves): its findings replace its own,
     // shown in a text while it is the one linted.
     void lintsAFileAlone();
+    // Another project's analysis keeps this one's findings; the sheet lists its folder's only.
+    void projectsKeepTheirFindings();
 };
