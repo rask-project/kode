@@ -66,6 +66,9 @@ private:
 
     void run(Input input);
     void runOnHost(const QByteArray &bytes);
+    void startOnHost(remote::Host &host, const QStringList &arguments, const QByteArray &bytes);
+    // The host's temporary folder (`{temp}`'s), gone.
+    void removeHostTemp();
     void processFinished(qint32 exitCode, QProcess::ExitStatus status);
     void finishWith(qint32 exitCode, bool normal, QByteArray output, const QByteArray &errors);
     void apply(const QList<TextDocument::Change> &changes);
@@ -79,6 +82,8 @@ private:
     std::unique_ptr<remote::RemoteProcess> m_remote;
     Command m_command;
     QString m_before;
+    // `{temp}`'s folder on the host.
+    QString m_hostTemp;
     // What the host's process wrote so far.
     QByteArray m_output;
     quint64 m_flags{0U};

@@ -226,11 +226,11 @@ Again.
   google-java-format, ktfmt), one option with the ranges separated by commas
   (gersemi), or their span where only one is taken (ruff, and a language
   server's `rangeFormatting`). Saving waits for the result up to 2 s, then
-  saves as it is, the formatter stopped (a language server's answer cannot
-  be stopped: one later than that is still made, leaving the document
-  modified). With a formatter, re-indenting on save is skipped; without
-  one, `reindentOnSave` works as today. Untitled documents are not
-  formatted on save (the save panel comes first).
+  saves as it is, the formatter stopped (a language server's answer that
+  comes later is dropped). With a formatter, re-indenting on save is
+  skipped; without one, `reindentOnSave` works as today. An untitled
+  document is formatted once the save panel names it (all of it), then
+  saved again.
 
 ---
 
@@ -370,8 +370,9 @@ linters (a syntax, a command with `{file}`); Detect Again.
 - **The table on the host**: each formatter found there by `process/which`
   (the host's server folders, `remoteServerFolders`, then its PATH), asked
   once per host (at the first Format there, or with Settings > Remote's
-  Detect), run in the document's folder on the host. Not qmlformat: its
-  temporary file would be on this Mac (qmlls formats QML there). The
+  Detect), run in the document's folder on the host. qmlformat's temporary
+  file is written there (`/tmp/kode-format-<id>/<name>`, removed after;
+  looked for in `/usr/lib/qt6/bin` and `/usr/lib64/qt6/bin` too). The
   project's configuration chooses as here, looked up on the host: one
   `fs/stat` of every candidate file up the folders, then the text of those
   whose text tells (`pyproject.toml`, `package.json`, `Cargo.toml`). Settings
@@ -416,18 +417,17 @@ Each ends with something usable and tested; none depends on a later one.
 The stages not started: F7 (server settings, only if needed), F8 (a second server for
 linting). And what the done ones left:
 
-- [ ] F2: a test of a language server's formatting dropped after an edit
-  (the code drops it: `LanguageServers::format()` compares the version).
+- [x] F2: a test of a language server's formatting dropped after an edit
+  (`tst_format`'s `serverFormattingDroppedAfterAnEdit`, a stand-in server).
 - [ ] F3: Format on save tried by hand in the app (`EditorWindow.qml`'s
   wait for `savable()` has no automated test).
-- [ ] F3: a language server's answer that comes after the 2 s is still
-  made, leaving the document modified (it cannot be stopped); drop it
-  instead.
+- [x] F3: a language server's answer that comes after the 2 s is dropped
+  (`saveDropsALateServerAnswer`).
 - [ ] F4: formatting on a real host (`worksOnARealHost` covers servers,
   not formatters), and the Linux install commands checked on each
   distribution (best guesses so far).
-- [ ] F4: qmlformat on a host (its temporary file would have to be written
-  there); qmlls formats QML there meanwhile.
+- [x] F4: qmlformat on a host, its temporary file written there
+  (`tst_remote`'s `formatsQmlOnAHost`).
 - [ ] Section 3: the servers not installed here surveyed (only clangd,
   qmlls and taplo were).
 - [ ] F6: Apply Fixes… tried by hand in the app (the sheet's QML has no
@@ -438,13 +438,16 @@ linting). And what the done ones left:
   ⌥↩, makes it alone).
 - [ ] F10: Analyze Project tried by hand in the app (the sheet's Project
   scope has no automated test).
-- [ ] F10: a file that is not UTF-8, or has CRLF line endings while open
-  (the editor keeps '\n'), is left as "changed since the analysis".
+- [x] F10: a file with CRLF line endings or a byte order mark is read as
+  the editor shows it, fixed in its document or written back with its
+  line ends (`readsLineEndsAndByteOrderMarks`, `fixesKeepLineEnds`).
+- [ ] F10: a file in another encoding than UTF-8 (Latin-1…) is still left
+  as "changed since the analysis".
 - [ ] F10: qmllint's suggestions as fixes: none came in the survey's
   warnings; the parser takes a suggestion's `charOffset`/`replacement`
   (to check against one that has them).
-- [ ] Untitled documents are not formatted on save (the save panel comes
-  first): format after it, or leave it so.
+- [x] Untitled documents are formatted once Save As names them, then
+  saved again.
 
 ### F0 — Survey ✅
 

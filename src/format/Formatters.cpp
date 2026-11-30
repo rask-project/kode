@@ -219,6 +219,16 @@ struct LinuxInstall {
 
 constexpr std::array linuxInstalls{
     LinuxInstall{
+        .name = "qmlformat"_L1,
+        .packages =
+            {.debian = "qt6-declarative-dev-tools"_L1,
+             .fedora = "qt6-qtdeclarative-devel"_L1,
+             .arch = "qt6-declarative"_L1,
+             .suse = "qt6-declarative-tools"_L1,
+             .alpine = "qt6-qtdeclarative-dev"_L1,
+             .any = {}},
+    },
+    LinuxInstall{
         .name = "clang-format"_L1,
         .packages =
             {.debian = "clang-format"_L1,
@@ -613,16 +623,11 @@ QStringList configCandidates(const QString &syntax, const QString &folder)
     return paths;
 }
 
-// The programs to look for on a host: the table's that read stdin (not
-// qmlformat's temporary file, which would be on this Mac).
+// The programs to look for on a host: the table's (qmlformat's temporary file written there).
 QStringList hostProgramNames()
 {
     QStringList names;
-    for (const Tool &tool : toolTable) {
-        if (!tool.arguments.contains("{temp}"_L1)) {
-            names.append(QString{tool.name});
-        }
-    }
+    std::ranges::transform(toolTable, std::back_inserter(names), [](const Tool &tool) { return QString{tool.name}; });
     return names;
 }
 
@@ -808,7 +813,12 @@ bool Formatters::continueOnHost(Document &document, const QList<TextDocument::Li
         const QString name{QFileInfo{typed}.fileName()};
         startRun(
             document,
-            hostRun(destination, folder, name, found.value(name, typed), resolve(arguments, Values{.file = file}))
+            hostRun(
+                {.destination = destination, .file = file},
+                name,
+                found.value(name, typed),
+                resolve(arguments, Values{.file = file})
+            )
         );
         return true;
     }
@@ -890,7 +900,12 @@ void Formatters::readNext(
         }
         startRun(
             document,
-            hostRun(destination, folder, planned->name, planned->program, std::move(planned->arguments))
+            hostRun(
+                {.destination = destination, .file = file},
+                planned->name,
+                planned->program,
+                std::move(planned->arguments)
+            )
         );
         return;
     }
@@ -911,24 +926,19 @@ void Formatters::readNext(
     );
 }
 
-Formatters::Run Formatters::hostRun(
-    const QString &destination,
-    const QString &folder,
-    QString name,
-    QString program,
-    QStringList arguments
-)
+Formatters::Run Formatters::hostRun(const HostFile &where, QString name, QString program, QStringList arguments)
 {
+    const bool temp{arguments.contains(u"{temp}"_s)};
     return Run{
         .name = std::move(name),
         .command =
             Command{
                 .program = std::move(program),
                 .arguments = std::move(arguments),
-                .workingDirectory = folder,
+                .workingDirectory = parentOf(where.file).value_or(u"/"_s),
                 .path = {},
-                .tempName = {},
-                .destination = destination,
+                .tempName = temp ? where.file.section(u'/', -1) : QString{},
+                .destination = where.destination,
             },
     };
 }
@@ -1108,7 +1118,9 @@ void Formatters::detectHost(const QString &destination, std::function<void()> th
             names.append(program);
         }
     }
-    const QStringList folders{m_servers->hostFolders().value(destination).toStringList()};
+    // Then where distributions put Qt's tools (qmlformat).
+    QStringList folders{m_servers->hostFolders().value(destination).toStringList()};
+    folders << u"/usr/lib/qt6/bin"_s << u"/usr/lib64/qt6/bin"_s;
     const QPointer<Formatters> self{this};
     host->whenOnline(this, [self, destination, names, folders](auto connection) {
         if (self == nullptr) {

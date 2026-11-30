@@ -1461,6 +1461,36 @@ void TestRemote::choosesTheHostsProjectFormatter()
     QVERIFY(text.contains(host.path(u"project/src/a.py"_s)));
 }
 
+void TestRemote::formatsQmlOnAHost()
+{
+    // qmlformat reads a file, not stdin: a temporary copy on the host, gone after.
+    const RemoteHost host{u"/usr/bin:/bin"_s};
+    writeTool(
+        host,
+        u"qmlformat"_s,
+        R"(for a; do f="$a"; done; echo "$f" > "$(dirname "$0")/../used"; tr a-z A-Z < "$f")"
+    );
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    servers.setHostFolders({{host.destination, QStringList{host.path(u"tools"_s)}}});
+    kode::format::Formatters formatters{servers};
+    host.write(u"project/.qmlformat.ini"_s, "[General]\n");
+    host.write(u"project/Main.qml"_s, "item {}\n");
+    kode::Document document;
+    QVERIFY(document.load(host.url(u"project/Main.qml"_s)));
+    QTRY_VERIFY_WITH_TIMEOUT(!document.loading(), 10000);
+    document.textDocument()->setSyntax(u"QML"_s);
+    QCOMPARE(formatted(formatters, document), u"ITEM {}\n"_s);
+    QFile used{host.path(u"used"_s)};
+    QVERIFY(used.open(QIODevice::ReadOnly));
+    const QString temp{QString::fromUtf8(used.readAll()).trimmed()};
+    QVERIFY2(temp.endsWith(u"/Main.qml"_s), qPrintable(temp));
+    QTRY_VERIFY_WITH_TIMEOUT(!QFileInfo::exists(QFileInfo{temp}.path()), 5000);
+    QFile original{host.path(u"project/Main.qml"_s)};
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    QCOMPARE(original.readAll(), QByteArray{"item {}\n"});
+}
+
 void TestRemote::tellsARemoteFormattersError()
 {
     const RemoteHost host{u"/usr/bin:/bin"_s};

@@ -300,7 +300,7 @@ Guidance for AI agents working in this repository.
   `LanguageServers::searchPath()` (then Xcode's toolchain); where a syntax
   has two, the one whose configuration file is nearest the document; the
   placeholders `{file}`, `{first}`/`{last}` (a range), `{config}`,
-  `{edition}` (Cargo.toml's), `{temp}` (a temporary copy, for qmlformat);
+  `{edition}` (Cargo.toml's), `{temp}` (a temporary copy, for qmlformat; on a host, written there);
   `format()` (Edit > Format Document / Selection, ⌃⇧I; Settings >
   Formatters): the user's command for the syntax (`customFormatters`, from
   `Preferences.customFormatters`), else the table's, else the document's

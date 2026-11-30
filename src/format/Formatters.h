@@ -151,8 +151,12 @@ private:
         QStringList toRead,
         QHash<QString, QByteArray> texts
     );
-    [[nodiscard]] static Run
-    hostRun(const QString &destination, const QString &folder, QString name, QString program, QStringList arguments);
+    // A document's file on a host.
+    struct HostFile {
+        QString destination;
+        QString file;
+    };
+    [[nodiscard]] static Run hostRun(const HostFile &where, QString name, QString program, QStringList arguments);
     // The user's command for `syntax`, split; none when not set.
     [[nodiscard]] std::optional<QStringList> customLine(const QString &syntax) const;
     // Asks `destination` (process/which, its /etc/os-release), then runs `then`.

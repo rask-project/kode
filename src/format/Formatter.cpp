@@ -2,6 +2,7 @@
 
 #include "Document.h"
 #include "TextDiff.h"
+#include "remote/Files.h"
 #include "remote/Hosts.h"
 
 #include <QFile>
@@ -10,6 +11,7 @@
 #include <QPromise>
 #include <QRegularExpression>
 #include <QThreadPool>
+#include <QUuid>
 
 #include <algorithm>
 #include <utility>
@@ -62,10 +64,12 @@ Formatter::Formatter(Document &document, Command command, QObject *parent)
         m_process.kill();
         // Stopped by going (SIGTERM on the host).
         m_remote.reset();
+        removeHostTemp();
         fail(tr("It did not finish in %1 seconds.").arg(timeoutMs / 1000));
     });
     QString tempFile;
-    if (!m_command.tempName.isEmpty()) {
+    // A host's is written there (runOnHost()).
+    if (!m_command.tempName.isEmpty() && m_command.destination.isEmpty()) {
         m_temp = std::make_unique<QTemporaryDir>();
         tempFile = m_temp->filePath(m_command.tempName);
     }
@@ -92,6 +96,7 @@ Formatter::Formatter(Document &document, Command command, QObject *parent)
 
 Formatter::~Formatter()
 {
+    removeHostTemp();
     m_process.disconnect(this);
     if (m_process.state() != QProcess::NotRunning) {
         m_process.kill();
@@ -145,13 +150,39 @@ void Formatter::runOnHost(const QByteArray &bytes)
         fail(tr("This is not a host Kode can reach."));
         return;
     }
-    m_remote = std::make_unique<remote::RemoteProcess>(
-        *host,
-        m_command.program,
-        m_command.arguments,
-        m_command.workingDirectory,
-        true
-    );
+    if (m_command.tempName.isEmpty()) {
+        startOnHost(*host, m_command.arguments, bytes);
+        return;
+    }
+    // The text to a temporary file there, in a folder of its own.
+    remote::Connection *const connection{host->connection()};
+    if (connection == nullptr) {
+        fail(tr("The host is not connected."));
+        return;
+    }
+    m_hostTemp = u"/tmp/kode-format-%1"_s.arg(QUuid::createUuid().toString(QUuid::Id128));
+    const QString file{m_hostTemp + u'/' + m_command.tempName};
+    const QPointer<Formatter> self{this};
+    remote::files::write(*connection, file, bytes, std::nullopt, true, [self, file](auto written) {
+        if (self == nullptr) {
+            return;
+        }
+        remote::Host *const host{remote::Hosts::shared().host(self->m_command.destination)};
+        if (!written || host == nullptr) {
+            self->fail(written ? tr("This is not a host Kode can reach.") : written.error().message);
+            return;
+        }
+        QStringList arguments{self->m_command.arguments};
+        std::ranges::for_each(arguments, [&file](QString &argument) { argument.replace(u"{temp}"_s, file); });
+        self->startOnHost(*host, arguments, {});
+    });
+    m_timeout.start(timeoutMs);
+}
+
+void Formatter::startOnHost(remote::Host &host, const QStringList &arguments, const QByteArray &bytes)
+{
+    m_remote =
+        std::make_unique<remote::RemoteProcess>(host, m_command.program, arguments, m_command.workingDirectory, true);
     connect(m_remote.get(), &remote::RemoteProcess::output, this, [this](const QByteArray &piece) {
         m_output.append(piece);
     });
@@ -160,6 +191,7 @@ void Formatter::runOnHost(const QByteArray &bytes)
         const QString errors{m_remote->errors()};
         // Not deleted from its own signal.
         m_remote.release()->deleteLater();
+        removeHostTemp();
         if (code < 0) {
             m_timeout.stop();
             fail(errors.isEmpty() ? tr("It could not run on the host.") : errors);
@@ -167,9 +199,21 @@ void Formatter::runOnHost(const QByteArray &bytes)
         }
         finishWith(static_cast<qint32>(code), true, std::exchange(m_output, {}), errors.toUtf8());
     });
-    m_remote->write(bytes);
+    if (m_command.tempName.isEmpty()) {
+        m_remote->write(bytes);
+    }
     m_remote->closeInput();
     m_timeout.start(timeoutMs);
+}
+
+void Formatter::removeHostTemp()
+{
+    const remote::Host *const host{remote::Hosts::shared().host(m_command.destination)};
+    remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
+    if (m_hostTemp.isEmpty() || connection == nullptr) {
+        return;
+    }
+    connection->request(u"fs/remove"_s, {{u"path"_s, std::exchange(m_hostTemp, {})}}, [](const auto &) {});
 }
 
 void Formatter::processFinished(qint32 exitCode, QProcess::ExitStatus status)
@@ -226,6 +270,7 @@ void Formatter::apply(const QList<TextDocument::Change> &changes)
 
 void Formatter::fail(const QString &error)
 {
+    removeHostTemp();
     // The command's problem, unless the text changed and it no longer matters.
     emit finished(stale() ? QString{} : error);
 }

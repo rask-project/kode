@@ -96,6 +96,7 @@ private slots:
     void keepsAProgramsErrors();
     void formatsARemoteDocument();
     void choosesTheHostsProjectFormatter();
+    void formatsQmlOnAHost();
     void tellsARemoteFormattersError();
     void lintsAHostsProject();
     void findsServersInAHostsFolders();
