@@ -90,6 +90,15 @@ private:
 // relative names from `folder`; `source` names the linter.
 [[nodiscard]] QList<Finding>
 compilerFindings(QByteArrayView output, const QString &folder, const QString &source, Sources &sources);
+// A QML module's qmllint options as its build runs them (CMake's
+// `.rcc/qmllint/<target>.rsp`: one argument a line): its files, and the rest
+// (import paths, resources), the output's options left out.
+struct QmllintModule {
+    QStringList files;
+    QStringList options;
+};
+[[nodiscard]] QmllintModule qmllintModule(QByteArrayView responseFile);
+
 // Fills `finding`'s line, and that line as its fix leaves it.
 void describe(Finding &finding, Sources &sources);
 // clang-tidy's page for a check.

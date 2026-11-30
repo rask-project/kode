@@ -322,7 +322,9 @@ Guidance for AI agents working in this repository.
   toolchain), the user's `customLinters` (`Preferences.customLinters`,
   compiler-style output) replacing it for their syntax; `analyze()` (Edit >
   Analyze Project…, Apply Fixes…' Project scope): the project's files
-  (clang-tidy: `compile_commands.json`'s) linted several at a time, each
+  (clang-tidy: `compile_commands.json`'s; qmllint: each QML file with its
+  module's options from the build, CMake's `.rcc/qmllint/<target>.rsp`, as
+  `all_qmllint` runs it) linted several at a time, each
   output parsed on a worker into findings (`LintOutput`: `Finding`,
   `Sources`, a parser per linter), each once; `apply()` makes fixes in open
   documents (one undo step) or on disk, only in files as the analysis read

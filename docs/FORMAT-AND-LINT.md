@@ -706,7 +706,9 @@ by their patterns, the build folder and ⌘K's left-out folders aside), runs
 as many files at a time as the Mac has cores (`QProcess`, 5 minutes a
 file; clang-tidy's `--export-fixes` to a temporary file, the SDK passed to
 Homebrew's), parses each output on a worker, keeps the project's findings
-once each (a header's from every source including it), paths canonical
+once each (a header's from every source including it; qmllint with each
+module's import paths and resources from the build's response files, so
+its findings are the build's `all_qmllint`'s), paths canonical
 (`/var` is `/private/var`); `stop()`; `notes` (no compilation database, a
 linter that did not start). `apply()`: each file once — an open document
 edited (one undo step), else the file rewritten (`QSaveFile`) — only if

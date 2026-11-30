@@ -426,4 +426,42 @@ void TestLint::analyzesWithRealLinters()
     QVERIFY2(linters.notes().isEmpty(), qPrintable(linters.notes().join(u'\n')));
 }
 
+void TestLint::readsQmllintResponseFiles()
+{
+    const kode::lint::QmllintModule module{kode::lint::qmllintModule(
+        "--bare\n-I\n/b/qml\n--resource\n/b/a.qrc\n/p/Main.qml\n/p/Row.qml\n--json\n/b/out.json\n"
+    )};
+    QCOMPARE(module.files, (QStringList{u"/p/Main.qml"_s, u"/p/Row.qml"_s}));
+    QCOMPARE(module.options, (QStringList{u"--bare"_s, u"-I"_s, u"/b/qml"_s, u"--resource"_s, u"/b/a.qrc"_s}));
+}
+
+void TestLint::lintsQmlAsItsBuildDoes()
+{
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({u"/opt/Qt/6.12.0/macos/bin"_s});
+    kode::lint::Linters linters{servers};
+    const bool found{std::ranges::any_of(linters.tools(), [](const QVariant &tool) {
+        return tool.toMap().value(u"name"_s) == u"qmllint"_s && !tool.toMap().value(u"path"_s).toString().isEmpty();
+    })};
+    if (!found) {
+        QSKIP("qmllint not installed");
+    }
+    QTemporaryDir project;
+    const QString root{QFileInfo{project.path()}.canonicalFilePath()};
+    // A module only the build's options point to.
+    QVERIFY(write(project.filePath(u"modules/Shapes/qmldir"_s), "module Shapes\nBox 1.0 Box.qml\n"));
+    QVERIFY(write(project.filePath(u"modules/Shapes/Box.qml"_s), "import QtQuick\nRectangle {}\n"));
+    QVERIFY(write(project.filePath(u"Main.qml"_s), "import QtQuick\nimport Shapes\nItem { Box {} }\n"));
+    QVERIFY(write(project.filePath(u"build/CMakeCache.txt"_s), ""));
+    QVERIFY(
+        write(project.filePath(u"build/.rcc/qmllint/app.rsp"_s), u"-I\n%1/modules\n%1/Main.qml\n"_s.arg(root).toUtf8())
+    );
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(root)));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 60000);
+    const auto imports{std::ranges::count_if(linters.findings(), [](const Finding &finding) {
+        return finding.code == u"import"_s;
+    })};
+    QCOMPARE(imports, 0);
+}
+
 QTEST_MAIN(TestLint)

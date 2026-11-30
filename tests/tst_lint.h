@@ -22,4 +22,7 @@ private slots:
     void customLinterReplacesTheTable();
     // The real linters installed here (others skipped): each one's finding and fix.
     void analyzesWithRealLinters();
+    // A QML file linted with its module's options from the build (imports found).
+    void readsQmllintResponseFiles();
+    void lintsQmlAsItsBuildDoes();
 };

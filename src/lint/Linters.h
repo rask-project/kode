@@ -98,6 +98,8 @@ public:
     // A file to lint by plan `plan` (an analysis' linter).
     struct Job {
         QString file;
+        // qmllint's: the import paths and resources its build lints it with.
+        QStringList options;
         qsizetype plan{0};
     };
 
@@ -145,7 +147,7 @@ private:
     void finished(Run *run, quint64 generation);
     void parsed(quint64 generation, Parsed parsed);
     void fileDone();
-    [[nodiscard]] QStringList argumentsFor(const Plan &plan, const QString &file, const QString &temp) const;
+    [[nodiscard]] QStringList argumentsFor(const Plan &plan, const Job &job, const QString &temp) const;
     // The rest of `file`'s findings (and fixes there) moved by `edits`, made.
     void moveFindings(const QString &file, const QList<FileEdit> &edits);
     // Applies one file's changes; false when it changed since its analysis.

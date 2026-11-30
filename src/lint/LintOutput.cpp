@@ -285,6 +285,24 @@ QHash<QString, size_t> Sources::hashes() const
     return hashes;
 }
 
+QmllintModule qmllintModule(QByteArrayView responseFile)
+{
+    QmllintModule module;
+    const QStringList lines{QString::fromUtf8(responseFile).split(u'\n', Qt::SkipEmptyParts)};
+    for (qsizetype index{0}; index < lines.size(); ++index) {
+        const QString &line{lines.at(index)};
+        if (line == u"--json"_s) {
+            // Its output file follows.
+            ++index;
+        } else if (line.endsWith(u".qml"_s) && !line.startsWith(u'-')) {
+            module.files.append(line);
+        } else {
+            module.options.append(line);
+        }
+    }
+    return module;
+}
+
 void describe(Finding &finding, Sources &sources)
 {
     const QString &text{sources.text(finding.file)};

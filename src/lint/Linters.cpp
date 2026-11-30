@@ -9,6 +9,7 @@
 
 #include <QClipboard>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -201,18 +202,61 @@ QString applied(QString text, QList<FileEdit> edits)
 
 // The files to lint under `root`: the compilation database's for plan
 // `database` (-1: none), the rest by each plan's patterns.
+// qmllint's options for each QML file of the build's modules (as
+// `all_qmllint` runs them); for any other, `-I` the build and every module's
+// import paths.
+struct QmllintOptions {
+    QHash<QString, QStringList> byFile;
+    QStringList others;
+};
+
+QmllintOptions qmllintOptions(const QString &build)
+{
+    QmllintOptions options;
+    if (build.isEmpty()) {
+        return options;
+    }
+    options.others << u"-I"_s << build;
+    QDirIterator responses{build, {u"*.rsp"_s}, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories};
+    while (responses.hasNext()) {
+        const QFileInfo response{responses.nextFileInfo()};
+        // `<target>.rsp`; `_json` and `_module` are the same module's other runs.
+        if (response.dir().dirName() != u"qmllint"_s || response.baseName().endsWith(u"_json"_s) ||
+            response.baseName().endsWith(u"_module"_s)) {
+            continue;
+        }
+        QFile file{response.filePath()};
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QmllintModule module{qmllintModule(file.readAll())};
+        for (const QString &qml : module.files) {
+            options.byFile.insert(QFileInfo{qml}.canonicalFilePath(), module.options);
+        }
+        for (qsizetype index{0}; index + 1 < module.options.size(); ++index) {
+            const QString &path{module.options.at(index + 1)};
+            if (module.options.at(index) == u"-I"_s && !options.others.contains(path)) {
+                options.others << u"-I"_s << path;
+            }
+        }
+    }
+    return options;
+}
+
 QList<Linters::Job> jobsIn(
     const QString &root,
     const QString &build,
     const QString &compileDatabase,
     const QList<std::pair<QStringList, qsizetype>> &patterns,
-    qsizetype database
+    std::pair<qsizetype, qsizetype> special
 )
 {
+    const auto [database, qmllint]{special};
+    const QmllintOptions qml{qmllint >= 0 ? qmllintOptions(build) : QmllintOptions{}};
     QList<Linters::Job> jobs;
     if (database >= 0) {
         for (const QString &file : databaseFiles(compileDatabase, root, build)) {
-            jobs.append({.file = file, .plan = database});
+            jobs.append({.file = file, .options = {}, .plan = database});
         }
     }
     for (const QString &path : projectFiles(root)) {
@@ -222,9 +266,14 @@ QList<Linters::Job> jobsIn(
         const QString name{QFileInfo{path}.fileName()};
         const auto plan{std::ranges::find_if(patterns, [&name](const auto &each) { return matches(name, each.first); })
         };
-        if (plan != patterns.cend()) {
-            jobs.append({.file = path, .plan = plan->second});
+        if (plan == patterns.cend()) {
+            continue;
         }
+        jobs.append({
+            .file = path,
+            .options = plan->second == qmllint ? qml.byFile.value(path, qml.others) : QStringList{},
+            .plan = plan->second,
+        });
     }
     return jobs;
 }
@@ -460,24 +509,31 @@ bool Linters::analyze(const QUrl &folder)
     // The project's files are listed on a worker.
     QList<std::pair<QStringList, qsizetype>> patterns;
     qsizetype database{-1};
+    qsizetype qmllint{-1};
     for (qsizetype index{0}; index < m_plans.size(); ++index) {
-        if (outputOf(m_plans.at(index).tool) == Output::ClangTidy) {
+        const Output output{outputOf(m_plans.at(index).tool)};
+        if (output == Output::ClangTidy) {
             database = index;
-        } else {
-            patterns.append({m_plans.at(index).patterns, index});
+            continue;
         }
+        if (output == Output::Qmllint) {
+            qmllint = index;
+        }
+        patterns.append({m_plans.at(index).patterns, index});
     }
     QPromise<QList<Job>> promise;
     QFuture<QList<Job>> future{promise.future()};
-    QThreadPool::globalInstance()->start(
-        [promise = std::move(promise), root, build = m_build, compileDatabase = m_compileDatabase, patterns, database](
-        ) mutable {
-            promise.start();
-            QList<Job> jobs{jobsIn(root, build, compileDatabase, patterns, database)};
-            promise.addResult(std::move(jobs));
-            promise.finish();
-        }
-    );
+    QThreadPool::globalInstance()->start([promise = std::move(promise),
+                                          root,
+                                          build = m_build,
+                                          compileDatabase = m_compileDatabase,
+                                          patterns,
+                                          special = std::pair{database, qmllint}]() mutable {
+        promise.start();
+        QList<Job> jobs{jobsIn(root, build, compileDatabase, patterns, special)};
+        promise.addResult(std::move(jobs));
+        promise.finish();
+    });
     future.then(this, [this, generation = m_generation](QList<Job> jobs) { listed(generation, std::move(jobs)); });
     return true;
 }
@@ -513,7 +569,7 @@ void Linters::listed(quint64 generation, QList<Job> jobs)
     startNext();
 }
 
-QStringList Linters::argumentsFor(const Plan &plan, const QString &file, const QString &temp) const
+QStringList Linters::argumentsFor(const Plan &plan, const Job &job, const QString &temp) const
 {
     QStringList arguments;
     for (const QString &argument : plan.arguments) {
@@ -522,13 +578,10 @@ QStringList Linters::argumentsFor(const Plan &plan, const QString &file, const Q
                 arguments.append(u"--extra-arg=-isysroot"_s + m_sysroot);
             }
         } else if (argument == u"{imports}"_s) {
-            // qmllint finds the project's own QML modules in its build folder.
-            if (!m_build.isEmpty()) {
-                arguments << u"-I"_s << m_build;
-            }
+            arguments.append(job.options);
         } else {
             QString resolved{argument};
-            resolved.replace(u"{file}"_s, file);
+            resolved.replace(u"{file}"_s, job.file);
             resolved.replace(u"{build}"_s, m_compileDatabase);
             resolved.replace(u"{temp}"_s, temp);
             arguments.append(resolved);
@@ -565,7 +618,7 @@ void Linters::startNext()
             }
         });
         QTimer::singleShot(fileTimeoutMs, &process, [&process] { process.kill(); });
-        process.start(plan.program, argumentsFor(plan, run->job.file, temp));
+        process.start(plan.program, argumentsFor(plan, run->job, temp));
         process.closeWriteChannel();
         m_running.push_back(std::move(run));
     }
