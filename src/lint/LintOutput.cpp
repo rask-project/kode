@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <ranges>
 
 using namespace Qt::StringLiterals;
 
@@ -322,6 +323,23 @@ qsizetype Sources::fromLineColumn(const QString &file, qsizetype line, qsizetype
     return std::clamp(start + column - 1, start, std::max(start, end - 1));
 }
 
+qsizetype Sources::fromCharacter(const QString &file, qsizetype offset)
+{
+    const File &entry{this->file(file)};
+    if ((entry.format & CrLf) == 0U || entry.charLines.isEmpty()) {
+        return std::clamp(offset, qsizetype{0}, entry.text.size());
+    }
+    // Line i starts i characters later in the text with its '\r's.
+    const auto lines{std::views::iota(qsizetype{0}, entry.charLines.size())};
+    const auto after{std::ranges::upper_bound(lines, offset, {}, [&entry](qsizetype line) {
+        return entry.charLines.at(line) + line;
+    })};
+    const qsizetype next{after == lines.end() ? entry.charLines.size() : *after};
+    const qsizetype line{std::max(qsizetype{0}, next - 1)};
+    const qsizetype end{line + 1 < entry.charLines.size() ? entry.charLines.at(line + 1) - 1 : entry.text.size()};
+    return std::clamp(offset - line, entry.charLines.at(line), std::max(entry.charLines.at(line), end));
+}
+
 QHash<QString, size_t> Sources::hashes() const
 {
     QHash<QString, size_t> hashes;
@@ -482,6 +500,55 @@ QList<Finding> ruffFindings(QByteArrayView json, Sources &sources)
             });
         }
         findings.append(std::move(finding));
+    }
+    return findings;
+}
+
+QList<Finding> eslintFindings(QByteArrayView json, Sources &sources)
+{
+    QList<Finding> findings;
+    const QJsonArray results = QJsonDocument::fromJson(json.toByteArray()).array();
+    for (const auto &result : results) {
+        const QString path{result[u"filePath"_s].toString()};
+        const auto at{[&sources, &path](const QJsonValue &line, const QJsonValue &column) {
+            return sources.fromLineColumn(path, line.toInteger(1), column.toInteger(1));
+        }};
+        for (const auto &message : result[u"messages"_s].toArray()) {
+            const QString rule{message[u"ruleId"_s].toString()};
+            // Without a rule and not fatal (a parse error): a note, as "File ignored".
+            if (rule.isEmpty() && !message[u"fatal"_s].toBool()) {
+                continue;
+            }
+            const qsizetype start{at(message[u"line"_s], message[u"column"_s])};
+            Finding finding{
+                .file = path,
+                .message = message[u"message"_s].toString(),
+                .source = u"eslint"_s,
+                .code = rule,
+                // A plugin's rule ("react/jsx-key") has its page elsewhere.
+                .link = rule.isEmpty() || rule.contains(u'/') ? QString{}
+                                                              : u"https://eslint.org/docs/latest/rules/%1"_s.arg(rule),
+                .fix = {},
+                .lineText = {},
+                .fixedLine = {},
+                .line = 0,
+                .column = 0,
+                .start = start,
+                .end = message[u"endLine"_s].isDouble() ? at(message[u"endLine"_s], message[u"endColumn"_s]) : start,
+                .severity = message[u"severity"_s].toInteger() == 2 ? Finding::Error : Finding::Warning,
+            };
+            const QJsonArray range = message[u"fix"_s][u"range"_s].toArray();
+            if (range.size() == 2) {
+                const qsizetype from{sources.fromCharacter(path, range.at(0).toInteger())};
+                finding.fix.append({
+                    .file = path,
+                    .text = message[u"fix"_s][u"text"_s].toString(),
+                    .start = from,
+                    .count = sources.fromCharacter(path, range.at(1).toInteger()) - from,
+                });
+            }
+            findings.append(std::move(finding));
+        }
     }
     return findings;
 }

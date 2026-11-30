@@ -12,6 +12,8 @@ private slots:
     void readsClangTidysFixes();
     void readsQmllint();
     void readsRuff();
+    void readsEslint();
+    void prefersTheProjectsEslint();
     void readsShellcheck();
     void readsCompilerLines();
     void linksClangTidyChecks();

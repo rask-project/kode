@@ -73,6 +73,12 @@ constexpr std::array linuxInstalls{
              .any = "pipx install ruff"_L1},
     },
     LinuxInstall{
+        .name = "eslint"_L1,
+        .packages =
+            {.debian = {}, .fedora = {}, .arch = {}, .suse = {}, .alpine = {}, .any = "npm install --save-dev eslint"_L1
+            },
+    },
+    LinuxInstall{
         .name = "shellcheck"_L1,
         .packages =
             {.debian = "shellcheck"_L1,
@@ -642,7 +648,7 @@ void Linters::hostContextRead(const QString &key, const QList<remote::files::Ent
     const QString root{QUrl{key}.path()};
     context->build = newestWith(found, u"CMakeCache.txt"_s);
     context->compileDatabase = newestWith(found, u"compile_commands.json"_s);
-    context->plans = plans(context->compileDatabase, context->notes, context->destination);
+    context->plans = plans(root, context->compileDatabase, context->notes, context->destination);
     context->skipped.append(buildFoldersIn(found, root));
     const bool submodules{std::ranges::any_of(found, [&root](const remote::files::Entry &entry) {
         return entry.name == root + u"/.gitmodules"_s && entry.type != u"missing"_s;

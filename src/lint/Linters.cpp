@@ -331,7 +331,8 @@ void Linters::copyInstallCommand(qint32 index)
 }
 
 QList<Linters::Plan>
-Linters::plans(const QString &compileDatabase, QStringList &notes, const QString &destination) const
+Linters::plans(const QString &root, const QString &compileDatabase, QStringList &notes, const QString &destination)
+    const
 {
     // Where each program is: here, or as found on the host (a typed path as it is).
     const QHash<QString, QString> &found{destination.isEmpty() ? m_found : m_hostFound[destination]};
@@ -368,7 +369,13 @@ Linters::plans(const QString &compileDatabase, QStringList &notes, const QString
         const bool replaced{std::ranges::any_of(syntaxes, [&customSyntaxes](const QString &syntax) {
             return customSyntaxes.contains(syntax);
         })};
-        const QString program{found.value(QString{tool.name})};
+        // The project's own first (here; a host's is on its search path).
+        const QString local{
+            tool.local.isEmpty() || !destination.isEmpty() ? QString{} : QDir{root}.filePath(QString{tool.local})
+        };
+        const QString program{
+            !local.isEmpty() && QFileInfo{local}.isExecutable() ? local : found.value(QString{tool.name})
+        };
         if (replaced || program.isEmpty()) {
             continue;
         }
@@ -441,7 +448,7 @@ bool Linters::analyze(const QUrl &folder)
     m_total = 0;
     m_build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
     m_compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
-    m_plans = plans(m_compileDatabase, m_notes);
+    m_plans = plans(root, m_compileDatabase, m_notes);
     forget(root);
     if (m_plans.isEmpty()) {
         m_notes.append(tr("No linter found for this project's languages (Settings > Linters)"));
@@ -788,7 +795,7 @@ void Linters::lintFile(const QString &file)
         made.build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
         made.compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
         QStringList notes;
-        made.plans = plans(made.compileDatabase, notes);
+        made.plans = plans(root, made.compileDatabase, notes);
         made.skipped = submodules(root);
         made.skipped.append(buildFolders(root));
         context = m_contexts.insert(root, std::move(made));

@@ -184,6 +184,66 @@ void TestLint::readsRuff()
     QCOMPARE(findings.first().fixedLine, u"if x is None:"_s);
 }
 
+void TestLint::readsEslint()
+{
+    Sources sources;
+    // CRLF: ESLint's ranges count the '\r's, the editor's text has none.
+    sources.set(u"/p/a.js"_s, "var a = 1;\r\nvar b = 2\r\n");
+    const QByteArray json{R"([{"filePath": "/p/a.js", "messages": [
+        {"ruleId": "no-var", "severity": 2, "message": "Unexpected var.", "line": 2, "column": 1,
+         "endLine": 2, "endColumn": 10, "fix": {"range": [12, 15], "text": "let"}},
+        {"ruleId": "react/jsx-key", "severity": 1, "message": "Missing key.", "line": 1, "column": 5},
+        {"ruleId": null, "severity": 1, "message": "File ignored because of a matching ignore pattern."},
+        {"ruleId": null, "fatal": true, "severity": 2, "message": "Parsing error", "line": 1, "column": 1}
+    ]}])"};
+    const QList<Finding> findings{kode::lint::eslintFindings(json, sources)};
+    QCOMPARE(findings.size(), 3);
+    const Finding &noVar{findings.first()};
+    QCOMPARE(noVar.source, u"eslint"_s);
+    QCOMPARE(noVar.code, u"no-var"_s);
+    QCOMPARE(noVar.link, u"https://eslint.org/docs/latest/rules/no-var"_s);
+    QCOMPARE(noVar.severity, Finding::Error);
+    QCOMPARE(noVar.start, 11);
+    QCOMPARE(noVar.end, 20);
+    QCOMPARE(noVar.fix.size(), 1);
+    QCOMPARE(noVar.fix.first().start, 11);
+    QCOMPARE(noVar.fix.first().count, 3);
+    QCOMPARE(noVar.fix.first().text, u"let"_s);
+    QVERIFY(findings.at(1).link.isEmpty());
+    QCOMPARE(findings.at(1).severity, Finding::Warning);
+    QCOMPARE(findings.at(2).message, u"Parsing error"_s);
+}
+
+void TestLint::prefersTheProjectsEslint()
+{
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    // On the search path: says nothing. The project's own: "var" fixed to "let".
+    QVERIFY(write(bin.filePath(u"eslint"_s), "#!/bin/sh\necho '[]'\n", true));
+    QVERIFY(write(
+        project.filePath(u"node_modules/.bin/eslint"_s),
+        R"(#!/usr/bin/env python3
+import json, os, sys
+path = os.path.realpath(sys.argv[-1])
+print(json.dumps([{"filePath": path, "messages": [{"ruleId": "no-var", "severity": 2, "message": "Unexpected var.",
+    "line": 1, "column": 1, "endLine": 1, "endColumn": 4, "fix": {"range": [0, 3], "text": "let"}}]}]))
+)",
+        true
+    ));
+    QVERIFY(write(project.filePath(u"a.js"_s), "var a = 1;\n"));
+
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    // node_modules is not linted, the project's eslint is the one run.
+    QCOMPARE(linters.findings().size(), 1);
+    QCOMPARE(linters.findings().first().code, u"no-var"_s);
+    QCOMPARE(linters.apply({0}).made, 1);
+    QCOMPARE(read(project.filePath(u"a.js"_s)), QByteArray{"let a = 1;\n"});
+}
+
 void TestLint::readsShellcheck()
 {
     Sources sources;

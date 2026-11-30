@@ -25,13 +25,15 @@ enum class Output : quint8 {
     Qmllint,
     Ruff,
     Shellcheck,
+    Eslint,
     // Lines as compilers write them (a custom linter's).
     Compiler,
 };
 
 // A linter of the table: what it lints (KSyntaxHighlighting's names and
 // file patterns), its arguments ({file}, {build}, {temp}, {sysroot}), how
-// its output reads, how to install it.
+// its output reads, how to install it; `local`: where a project has its own
+// (preferred to the one on the search path).
 struct Tool {
     QLatin1StringView name;
     QLatin1StringView languages;
@@ -40,6 +42,7 @@ struct Tool {
     QLatin1StringView arguments;
     QLatin1StringView install;
     QLatin1StringView note;
+    QLatin1StringView local;
 };
 
 inline constexpr std::array toolTable{
@@ -52,6 +55,7 @@ inline constexpr std::array toolTable{
         .arguments = "-p {build} --quiet --export-fixes={temp} {sysroot} {file}"_L1,
         .install = "brew install llvm"_L1,
         .note = "Needs the project's compile_commands.json (CMake: CMAKE_EXPORT_COMPILE_COMMANDS)"_L1,
+        .local = {},
     },
     Tool{
         .name = "qmllint"_L1,
@@ -61,6 +65,7 @@ inline constexpr std::array toolTable{
         .arguments = "--json - {imports} {file}"_L1,
         .install = {},
         .note = "Comes with Qt: add Qt's bin folder to the search folders in Language Servers"_L1,
+        .local = {},
     },
     Tool{
         .name = "ruff"_L1,
@@ -70,6 +75,7 @@ inline constexpr std::array toolTable{
         .arguments = "check --output-format=json --no-cache {file}"_L1,
         .install = "brew install ruff"_L1,
         .note = {},
+        .local = {},
     },
     Tool{
         .name = "shellcheck"_L1,
@@ -79,6 +85,17 @@ inline constexpr std::array toolTable{
         .arguments = "-f json1 {file}"_L1,
         .install = "brew install shellcheck"_L1,
         .note = {},
+        .local = {},
+    },
+    Tool{
+        .name = "eslint"_L1,
+        .languages = "JavaScript, TypeScript"_L1,
+        .syntaxes = "JavaScript;JavaScript React (JSX);TypeScript;TypeScript React (TSX)"_L1,
+        .patterns = "*.js *.mjs *.cjs *.jsx *.ts *.mts *.cts *.tsx"_L1,
+        .arguments = "--format json {file}"_L1,
+        .install = "npm install --save-dev eslint"_L1,
+        .note = "The project's own (node_modules/.bin) first, with its configuration"_L1,
+        .local = "node_modules/.bin/eslint"_L1,
     },
 };
 

@@ -225,7 +225,8 @@ private:
     [[nodiscard]] QStringList folders() const;
     // The linters there are for (`destination`: a host's, as found there).
     [[nodiscard]] QList<Plan>
-    plans(const QString &compileDatabase, QStringList &notes, const QString &destination = {}) const;
+    plans(const QString &root, const QString &compileDatabase, QStringList &notes, const QString &destination = {})
+        const;
     [[nodiscard]] std::unique_ptr<Run> launch(Job job, Plan plan, const QString &compileDatabase);
     void runFinished(Run *run);
     // Its output read into findings (on a worker), then `then` here.

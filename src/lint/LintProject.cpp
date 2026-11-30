@@ -17,7 +17,8 @@ namespace kode::lint
 
 Output outputOf(qsizetype tool)
 {
-    static constexpr std::array outputs{Output::ClangTidy, Output::Qmllint, Output::Ruff, Output::Shellcheck};
+    static constexpr std::array
+        outputs{Output::ClangTidy, Output::Qmllint, Output::Ruff, Output::Shellcheck, Output::Eslint};
     return tool >= 0 && tool < qsizetype{outputs.size()} ? outputs.at(static_cast<std::size_t>(tool))
                                                          : Output::Compiler;
 }
@@ -137,6 +138,9 @@ Parsed parse(
         break;
     case Output::Shellcheck:
         findings = shellcheckFindings(bytes, folder, sources);
+        break;
+    case Output::Eslint:
+        findings = eslintFindings(bytes, sources);
         break;
     case Output::Compiler:
         findings = compilerFindings(bytes, folder, name, sources);

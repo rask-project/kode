@@ -328,6 +328,7 @@ the rest) and its output read by a parser of its own. From the survey
 | qmllint | QML | `--json - -I {build} {file}` | JSON: line, column, `charOffset`, `length`, `suggestions` | its suggestions' |
 | ruff | Python | `check --output-format=json {file}` | JSON: row, column (1-based, characters), `fix.edits`, `url` | yes (safe and unsafe) |
 | shellcheck | Bash, Zsh (sh) | `-f json1 {file}` | JSON: line, column, `fix.replacements` (`insertionPoint`, `precedence`) | yes |
+| eslint | JavaScript, TypeScript (and JSX, TSX) | `--format json {file}` (the project's `node_modules/.bin/eslint` first) | JSON: line, column (1-based, characters), `ruleId`, `fix.range` (characters as read, `\r` counted) | yes |
 | custom | the user's syntax | the user's | `file:line:column: severity: message [code]`, as compilers write | no |
 
 - `{build}`: the project's build folder with a `compile_commands.json`
@@ -412,7 +413,7 @@ linters (a syntax, a command with `{file}`); Detect Again.
 | F5 — Findings with their linter | ✅ |
 | F6 — Apply Fixes… | ✅ |
 | F7 — Server settings | ⬜ |
-| F8 — A second server for linting | ⬜ |
+| F8 — A second server for linting | replaced by F12 and eslint in the table |
 | F9 — The linters' table | ✅ |
 | F10 — Analyze Project | ✅ |
 | F11 — Analyzing on a host | ✅ |
@@ -422,8 +423,8 @@ Each ends with something usable and tested; none depends on a later one.
 
 ### Left to do
 
-The stages not started: F7 (server settings, only if needed), F8 (a second server for
-linting). And what the done ones left:
+The stage not started: F7 (server settings, only if needed). F8 is not
+done as planned (see its section). And what the done ones left:
 
 - [x] F2: a test of a language server's formatting dropped after an edit
   (`tst_format`'s `serverFormattingDroppedAfterAnEdit`, a stand-in server).
@@ -687,6 +688,18 @@ F7). A document gets a main server and linters: diagnostics merged by
 server (each replaces only its own), code actions asked of both and listed
 together. Formatting stays the table's.
 
+Not done as planned. F12 lints a file with the table's linter as it opens
+and after each save, its findings merged with the server's and offered by
+Quick Fix: ruff that way gives Python what `ruff server` would, except as you
+type; a second server per document would change `LanguageServers`
+throughout for that. ESLint went into the linters' table instead (section
+5b; the project's own `node_modules/.bin/eslint` first, its configuration
+found from the file's folder): Analyze Project, the file's lint and Apply
+Fixes, without F7. Tests (`tst_lint`): `readsEslint` (CRLF, a plugin's
+rule, a note skipped, a parse error kept), `prefersTheProjectsEslint`. A
+real eslint is not installed here (only stand-ins ran); a host's project
+uses the eslint on the host's search path, not its `node_modules`.
+
 ### F9 — The linters' table ✅
 
 Done: `src/lint/LintOutput` — `Finding` (file, range, severity, linter,
@@ -696,9 +709,10 @@ UTF-8 bytes or line and column; the hash of each file read), and the
 parsers: `clangTidyFindings()` (the YAML line by line: plain, '…' and "…"
 scalars, notes skipped, paths relative to `BuildDirectory`),
 `qmllintFindings()`, `ruffFindings()`, `shellcheckFindings()`,
+`eslintFindings()`,
 `compilerFindings()`; `clangTidyLink()`. `Linters` (owned by
 `OpenDocuments`, `linters`): the table (clang-tidy, qmllint, ruff,
-shellcheck; Homebrew's LLVM and Xcode's toolchain after the search path),
+shellcheck, eslint — the project's own in `node_modules/.bin` first; Homebrew's LLVM and Xcode's toolchain after the search path),
 `customLinters` (`Preferences.customLinters`) replacing the table for
 their syntax (their files by the syntax's extensions). Settings > Linters.
 Tests (`tst_lint`): each parser on the survey's outputs, a fix over a

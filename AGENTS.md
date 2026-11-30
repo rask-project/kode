@@ -348,7 +348,8 @@ Guidance for AI agents working in this repository.
   another (Myers by lines, bounded, narrowed to characters).
 - `src/lint/` — linting the project (`docs/FORMAT-AND-LINT.md`, section
   5b): `Linters` (owned by `OpenDocuments`, exposed as `linters`): a table
-  of each language's linter (clang-tidy, qmllint, ruff, shellcheck) found
+  of each language's linter (clang-tidy, qmllint, ruff, shellcheck, eslint —
+  the project's `node_modules/.bin/eslint` first) found
   on `LanguageServers::searchPath()` (then Homebrew's LLVM, Xcode's
   toolchain), the user's `customLinters` (`Preferences.customLinters`,
   compiler-style output) replacing it for their syntax; `analyze()` (Edit >

@@ -79,6 +79,8 @@ public:
     [[nodiscard]] qsizetype fromByte(const QString &file, qsizetype offset);
     // The character at a 1-based line and column (in characters).
     [[nodiscard]] qsizetype fromLineColumn(const QString &file, qsizetype line, qsizetype column);
+    // The character at an offset in the file's characters as read (its '\r's counted, not a byte order mark).
+    [[nodiscard]] qsizetype fromCharacter(const QString &file, qsizetype offset);
     // Each file read so far and a hash of its text (UTF-8): a fix is made
     // only on a file still as it was.
     [[nodiscard]] QHash<QString, size_t> hashes() const;
@@ -109,6 +111,8 @@ private:
 [[nodiscard]] QList<Finding> qmllintFindings(QByteArrayView json, Sources &sources);
 // ruff check --output-format=json.
 [[nodiscard]] QList<Finding> ruffFindings(QByteArrayView json, Sources &sources);
+// eslint --format json.
+[[nodiscard]] QList<Finding> eslintFindings(QByteArrayView json, Sources &sources);
 // shellcheck -f json1; its file names relative to `folder`.
 [[nodiscard]] QList<Finding> shellcheckFindings(QByteArrayView json, const QString &folder, Sources &sources);
 // Lines as compilers write them: "file:line[:column]: severity: message [code]",
