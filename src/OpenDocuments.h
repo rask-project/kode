@@ -3,6 +3,7 @@
 #include "Document.h"
 #include "Formatters.h"
 #include "LanguageServers.h"
+#include "Linters.h"
 
 #include <QObject>
 #include <QUrl>
@@ -32,6 +33,7 @@ class OpenDocuments : public QObject
     Q_PROPERTY(kode::lsp::LanguageServers *languageServers READ languageServers CONSTANT)
     // Their formatters: what was found, and formatting one.
     Q_PROPERTY(kode::format::Formatters *formatters READ formatters CONSTANT)
+    Q_PROPERTY(kode::lint::Linters *linters READ linters CONSTANT)
 public:
     explicit OpenDocuments(QObject *parent = nullptr);
     ~OpenDocuments() override;
@@ -76,6 +78,7 @@ public:
     Q_INVOKABLE [[nodiscard]] static QString recentLocation(const QUrl &url);
     [[nodiscard]] lsp::LanguageServers *languageServers() noexcept { return &m_languageServers; }
     [[nodiscard]] format::Formatters *formatters() noexcept { return &m_formatters; }
+    [[nodiscard]] lint::Linters *linters() noexcept { return &m_linters; }
     // Where the symbol at `position` of `document` is defined: the language
     // server answers with locationsFound(ticket); 0: none to ask.
     Q_INVOKABLE qint32 findDefinition(kode::Document *document, qint64 position);
@@ -112,6 +115,7 @@ private:
     std::vector<Pointer> m_documents;
     lsp::LanguageServers m_languageServers;
     format::Formatters m_formatters{m_languageServers};
+    lint::Linters m_linters{m_languageServers};
 };
 
 } // namespace kode

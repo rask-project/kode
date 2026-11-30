@@ -39,6 +39,7 @@ const QString languageServerFoldersKey{QStringLiteral("languageServers/folders")
 const QString clangdThreadsKey{QStringLiteral("languageServers/clangdThreads")};
 const QString customLanguageServersKey{QStringLiteral("languageServers/custom")};
 const QString customFormattersKey{QStringLiteral("formatters/custom")};
+const QString customLintersKey{QStringLiteral("linters/custom")};
 const QString remoteHostsKey{QStringLiteral("remote/hosts")};
 const QString remoteServerFoldersKey{QStringLiteral("remote/serverFolders")};
 const QString remoteIdentitiesKey{QStringLiteral("remote/identities")};
@@ -355,6 +356,37 @@ void Preferences::removeCustomFormatter(qint32 index)
     if (index >= 0 && index < formatters.size()) {
         formatters.removeAt(index);
         store(customFormattersKey, formatters);
+    }
+}
+
+QVariantList Preferences::customLinters()
+{
+    return QSettings().value(customLintersKey).toList();
+}
+
+bool Preferences::addCustomLinter(const QString &syntax, const QString &command)
+{
+    if (syntax.isEmpty() || command.trimmed().isEmpty()) {
+        return false;
+    }
+    QVariantList linters(customLinters());
+    linters.removeIf([&syntax](const QVariant &item) {
+        return item.toMap().value(QStringLiteral("syntax")).toString() == syntax;
+    });
+    linters.append(QVariantMap{
+        {QStringLiteral("syntax"), syntax},
+        {QStringLiteral("command"), command.trimmed()},
+    });
+    store(customLintersKey, linters);
+    return true;
+}
+
+void Preferences::removeCustomLinter(qint32 index)
+{
+    QVariantList linters(customLinters());
+    if (index >= 0 && index < linters.size()) {
+        linters.removeAt(index);
+        store(customLintersKey, linters);
     }
 }
 

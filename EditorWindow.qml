@@ -291,8 +291,18 @@ ApplicationWindow {
         id: applyFixes
 
         document: root.activeDocument
+        folder: root.folder
         behind: content
-        onPlaceChosen: position => root.activeView.showPosition(position)
+        onPlaceChosen: (file, line, column, position) => {
+            if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
+                root.activeView.showPosition(position);
+            else
+                root.activeView.goToLocation({
+                    file: file,
+                    line: line,
+                    column: column
+                });
+        }
     }
 
     // ⌘K: a file of the window's folder, found by name.
@@ -734,7 +744,15 @@ ApplicationWindow {
                     text: qsTr("Apply Fixes…")
                     enabled: (root.editor?.document?.languageServer ?? "") !== ""
                     shortcut: "Alt+Shift+Return"
-                    onTriggered: applyFixes.open()
+                    onTriggered: applyFixes.showDocument()
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: qsTr("Analyze Project…")
+                    // Its folder's files, by each language's linter (Settings > Linters).
+                    enabled: root.folder.toString().startsWith("file:")
+                    onTriggered: applyFixes.analyze()
                 }
             }
             MenuSeparator {}

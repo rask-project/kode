@@ -1,0 +1,25 @@
+#pragma once
+
+#include <QObject>
+
+// Each linter's output read into findings with their fixes; Analyze Project
+// with stand-in linters: what is linted, applying across files, a file
+// changed since left.
+class TestLint : public QObject
+{
+    Q_OBJECT
+private slots:
+    void readsClangTidysFixes();
+    void readsQmllint();
+    void readsRuff();
+    void readsShellcheck();
+    void readsCompilerLines();
+    void linksClangTidyChecks();
+    void analyzesAProject();
+    void headerFindingCountsOnce();
+    void appliesAcrossFiles();
+    void leavesAFileChangedSince();
+    void customLinterReplacesTheTable();
+    // The real linters installed here (others skipped): each one's finding and fix.
+    void analyzesWithRealLinters();
+};

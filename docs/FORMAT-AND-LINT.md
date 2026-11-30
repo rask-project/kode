@@ -300,6 +300,69 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
   considers slow (`FastCheckFilter` in `.clangd`). The whole project with
   every check is `run-clang-tidy`'s: see Later.
 
+## 5b. Linting the project
+
+The language servers lint the open documents. Analyze Project runs each
+language's linter over **every file of the project** instead, and its
+findings fill the same Apply Fixes… sheet, across files.
+
+### The linters' table
+
+As the formatters': by syntax, found on the search path, each with its
+install command, the user's own replacing the table's for their syntax.
+Each one is run per file (progress, parallel runs, a slow file not holding
+the rest) and its output read by a parser of its own. From the survey
+(F9's start):
+
+| Linter | Languages | Command | Output | Fixes |
+|---|---|---|---|---|
+| clang-tidy | C, C++, Objective-C | `-p {build} --quiet --export-fixes={temp} {file}` | `--export-fixes` YAML: UTF-8 byte offsets, a fix's replacements in several files (a header and its source) | yes |
+| qmllint | QML | `--json - -I {build} {file}` | JSON: line, column, `charOffset`, `length`, `suggestions` | its suggestions' |
+| ruff | Python | `check --output-format=json {file}` | JSON: row, column (1-based, characters), `fix.edits`, `url` | yes (safe and unsafe) |
+| shellcheck | Bash, Zsh (sh) | `-f json1 {file}` | JSON: line, column, `fix.replacements` (`insertionPoint`, `precedence`) | yes |
+| custom | the user's syntax | the user's | `file:line:column: severity: message [code]`, as compilers write | no |
+
+- `{build}`: the project's build folder with a `compile_commands.json`
+  (clang-tidy) or a `CMakeCache.txt` (qmllint's `-I`: its QML modules), as
+  clangd and qmlls get them. `{temp}`: a temporary file Kode reads after.
+- clang-tidy lints the files of `compile_commands.json` under the project
+  (each translation unit once); its findings in headers come once per
+  source including them: kept once (file, offset, check).
+- The other linters lint the project's files of their syntaxes, listed as
+  ⌘K lists them (`.git`, `build`, `node_modules`… left out).
+- The checks are each tool's configuration (`.clang-tidy`, `ruff.toml`,
+  `.qmllint.ini`, `.shellcheckrc`), found by the tool from the file's folder.
+- biome's JSON reporter is experimental and gives no fixes: not in the
+  table (a custom linter can run it).
+
+### Running
+
+- Edit > Analyze Project (and the sheet's **Analyze** button): every
+  linter found, as many files at a time as the Mac has cores; the sheet
+  shows the files done of all, and **Stop**. Findings arrive as each file
+  ends. Nothing runs by itself: a large project takes minutes.
+- A finding: its file, range (characters, from the file as the linter read
+  it), severity, linter, check, link, message and fixes (each a list of
+  file edits). The text each file had is remembered (its hash): a fix is
+  made only on a file still as it was; one edited since is counted and
+  left (analyze again).
+
+### In Apply Fixes…
+
+- A scope at the top: **This File** (the document's problems, as F6) and
+  **Project** (the analysis'). The project's: grouped by check across
+  files, each finding with its file and line; those without a fix listed
+  too, without a checkbox (a click opens the place).
+- Applying: an open document is edited (one undo step per file); a file
+  not open is written on disk as Kode saves (its encoding and line ending
+  kept). The findings fixed leave the list.
+
+### Settings > Linters
+
+As Settings > Formatters: each linter found (its path) or its install
+command (press and hold to copy), its note (qmllint comes with Qt); custom
+linters (a syntax, a command with `{file}`); Detect Again.
+
 ---
 
 ## 6. Remote
@@ -341,12 +404,15 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 | F6 — Apply Fixes… | ✅ |
 | F7 — Server settings | ⬜ |
 | F8 — A second server for linting | ⬜ |
+| F9 — The linters' table | ✅ |
+| F10 — Analyze Project | ✅ |
+| F11 — Analyzing on a host | ⬜ |
 
 Each ends with something usable and tested; none depends on a later one.
 
 ### Left to do
 
-The stages not started: F7 (server settings, only if needed), F8 (a second server for
+The stages not started: F11 (analyzing on a host), F7 (server settings, only if needed), F8 (a second server for
 linting). And what the done ones left:
 
 - [ ] F2: a test of a language server's formatting dropped after an edit
@@ -369,6 +435,13 @@ linting). And what the done ones left:
   not tested — and a host's document through the stand-in host.
 - [ ] F6: a fix that is only a server `command` is not listed (Quick Fix,
   ⌥↩, makes it alone).
+- [ ] F10: Analyze Project tried by hand in the app (the sheet's Project
+  scope has no automated test).
+- [ ] F10: a file that is not UTF-8, or has CRLF line endings while open
+  (the editor keeps '\n'), is left as "changed since the analysis".
+- [ ] F10: qmllint's suggestions as fixes: none came in the survey's
+  warnings; the parser takes a suggestion's `charOffset`/`replacement`
+  (to check against one that has them).
 - [ ] Untitled documents are not formatted on save (the save panel comes
   first): format after it, or leave it so.
 
@@ -592,14 +665,84 @@ F7). A document gets a main server and linters: diagnostics merged by
 server (each replaces only its own), code actions asked of both and listed
 together. Formatting stays the table's.
 
+### F9 — The linters' table ✅
+
+Done: `src/lint/LintOutput` — `Finding` (file, range, severity, linter,
+check, link, its fix as `FileEdit`s in any file, its line before and after
+the fix: `describe()`), `Sources` (a file's text read once, positions from
+UTF-8 bytes or line and column; the hash of each file read), and the
+parsers: `clangTidyFindings()` (the YAML line by line: plain, '…' and "…"
+scalars, notes skipped, paths relative to `BuildDirectory`),
+`qmllintFindings()`, `ruffFindings()`, `shellcheckFindings()`,
+`compilerFindings()`; `clangTidyLink()`. `Linters` (owned by
+`OpenDocuments`, `linters`): the table (clang-tidy, qmllint, ruff,
+shellcheck; Homebrew's LLVM and Xcode's toolchain after the search path),
+`customLinters` (`Preferences.customLinters`) replacing the table for
+their syntax (their files by the syntax's extensions). Settings > Linters.
+Tests (`tst_lint`): each parser on the survey's outputs, a fix over a
+header and its source, byte offsets after a non-ASCII character,
+shellcheck's insertions, compiler lines with and without a column, the
+checks' links; a custom linter replacing ruff.
+
+Planned:
+
+`src/lint/`: `Linters` (owned by `OpenDocuments`, exposed as `linters`:
+the table, each found on the search path, the user's `customLinters`
+(`Preferences.customLinters`)), the parsers (`LintOutput`: clang-tidy's
+YAML, qmllint's, ruff's and shellcheck's JSON, compiler-style lines) into
+findings with their fixes in characters. Settings > Linters.
+
+**Tests** (`tst_lint`): each parser on the survey's outputs (a fix over a
+header and its source; UTF-8 byte offsets after a non-ASCII character;
+shellcheck's insertion points; a compiler-style line with and without a
+column); the table found on a search path; a custom linter replacing the
+table's.
+
+### F10 — Analyze Project ✅
+
+Done: `Linters::analyze()` lists the project on a worker (clang-tidy:
+the compilation database's sources under the project, once each; the rest
+by their patterns, the build folder and ⌘K's left-out folders aside), runs
+as many files at a time as the Mac has cores (`QProcess`, 5 minutes a
+file; clang-tidy's `--export-fixes` to a temporary file, the SDK passed to
+Homebrew's), parses each output on a worker, keeps the project's findings
+once each (a header's from every source including it), paths canonical
+(`/var` is `/private/var`); `stop()`; `notes` (no compilation database, a
+linter that did not start). `apply()`: each file once — an open document
+edited (one undo step), else the file rewritten (`QSaveFile`) — only if
+it is as the analysis read it (its hash); the findings fixed leave, the
+rest in those files move with the edits. `Fixes`' `project` scope: every
+finding by check (those without a fix listed, not chosen), overlaps
+counted across files, `leftOut`. `ApplyFixes.qml`: This File / Project,
+Analyze / Stop and the progress, each finding's file and line (a click
+opens it there). Edit > Analyze Project…. Tests: a project's files linted
+once (the build folder and other languages aside); a header's finding
+once over two sources; fixes in an open document (one undo step) and on
+disk; a file changed since left and counted; with the real linters
+installed, each one's finding (and fix).
+
+Planned:
+
+Running the linters over the project's files (parallel, progress, Stop),
+findings by file; Apply Fixes…'s Project scope; applying to open documents
+(one undo step each) and to files on disk; a file changed since its
+analysis left. Edit > Analyze Project.
+
+**Tests:** a project with stand-in linters: every file linted once, the
+build folder left out; clang-tidy's header finding once; fixes in two
+files made, one open (one undo step) and one on disk (its encoding kept);
+a file edited since left and counted; Stop.
+
+### F11 — Analyzing on a host
+
+The project's files listed on the host (`search/files`), the linters
+found there (`process/which`) and run through `RemoteProcess`; clang-tidy's
+`{temp}` read back with `fs/read`; fixes written through `remote::files`.
+
 ---
 
 ## 8. Later (not planned now)
 
-- **Linting the whole project**: `run-clang-tidy -export-fixes`, ruff,
-  ESLint on every file, in a Problems list per file; their fixes through
-  the same sheet. On a host, it needs the task service of
-  `docs/REMOTE.md`'s Later list.
 - Formatting on type (`textDocument/onTypeFormatting`) and on paste.
 - Organize Imports (`source.organizeImports`) as an item of its own.
 

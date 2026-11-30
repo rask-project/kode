@@ -5,9 +5,11 @@
 #include "Protocol.h"
 #include "TextBuffer.h"
 
+#include <QDir>
 #include <QHash>
 
 #include <algorithm>
+#include <tuple>
 
 using namespace Qt::StringLiterals;
 
@@ -68,6 +70,18 @@ QHash<QUrl, QJsonArray> editsByFile(const QJsonObject &edit)
 
 } // namespace
 
+QList<Fixes::Span> Fixes::spansOf(const Item &item)
+{
+    QList<Span> spans;
+    for (const TextDocument::Change &change : item.changes) {
+        spans.append({.file = {}, .start = change.range.position, .end = change.range.position + change.range.count});
+    }
+    for (const lint::FileEdit &edit : item.edits) {
+        spans.append({.file = edit.file, .start = edit.start, .end = edit.start + edit.count});
+    }
+    return spans;
+}
+
 Fixes::Fixes(QObject *parent) : QAbstractListModel(parent) {}
 
 qint32 Fixes::rowCount(const QModelIndex &parent) const
@@ -84,9 +98,10 @@ QVariant Fixes::data(const QModelIndex &index, qint32 role) const
     const Group &group{m_groups.at(row.group)};
     if (row.item < 0) {
         const auto on{std::ranges::count_if(group.items, [this](qint32 item) { return m_checked.at(item); })};
-        const Qt::CheckState state{
-            on == 0 ? Qt::Unchecked : (on == group.items.size() ? Qt::Checked : Qt::PartiallyChecked)
-        };
+        const auto fixable{std::ranges::count_if(group.items, [this](qint32 item) {
+            return m_items.at(item).fixable();
+        })};
+        const Qt::CheckState state{on == 0 ? Qt::Unchecked : (on == fixable ? Qt::Checked : Qt::PartiallyChecked)};
         switch (role) {
         case IsGroupRole:
             return true;
@@ -98,6 +113,8 @@ QVariant Fixes::data(const QModelIndex &index, qint32 role) const
             return static_cast<qint32>(group.items.size());
         case CheckedRole:
             return static_cast<qint32>(state);
+        case FixableRole:
+            return fixable > 0;
         default:
             return {};
         }
@@ -114,6 +131,17 @@ QVariant Fixes::data(const QModelIndex &index, qint32 role) const
         return 1;
     case CheckedRole:
         return static_cast<qint32>(m_checked.at(row.item) ? Qt::Checked : Qt::Unchecked);
+    case FixableRole:
+        return item.fixable();
+    case ColumnRole:
+        return item.column;
+    case FileRole:
+        return m_linters != nullptr && !item.file.isEmpty()
+                   ? QDir{m_linters->folder().toLocalFile()}.relativeFilePath(item.file)
+                   : QString{};
+    case FileUrlRole:
+        return item.file.isEmpty() ? (m_document != nullptr ? m_document->fileUrl() : QUrl{})
+                                   : QUrl::fromLocalFile(item.file);
     case LineRole:
         return item.line;
     case BeforeRole:
@@ -139,6 +167,10 @@ QHash<qint32, QByteArray> Fixes::roleNames() const
         {BeforeRole, "before"},
         {AfterRole, "after"},
         {PositionRole, "position"},
+        {ColumnRole, "column"},
+        {FileRole, "file"},
+        {FileUrlRole, "fileUrl"},
+        {FixableRole, "fixable"},
     };
 }
 
@@ -189,6 +221,43 @@ void Fixes::setActive(bool active)
     }
 }
 
+qint32 Fixes::fixCount() const
+{
+    return static_cast<qint32>(std::ranges::count_if(m_items, &Item::fixable));
+}
+
+void Fixes::setLinters(lint::Linters *linters)
+{
+    if (linters == m_linters) {
+        return;
+    }
+    if (m_linters != nullptr) {
+        disconnect(m_linters, nullptr, this, nullptr);
+    }
+    m_linters = linters;
+    if (m_linters != nullptr) {
+        connect(m_linters, &lint::Linters::findingsChanged, this, [this] {
+            if (active() && project()) {
+                reload();
+            }
+        });
+    }
+    emit lintersChanged();
+}
+
+void Fixes::setProject(bool project)
+{
+    if (project == this->project()) {
+        return;
+    }
+    m_flags = project ? (m_flags | Project) : (m_flags & ~Project);
+    m_leftOut = 0;
+    emit projectChanged();
+    if (active()) {
+        reload();
+    }
+}
+
 qint32 Fixes::selectedCount() const
 {
     return static_cast<qint32>(std::ranges::count(m_checked, true));
@@ -198,6 +267,10 @@ void Fixes::reload()
 {
     ++m_request;
     setLoading(false);
+    if (project()) {
+        readProject();
+        return;
+    }
     if (m_document == nullptr) {
         setItems({});
         return;
@@ -238,13 +311,43 @@ void Fixes::readInline()
             .title = plainMessage(diagnostic.message),
             .before = {},
             .after = {},
+            .file = {},
             .changes = diagnostic.fixes.first().changes,
+            .edits = {},
             .elsewhere = {},
             .position = diagnostic.start,
             .line = 0,
+            .column = 0,
+            .finding = -1,
         };
         describe(item);
         items.append(std::move(item));
+    }
+    setItems(std::move(items));
+}
+
+void Fixes::readProject()
+{
+    QList<Item> items;
+    const QList<lint::Finding> &findings{m_linters != nullptr ? m_linters->findings() : QList<lint::Finding>{}};
+    items.reserve(findings.size());
+    for (qsizetype index{0}; index < findings.size(); ++index) {
+        const lint::Finding &finding{findings.at(index)};
+        items.append({
+            .code = finding.code,
+            .source = finding.source,
+            .title = finding.message.section(u'\n', 0, 0),
+            .before = finding.lineText,
+            .after = finding.fix.isEmpty() ? finding.lineText : finding.fixedLine,
+            .file = finding.file,
+            .changes = {},
+            .edits = finding.fix,
+            .elsewhere = {},
+            .position = finding.start,
+            .line = finding.line,
+            .column = finding.column,
+            .finding = index,
+        });
     }
     setItems(std::move(items));
 }
@@ -279,10 +382,14 @@ void Fixes::serverFixes(const QUrl &uri, const QJsonArray &actions)
             .title = fixAll ? action[u"title"_s].toString() : plainMessage(diagnostic[u"message"_s].toString()),
             .before = {},
             .after = {},
+            .file = {},
             .changes = changes,
+            .edits = {},
             .elsewhere = elsewhere.isEmpty() ? QJsonObject{} : QJsonObject{{u"changes"_s, elsewhere}},
             .position = changes.isEmpty() ? 0 : changes.first().range.position,
             .line = 0,
+            .column = 0,
+            .finding = -1,
         };
         describe(item);
         items.append(std::move(item));
@@ -312,7 +419,9 @@ void Fixes::describe(Item &item) const
 
 void Fixes::setItems(QList<Item> items)
 {
-    std::ranges::stable_sort(items, {}, &Item::position);
+    std::ranges::stable_sort(items, [](const Item &one, const Item &other) {
+        return std::tie(one.file, one.position) < std::tie(other.file, other.position);
+    });
     beginResetModel();
     m_items = std::move(items);
     m_checked.clear();
@@ -328,7 +437,7 @@ void Fixes::setItems(QList<Item> items)
             m_groups.append({.code = name, .source = item.source, .items = {}});
         }
         m_groups[*group].items.append(index);
-        m_checked.append(!m_off.contains(name));
+        m_checked.append(item.fixable() && !m_off.contains(name));
     }
     for (qint32 group{0}; group < m_groups.size(); ++group) {
         m_rows.append({.group = group, .item = -1});
@@ -348,11 +457,16 @@ void Fixes::toggle(qint32 row)
     const Row &chosen{m_rows.at(row)};
     const Group &group{m_groups.at(chosen.group)};
     if (chosen.item >= 0) {
+        if (!m_items.at(chosen.item).fixable()) {
+            return;
+        }
         m_checked[chosen.item] = !m_checked.at(chosen.item);
     } else {
-        const bool all{std::ranges::all_of(group.items, [this](qint32 item) { return m_checked.at(item); })};
+        const bool all{std::ranges::all_of(group.items, [this](qint32 item) {
+            return m_checked.at(item) || !m_items.at(item).fixable();
+        })};
         for (const qint32 item : group.items) {
-            m_checked[item] = !all;
+            m_checked[item] = !all && m_items.at(item).fixable();
         }
         if (all) {
             m_off.insert(group.code);
@@ -370,32 +484,30 @@ void Fixes::toggle(qint32 row)
 Fixes::Taken Fixes::taken() const
 {
     Taken taken;
-    // Disjoint, sorted by start: so are their ends.
-    QList<std::pair<qsizetype, qsizetype>> spans;
+    // By file (the document's: ""), disjoint and sorted by start: so are their ends.
+    QHash<QString, QList<std::pair<qsizetype, qsizetype>>> spans;
     for (qint32 index{0}; index < m_items.size(); ++index) {
         if (!m_checked.at(index)) {
             continue;
         }
-        const QList<TextDocument::Change> &changes{m_items.at(index).changes};
+        const QList<Span> mine{spansOf(m_items.at(index))};
         // Touching counts: two insertions at one place have no order.
-        const bool overlaps{std::ranges::any_of(changes, [&spans](const TextDocument::Change &change) {
-            const qsizetype end{change.range.position + change.range.count};
-            const auto after{std::ranges::lower_bound(spans, change.range.position, {}, [](const auto &span) {
-                return span.second;
+        const bool overlaps{std::ranges::any_of(mine, [&spans](const Span &span) {
+            const QList<std::pair<qsizetype, qsizetype>> &taken{spans[span.file]};
+            const auto after{std::ranges::lower_bound(taken, span.start, {}, [](const auto &each) {
+                return each.second;
             })};
-            return after != spans.end() && after->first <= end;
+            return after != taken.end() && after->first <= span.end;
         })};
         if (overlaps) {
             ++taken.left;
             continue;
         }
         taken.items.append(index);
-        for (const TextDocument::Change &change : changes) {
-            const std::pair<qsizetype, qsizetype> span{
-                change.range.position,
-                change.range.position + change.range.count
-            };
-            spans.insert(std::ranges::lower_bound(spans, span), span);
+        for (const Span &span : mine) {
+            QList<std::pair<qsizetype, qsizetype>> &file{spans[span.file]};
+            const std::pair<qsizetype, qsizetype> range{span.start, span.end};
+            file.insert(std::ranges::lower_bound(file, range), range);
         }
     }
     return taken;
@@ -403,6 +515,10 @@ Fixes::Taken Fixes::taken() const
 
 void Fixes::apply()
 {
+    if (project()) {
+        applyProject();
+        return;
+    }
     if (m_document == nullptr) {
         return;
     }
@@ -424,6 +540,23 @@ void Fixes::apply()
     ++m_request;
     setItems({});
     setLoading(!changes.isEmpty() && active());
+}
+
+void Fixes::applyProject()
+{
+    if (m_linters == nullptr) {
+        return;
+    }
+    const Taken chosen{taken()};
+    QList<qsizetype> findings;
+    findings.reserve(chosen.items.size());
+    std::ranges::transform(chosen.items, std::back_inserter(findings), [this](qint32 index) {
+        return m_items.at(index).finding;
+    });
+    // The analysis tells the list again (findingsChanged): the fixed ones gone.
+    const lint::Linters::Applied applied{m_linters->apply(findings)};
+    m_leftOut = static_cast<qint32>(applied.left);
+    emit selectionChanged();
 }
 
 void Fixes::selectionMade()

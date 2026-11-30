@@ -309,6 +309,18 @@ Guidance for AI agents working in this repository.
   one undo step; dropped when the text changes meanwhile; stdout ignored on
   a nonzero exit). `TextDiff`: `textDiff()`, the changes from one text to
   another (Myers by lines, bounded, narrowed to characters).
+- `src/lint/` — linting the project (`docs/FORMAT-AND-LINT.md`, section
+  5b): `Linters` (owned by `OpenDocuments`, exposed as `linters`): a table
+  of each language's linter (clang-tidy, qmllint, ruff, shellcheck) found
+  on `LanguageServers::searchPath()` (then Homebrew's LLVM, Xcode's
+  toolchain), the user's `customLinters` (`Preferences.customLinters`,
+  compiler-style output) replacing it for their syntax; `analyze()` (Edit >
+  Analyze Project…, Apply Fixes…' Project scope): the project's files
+  (clang-tidy: `compile_commands.json`'s) linted several at a time, each
+  output parsed on a worker into findings (`LintOutput`: `Finding`,
+  `Sources`, a parser per linter), each once; `apply()` makes fixes in open
+  documents (one undo step) or on disk, only in files as the analysis read
+  them. Settings > Linters.
 - `remote/` — `kode-remote`, the agent Kode runs on a host over SSH
   (`docs/REMOTE.md`: the plan, its stages marked as done). C++23, POSIX and
   yyjson (`external/yyjson`, a submodule), no Qt, `-fno-exceptions`;
@@ -614,7 +626,8 @@ Guidance for AI agents working in this repository.
 - `tests/` — QtTest (`tst_document`, `tst_textbuffer` with randomized edits
   against a `QString`, `tst_editorview`, `tst_syntaxhighlighter` with
   randomized edits against highlighting from scratch, `tst_matching`, `tst_textsearch`, `tst_indentation`, `tst_commenting`, `tst_wrapindex`, `tst_folding`,
-  `tst_preferences`, `tst_filetree`, `tst_format` (`TextDiff` randomized,
+  `tst_preferences`, `tst_filetree`, `tst_lint` (each linter's output read, Analyze Project with stand-in
+  linters and the real ones installed), `tst_format` (`TextDiff` randomized,
   `Formatters` with stand-in formatters, the project's configuration
   choosing, clang-format's style and range when installed), `tst_lsp` (framing, diagnostics
   following edits, semantic tokens (clangd's legend, decoding, deltas,

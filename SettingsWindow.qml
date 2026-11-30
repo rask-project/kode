@@ -107,6 +107,10 @@ Window {
                 iconSource: Qt.resolvedUrl("assets/settings/formatters.svg")
             },
             {
+                title: qsTr("Linters"),
+                iconSource: Qt.resolvedUrl("assets/settings/linters.svg")
+            },
+            {
                 title: qsTr("Remote"),
                 iconSource: Qt.resolvedUrl("assets/settings/remote.svg")
             },
@@ -839,6 +843,159 @@ Window {
                     function add() {
                         if (Preferences.addCustomFormatter(customFormatterSyntax.currentText, customFormatterCommand.text))
                             customFormatterCommand.clear();
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillHeight: true
+            }
+        }
+        // Linters: each language's, found in the language servers' search path or how to install it.
+        ColumnLayout {
+            spacing: 6
+
+            FormGroup {
+                FormRow {
+                    label: qsTr("Linters")
+                    detail: qsTr("Edit > Analyze Project runs the language's linter on every file of the window's folder, with the project's settings (.clang-tidy, ruff.toml, .qmllint.ini, .shellcheckrc); its findings and fixes are in Apply Fixes…")
+                    showSeparator: false
+
+                    Button {
+                        focusPolicy: Qt.TabFocus
+                        text: qsTr("Detect Again")
+                        onClicked: OpenDocuments.linters.detect()
+                    }
+                }
+
+                Repeater {
+                    model: OpenDocuments.linters.tools
+
+                    // A FormRow's children go to its controls: the handlers sit over it instead.
+                    delegate: Item {
+                        id: linterRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool found: modelData.path !== ""
+                        readonly property bool installable: modelData.install !== ""
+                        // Just copied: the row says so for a moment.
+                        property bool copied: false
+
+                        Layout.fillWidth: true
+                        implicitHeight: linterForm.implicitHeight
+
+                        FormRow {
+                            id: linterForm
+
+                            anchors.fill: parent
+                            label: qsTr("%1 (%2)").arg(linterRow.modelData.name).arg(linterRow.modelData.languages)
+                            detail: linterRow.found ? linterRow.modelData.path : linterRow.copied ? qsTr("Copied: paste it in a terminal and run it") : linterRow.installable ? qsTr("Not found. To install: %1").arg(linterRow.modelData.install) : linterRow.modelData.note
+                            monospaceDetail: linterRow.found
+                            highlighted: linterRow.copied
+                            leading: IconImage {
+                                name: linterRow.copied ? "doc.on.clipboard" : linterRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                                sourceSize.width: 14
+                                sourceSize.height: 14
+                                color: linterRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                            }
+                        }
+
+                        // Press and hold a missing one: its install command on the clipboard.
+                        TapHandler {
+                            enabled: !linterRow.found && linterRow.installable
+                            onLongPressed: {
+                                OpenDocuments.linters.copyInstallCommand(linterRow.index);
+                                linterRow.copied = true;
+                                linterCopiedTimer.restart();
+                            }
+                        }
+
+                        Timer {
+                            id: linterCopiedTimer
+
+                            interval: 2500
+                            onTriggered: linterRow.copied = false
+                        }
+
+                        HelpTag {
+                            text: linterRow.found || !linterRow.installable ? "" : qsTr("Press and hold to copy “%1”").arg(linterRow.modelData.install)
+                            delay: 500
+                        }
+                    }
+                }
+            }
+
+            FormGroup {
+                FormRow {
+                    label: qsTr("Custom linters")
+                    detail: qsTr("Your own command for a language, used instead of the one above, run on each of its files ({file}); its output read as compilers write: file:line:column: warning: message [check]")
+                    showSeparator: false
+                }
+
+                Repeater {
+                    model: OpenDocuments.linters.custom
+
+                    delegate: FormRow {
+                        id: customLinterRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool found: modelData.path !== ""
+
+                        label: qsTr("%1: %2").arg(modelData.syntax).arg(modelData.command)
+                        detail: found ? modelData.path : qsTr("Not found in the search path")
+                        monospaceDetail: found
+                        leading: IconImage {
+                            name: customLinterRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                            sourceSize.width: 14
+                            sourceSize.height: 14
+                            color: customLinterRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                        }
+
+                        Button {
+                            focusPolicy: Qt.TabFocus
+                            text: qsTr("Remove")
+                            onClicked: Preferences.removeCustomLinter(customLinterRow.index)
+                        }
+                    }
+                }
+
+                FormRow {
+                    label: qsTr("Language")
+                    detail: qsTr("Its files as Kode highlights them")
+
+                    ComboBox {
+                        id: customLinterSyntax
+
+                        focusPolicy: Qt.TabFocus
+                        Layout.preferredWidth: 160
+                        model: Syntaxes.all
+                    }
+                }
+                FormRow {
+                    id: customLinterCommandRow
+
+                    label: qsTr("Command")
+                    detail: qsTr("The program and its arguments, e.g. mylint --format=gcc {file}")
+
+                    FilledTextField {
+                        id: customLinterCommand
+
+                        Layout.preferredWidth: 220
+                        placeholderText: "linter {file}"
+                        onAccepted: customLinterCommandRow.add()
+                    }
+                    Button {
+                        focusPolicy: Qt.TabFocus
+                        text: qsTr("Add")
+                        enabled: customLinterCommand.text.trim() !== ""
+                        onClicked: customLinterCommandRow.add()
+                    }
+
+                    function add() {
+                        if (Preferences.addCustomLinter(customLinterSyntax.currentText, customLinterCommand.text))
+                            customLinterCommand.clear();
                     }
                 }
             }

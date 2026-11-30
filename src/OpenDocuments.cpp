@@ -60,6 +60,15 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
     connect(&m_languageServers, &lsp::LanguageServers::codeActionsFound, this, &OpenDocuments::codeActionsFound);
     // An edit to a file not open (a fix across files): opened for it.
     m_languageServers.setOpener([this](const QUrl &file) { return open(file); });
+    // A project's fix made in a document open on that file, else on disk.
+    // Its path is the file system's (canonical); a document's may go through a link.
+    m_linters.setDocumentFinder([this](const QString &path) {
+        const auto found{std::ranges::find_if(m_documents, [&path](const Pointer &document) {
+            return document->fileUrl().isLocalFile() &&
+                   QFileInfo{document->fileUrl().toLocalFile()}.canonicalFilePath() == path;
+        })};
+        return found != m_documents.end() ? found->get() : nullptr;
+    });
 }
 
 qint32 OpenDocuments::requestCodeActions(Document *document, qint64 start, qint64 end)

@@ -11,16 +11,34 @@ import Rask.Platform
 import Kode
 
 // Edit > Apply Fixes… (⌥⇧↩): the document's problems that have a fix, by
-// check, each chosen or not; Apply makes them at once (one undo step). A
-// click on a fix shows its place.
+// check, each chosen or not; Apply makes them at once (one undo step). Its
+// Project scope (Edit > Analyze Project): every file's findings by the
+// project's linters, those with a fix chosen and made across files. A click
+// on a finding shows its place.
 Popup {
     id: root
 
     property Document document: null
+    // The window's folder: the project analyzed.
+    property url folder
     // What it blurs: the window's content.
     property Item behind: null
+    readonly property Linters linters: OpenDocuments.linters
 
-    signal placeChosen(int position)
+    signal placeChosen(url file, int line, int column, int position)
+
+    // Edit > Analyze Project: the Project scope, the analysis started.
+    function analyze() {
+        fixes.project = true;
+        root.open();
+        root.linters.analyze(root.folder);
+    }
+
+    // Apply Fixes…: the document's.
+    function showDocument() {
+        fixes.project = false;
+        root.open();
+    }
 
     parent: Overlay.overlay
     x: Math.round((parent.width - width) / 2)
@@ -84,6 +102,7 @@ Popup {
 
         document: root.document
         servers: OpenDocuments.languageServers
+        linters: root.linters
         active: root.visible
     }
 
@@ -96,15 +115,77 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
 
+            spacing: 12
+
             Label {
-                Layout.fillWidth: true
                 text: qsTr("Apply Fixes")
                 font.bold: true
                 color: SystemColors.label
             }
+
+            // The scope: this document's problems, or the project's analysis.
+            Row {
+                ButtonGroup {
+                    id: scopes
+                }
+                Button {
+                    checkable: true
+                    checked: !fixes.project
+                    ButtonGroup.group: scopes
+                    text: qsTr("This File")
+                    onClicked: fixes.project = false
+                }
+                Button {
+                    checkable: true
+                    checked: fixes.project
+                    enabled: root.folder.toString() !== ""
+                    ButtonGroup.group: scopes
+                    text: qsTr("Project")
+                    onClicked: fixes.project = true
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
             Label {
-                text: root.document?.fileName ?? ""
+                elide: Text.ElideMiddle
+                Layout.maximumWidth: 300
+                text: fixes.project ? decodeURIComponent(root.folder.toString().replace(/\/$/, "").split("/").pop()) : (root.document?.fileName ?? "")
                 color: SystemColors.secondaryLabel
+            }
+        }
+
+        // The analysis: where it is, what it could not do; Analyze or Stop.
+        RowLayout {
+            Layout.fillWidth: true
+            visible: fixes.project
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: SystemColors.secondaryLabel
+                text: {
+                    const linters = root.linters;
+                    const notes = linters.notes.join("\n");
+                    if (linters.analyzing)
+                        return linters.filesTotal === 0 ? qsTr("Listing the project's files…") : qsTr("Analyzing %1 of %2 files…").arg(linters.filesDone).arg(linters.filesTotal);
+                    if (linters.folder.toString() !== root.folder.toString())
+                        return qsTr("Analyze the project to list the problems its linters find in every file (Settings > Linters).");
+                    const done = linters.filesDone === 1 ? qsTr("1 file analyzed") : qsTr("%1 files analyzed").arg(linters.filesDone);
+                    return notes === "" ? done : done + "\n" + notes;
+                }
+            }
+            BusyIndicator {
+                visible: root.linters.analyzing
+                running: visible
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+            }
+            Button {
+                text: root.linters.analyzing ? qsTr("Stop") : qsTr("Analyze")
+                onClicked: root.linters.analyzing ? root.linters.stop() : root.linters.analyze(root.folder)
             }
         }
 
@@ -132,6 +213,10 @@ Popup {
                 required property string before
                 required property string after
                 required property int position
+                required property int column
+                required property string file
+                required property url fileUrl
+                required property bool fixable
 
                 width: ListView.view.width
                 height: row.isGroup ? 26 : 36
@@ -141,6 +226,9 @@ Popup {
 
                     x: row.isGroup ? 0 : 22
                     anchors.verticalCenter: parent.verticalCenter
+                    // A finding without a fix: listed, not chosen.
+                    opacity: row.fixable ? 1 : 0
+                    enabled: row.fixable
                     tristate: row.isGroup
                     // The model keeps the state: a click asks it.
                     checkable: false
@@ -180,13 +268,13 @@ Popup {
                     Label {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: qsTr("Line %1: %2").arg(row.line + 1).arg(row.title)
+                        text: row.file !== "" ? qsTr("%1:%2: %3").arg(row.file).arg(row.line + 1).arg(row.title) : qsTr("Line %1: %2").arg(row.line + 1).arg(row.title)
                         color: placeHover.hovered ? SystemColors.label : SystemColors.secondaryLabel
                         font.pixelSize: 11
                     }
                     Label {
                         width: parent.width
-                        visible: row.before !== row.after
+                        visible: row.fixable && row.before !== row.after
                         elide: Text.ElideRight
                         text: qsTr("%1  →  %2").arg(row.before).arg(row.after)
                         color: SystemColors.secondaryLabel
@@ -200,7 +288,7 @@ Popup {
                         cursorShape: Qt.PointingHandCursor
                     }
                     TapHandler {
-                        onTapped: root.placeChosen(row.position)
+                        onTapped: root.placeChosen(row.fileUrl, row.line, row.column, row.position)
                     }
                 }
             }
@@ -211,15 +299,19 @@ Popup {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: SystemColors.secondaryLabel
+            visible: text !== ""
             text: {
                 if (fixes.loading)
                     return qsTr("Asking the language server for fixes…");
+                const left = fixes.leftOut === 0 ? "" : qsTr(" · %1 left: their files changed since the analysis").arg(fixes.leftOut);
+                if (fixes.project && fixes.fixCount === 0)
+                    return fixes.rowCount() === 0 ? left : qsTr("None of these problems has a fix.") + left;
                 if (fixes.fixCount === 0)
                     return qsTr("No fixes for this document's problems.");
                 const chosen = fixes.selectedCount === 1 ? qsTr("1 fix chosen") : qsTr("%1 fixes chosen").arg(fixes.selectedCount);
                 if (fixes.overlapping === 0)
-                    return chosen;
-                return qsTr("%1 · %2 overlap others and wait for the next pass").arg(chosen).arg(fixes.overlapping);
+                    return chosen + left;
+                return qsTr("%1 · %2 overlap others and wait for the next pass").arg(chosen).arg(fixes.overlapping) + left;
             }
         }
 
@@ -247,7 +339,9 @@ Popup {
                     if (!enabled)
                         return;
                     fixes.apply();
-                    root.close();
+                    // The project's: what is left stays listed.
+                    if (!fixes.project)
+                        root.close();
                 }
             }
         }

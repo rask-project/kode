@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LanguageServers.h"
+#include "Linters.h"
 #include "TextDocument.h"
 
 #include <QAbstractListModel>
@@ -31,6 +32,12 @@ class Fixes : public QAbstractListModel
     QML_ELEMENT
     Q_PROPERTY(kode::Document *document READ document WRITE setDocument NOTIFY documentChanged)
     Q_PROPERTY(kode::lsp::LanguageServers *servers READ servers WRITE setServers NOTIFY serversChanged)
+    // The project's analysis (Analyze Project), for the Project scope.
+    Q_PROPERTY(kode::lint::Linters *linters READ linters WRITE setLinters NOTIFY lintersChanged)
+    // The scope: the project's findings (else the document's problems).
+    Q_PROPERTY(bool project READ project WRITE setProject NOTIFY projectChanged)
+    // The last apply()'s fixes left: their file changed since the analysis.
+    Q_PROPERTY(qint32 leftOut READ leftOut NOTIFY selectionChanged)
     // Followed while shown: read again as the problems change.
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
     // Waiting for the server's fixes.
@@ -51,6 +58,12 @@ public:
         BeforeRole,
         AfterRole,
         PositionRole,
+        ColumnRole,
+        // Its file: relative to the project, and its URL.
+        FileRole,
+        FileUrlRole,
+        // It has a fix (the project's findings are listed with or without).
+        FixableRole,
     };
 
     explicit Fixes(QObject *parent = nullptr);
@@ -66,7 +79,12 @@ public:
     [[nodiscard]] bool active() const noexcept { return (m_flags & Active) != 0U; }
     void setActive(bool active);
     [[nodiscard]] bool loading() const noexcept { return (m_flags & Loading) != 0U; }
-    [[nodiscard]] qint32 fixCount() const { return static_cast<qint32>(m_items.size()); }
+    [[nodiscard]] lint::Linters *linters() const { return m_linters; }
+    void setLinters(lint::Linters *linters);
+    [[nodiscard]] bool project() const noexcept { return (m_flags & Project) != 0U; }
+    void setProject(bool project);
+    [[nodiscard]] qint32 leftOut() const noexcept { return m_leftOut; }
+    [[nodiscard]] qint32 fixCount() const;
     [[nodiscard]] qint32 selectedCount() const;
     [[nodiscard]] qint32 overlapping() const { return m_overlapping; }
 
@@ -80,6 +98,8 @@ public:
 signals:
     void documentChanged();
     void serversChanged();
+    void lintersChanged();
+    void projectChanged();
     void activeChanged();
     void loadingChanged();
     void selectionChanged();
@@ -87,6 +107,7 @@ signals:
 private:
     static constexpr quint64 Active{1U << 0U};
     static constexpr quint64 Loading{1U << 1U};
+    static constexpr quint64 Project{1U << 2U};
 
     // One fix: its changes to the document, and to other files (a
     // WorkspaceEdit's `changes` without the document's).
@@ -96,10 +117,18 @@ private:
         QString title;
         QString before;
         QString after;
+        // A project finding's file (empty: the document) and its fix's edits.
+        QString file;
         QList<TextDocument::Change> changes;
+        QList<lint::FileEdit> edits;
         QJsonObject elsewhere;
         qsizetype position{0};
         qsizetype line{0};
+        qsizetype column{0};
+        // Its index in the analysis' findings (-1: a document's).
+        qsizetype finding{-1};
+
+        [[nodiscard]] bool fixable() const { return !changes.isEmpty() || !edits.isEmpty() || !elsewhere.isEmpty(); }
     };
     // A row: a group's header (`item` -1) or one of its fixes.
     struct Row {
@@ -113,6 +142,7 @@ private:
     };
 
     void readInline();
+    void readProject();
     void serverFixes(const QUrl &uri, const QJsonArray &actions);
     // Items in by group, the rows built from them.
     void setItems(QList<Item> items);
@@ -123,6 +153,14 @@ private:
         qsizetype left{0};
     };
     [[nodiscard]] Taken taken() const;
+    // Where a fix changes text: a file ("": the document) and characters [start, end].
+    struct Span {
+        QString file;
+        qsizetype start{0};
+        qsizetype end{0};
+    };
+    [[nodiscard]] static QList<Span> spansOf(const Item &item);
+    void applyProject();
     void selectionMade();
     void setLoading(bool loading);
 
@@ -134,10 +172,12 @@ private:
     QSet<QString> m_off;
     QPointer<Document> m_document;
     QPointer<LanguageServers> m_servers;
+    QPointer<lint::Linters> m_linters;
     quint64 m_flags{0U};
-    qint32 m_overlapping{0};
     // Each request's number: only the last one's answer counts.
-    qint32 m_request{0};
+    qint64 m_request{0};
+    qint32 m_overlapping{0};
+    qint32 m_leftOut{0};
 };
 
 } // namespace lsp

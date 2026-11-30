@@ -61,7 +61,15 @@ set(format_sources
     ../src/format/TextDiff.cpp
 )
 
+set(lint_sources
+    ../src/lint/LintOutput.h
+    ../src/lint/LintOutput.cpp
+    ../src/lint/Linters.h
+    ../src/lint/Linters.cpp
+)
+
 set(lsp_sources
+    ${lint_sources}
     ../src/lsp/Fixes.h
     ../src/lsp/Fixes.cpp
     ../src/lsp/LanguageServer.h
@@ -213,7 +221,7 @@ qt_add_executable(tst_splits
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_splits PRIVATE ../src ../src/editor ../src/format ../src/lsp)
+target_include_directories(tst_splits PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
 target_link_libraries(tst_splits PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
 target_compile_definitions(tst_splits PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_splits PROPERTIES COMPILE_OPTIONS -fobjc-arc)
@@ -276,7 +284,7 @@ qt_add_executable(tst_lsp
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_lsp PRIVATE ../src ../src/lsp ../src/editor)
+target_include_directories(tst_lsp PRIVATE ../src ../src/lint ../src/lsp ../src/editor)
 target_link_libraries(tst_lsp PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(tst_lsp PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 add_test(NAME tst_lsp COMMAND tst_lsp)
@@ -302,7 +310,7 @@ qt_add_executable(tst_remote
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/format ../src/lsp)
+target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
 target_link_libraries(tst_remote PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(tst_remote PRIVATE
     KODE_VERSION="${KODE_DISPLAY_VERSION}"
@@ -325,8 +333,25 @@ qt_add_executable(tst_format
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_format PRIVATE ../src ../src/editor ../src/format ../src/lsp)
+target_include_directories(tst_format PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
 target_link_libraries(tst_format PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(tst_format PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 add_test(NAME tst_format COMMAND tst_format)
 set_tests_properties(tst_format PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+qt_add_executable(tst_lint
+    tst_lint.h
+    tst_lint.cpp
+    ../src/Document.h
+    ../src/Document.cpp
+    ../src/TextCodec.h
+    ../src/TextCodec.cpp
+    ${editor_sources}
+    ${lsp_sources}
+    ${remote_sources}
+)
+target_include_directories(tst_lint PRIVATE ../src ../src/editor ../src/lint ../src/lsp)
+target_link_libraries(tst_lint PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
+target_compile_definitions(tst_lint PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
+add_test(NAME tst_lint COMMAND tst_lint)
+set_tests_properties(tst_lint PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

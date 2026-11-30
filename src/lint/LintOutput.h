@@ -1,0 +1,98 @@
+#pragma once
+
+#include <QByteArray>
+#include <QByteArrayView>
+#include <QHash>
+#include <QList>
+#include <QString>
+
+namespace kode::lint
+{
+
+// `count` characters of `file` from `start` replaced by `text`.
+struct FileEdit {
+    QString file;
+    QString text;
+    qsizetype start{0};
+    qsizetype count{0};
+};
+
+// A problem a linter found in characters [start, end) of `file`, and its
+// fix (none: empty), as edits to one or more files.
+struct Finding {
+    // The protocol's severities, as diagnostics'.
+    static constexpr qint64 Error{1};
+    static constexpr qint64 Warning{2};
+    static constexpr qint64 Information{3};
+    static constexpr qint64 Hint{4};
+
+    QString file;
+    QString message;
+    // The linter, its check and the check's page.
+    QString source;
+    QString code;
+    QString link;
+    QList<FileEdit> fix;
+    // Its line (0-based), as it was and as the fix leaves it (describe()).
+    QString lineText;
+    QString fixedLine;
+    qsizetype line{0};
+    qsizetype column{0};
+    qsizetype start{0};
+    qsizetype end{0};
+    qint64 severity{Warning};
+};
+
+// A linter's findings for one run, and the hashes of the files they point into.
+struct Parsed {
+    QList<Finding> findings;
+    QHash<QString, size_t> hashes;
+};
+
+// The files a linter's output points into, read once each (UTF-8): their
+// text, and positions in it from the units linters give.
+class Sources
+{
+public:
+    // A file's bytes as the linter read them (a test's, or read from disk).
+    void set(const QString &file, QByteArray bytes);
+    [[nodiscard]] const QString &text(const QString &file);
+    // The character at a UTF-8 byte offset.
+    [[nodiscard]] qsizetype fromByte(const QString &file, qsizetype offset);
+    // The character at a 1-based line and column (in characters).
+    [[nodiscard]] qsizetype fromLineColumn(const QString &file, qsizetype line, qsizetype column);
+    // Each file read so far and a hash of its bytes: a fix is made only on a
+    // file still as it was.
+    [[nodiscard]] QHash<QString, size_t> hashes() const;
+
+private:
+    struct File {
+        QByteArray bytes;
+        QString text;
+        // Where each line starts, in bytes and in characters.
+        QList<qsizetype> byteLines;
+        QList<qsizetype> charLines;
+    };
+    File &file(const QString &path);
+
+    QHash<QString, File> m_files;
+};
+
+// clang-tidy's --export-fixes YAML.
+[[nodiscard]] QList<Finding> clangTidyFindings(QByteArrayView yaml, Sources &sources);
+// qmllint's --json output.
+[[nodiscard]] QList<Finding> qmllintFindings(QByteArrayView json, Sources &sources);
+// ruff check --output-format=json.
+[[nodiscard]] QList<Finding> ruffFindings(QByteArrayView json, Sources &sources);
+// shellcheck -f json1; its file names relative to `folder`.
+[[nodiscard]] QList<Finding> shellcheckFindings(QByteArrayView json, const QString &folder, Sources &sources);
+// Lines as compilers write them: "file:line[:column]: severity: message [code]",
+// relative names from `folder`; `source` names the linter.
+[[nodiscard]] QList<Finding>
+compilerFindings(QByteArrayView output, const QString &folder, const QString &source, Sources &sources);
+// Fills `finding`'s line, and that line as its fix leaves it.
+void describe(Finding &finding, Sources &sources);
+// clang-tidy's page for a check.
+[[nodiscard]] QString clangTidyLink(const QString &check);
+
+} // namespace kode::lint
