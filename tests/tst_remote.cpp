@@ -7,6 +7,7 @@
 #include "FileTree.h"
 #include "Formatters.h"
 #include "LanguageServers.h"
+#include "Linters.h"
 #include "TextDocument.h"
 #include "remote/Connection.h"
 #include "remote/Files.h"
@@ -1443,6 +1444,54 @@ void TestRemote::tellsARemoteFormattersError()
     document.textDocument()->setSyntax(u"Go"_s);
     QCOMPARE(formatted(formatters, document), u"error: gofmt: main.go:1:1: expected package"_s);
     QCOMPARE(document.textDocument()->text(), u"pkg main\n"_s);
+}
+
+void TestRemote::lintsAHostsProject()
+{
+    const RemoteHost host{u"/usr/bin:/bin"_s};
+    // shellcheck's json1 for whichever file it is given: an unquoted $1 on line 2.
+    writeTool(
+        host,
+        u"shellcheck"_s,
+        R"(printf '{"comments":[{"file":"%s","line":2,"endLine":2,"column":6,"endColumn":8,"level":"info","code":2086,"message":"Double quote","fix":{"replacements":[{"column":6,"endColumn":6,"endLine":2,"line":2,"replacement":"\\""},{"column":8,"endColumn":8,"endLine":2,"line":2,"replacement":"\\""}]}}]}' "$3")"
+    );
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    servers.setHostFolders({{host.destination, QStringList{host.path(u"tools"_s)}}});
+    kode::lint::Linters linters{servers};
+    linters.setLintFiles(true);
+    host.write(u"project/a.sh"_s, "#!/bin/sh\necho $1\n");
+    host.write(u"project/notes.txt"_s, "not linted\n");
+    const QUrl folder{kode::remote::ssh::fileUrl(host.destination, host.path(u"project"_s))};
+    QVERIFY(linters.analyze(folder));
+    QCOMPARE(linters.folder(), folder);
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.filesTotal(), 1);
+    QCOMPARE(linters.findings().size(), 1);
+    const QString file{kode::lint::Linters::fileKey(host.url(u"project/a.sh"_s))};
+    QCOMPARE(linters.findings().first().file, file);
+    QCOMPARE(linters.findings().first().lineText, u"echo $1"_s);
+    // Settings > Remote: what the host has.
+    QCOMPARE(linters.hostToolsDestination(), host.destination);
+    const QVariantList tools = linters.hostTools();
+    const auto shellcheck{std::ranges::find_if(tools, [](const QVariant &tool) {
+        return tool.toMap().value(u"name"_s) == u"shellcheck"_s;
+    })};
+    QVERIFY(shellcheck != tools.cend());
+    QCOMPARE(shellcheck->toMap().value(u"path"_s).toString(), host.path(u"tools/shellcheck"_s));
+
+    // Fixed there, over the version the analysis read.
+    QCOMPARE(linters.apply({0}).made, 1);
+    QTRY_COMPARE_WITH_TIMEOUT(contentsOf(host.path(u"project/a.sh"_s)), QByteArray{"#!/bin/sh\necho \"$1\"\n"}, 10000);
+
+    // A file linted alone as it opens.
+    host.write(u"project/b.sh"_s, "#!/bin/sh\necho $1\n");
+    const QString other{kode::lint::Linters::fileKey(host.url(u"project/b.sh"_s))};
+    linters.lintFile(other);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        std::ranges::any_of(linters.findings(), [&other](const auto &finding) { return finding.file == other; }),
+        20000
+    );
 }
 
 void TestRemote::findsServersInAHostsFolders()

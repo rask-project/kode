@@ -65,8 +65,7 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
     // Its path is the file system's (canonical); a document's may go through a link.
     m_linters.setDocumentFinder([this](const QString &path) {
         const auto found{std::ranges::find_if(m_documents, [&path](const Pointer &document) {
-            return document->fileUrl().isLocalFile() &&
-                   QFileInfo{document->fileUrl().toLocalFile()}.canonicalFilePath() == path;
+            return pathOf(document.get()) == path;
         })};
         return found != m_documents.end() ? found->get() : nullptr;
     });
@@ -83,8 +82,7 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
 
 QString OpenDocuments::pathOf(const Document *document)
 {
-    return document->fileUrl().isLocalFile() ? QFileInfo{document->fileUrl().toLocalFile()}.canonicalFilePath()
-                                             : QString{};
+    return lint::Linters::fileKey(document->fileUrl());
 }
 
 void OpenDocuments::showFindings(Document *document) const

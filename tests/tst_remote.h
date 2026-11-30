@@ -96,6 +96,7 @@ private slots:
     void formatsARemoteDocument();
     void choosesTheHostsProjectFormatter();
     void tellsARemoteFormattersError();
+    void lintsAHostsProject();
     void findsServersInAHostsFolders();
     void installsAKeyOnce();
     void tellsWhySshFailed();

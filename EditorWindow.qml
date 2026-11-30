@@ -751,8 +751,8 @@ ApplicationWindow {
             MenuItem {
                 action: Action {
                     text: qsTr("Analyze Project…")
-                    // Its folder's files, by each language's linter (Settings > Linters).
-                    enabled: root.folder.toString().startsWith("file:")
+                    // Its folder's files, by each language's linter (Settings > Linters; a host's: Settings > Remote).
+                    enabled: root.folder.toString() !== ""
                     onTriggered: applyFixes.analyze()
                 }
             }

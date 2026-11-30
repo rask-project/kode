@@ -20,6 +20,12 @@ namespace kode::lsp
 namespace
 {
 
+// `file`'s path in `folder` (a host's file too: named by its URL, as the folder).
+QString relativeIn(const QString &folder, const QString &file)
+{
+    return file.startsWith(folder) ? file.sliced(folder.size()) : QDir{folder}.relativeFilePath(file);
+}
+
 // A problem's text as the list shows it: clangd's note about its fix is the list's subject.
 QString plainMessage(const QString &message)
 {
@@ -139,11 +145,11 @@ QVariant Fixes::data(const QModelIndex &index, qint32 role) const
     case ColumnRole:
         return item.column;
     case FileRole:
-        return m_linters != nullptr && !item.file.isEmpty() ? QDir{m_folderPath}.relativeFilePath(item.file)
-                                                            : QString{};
+        return m_linters != nullptr && !item.file.isEmpty() ? relativeIn(m_folderPath, item.file) : QString{};
     case FileUrlRole:
-        return item.file.isEmpty() ? (m_document != nullptr ? m_document->fileUrl() : QUrl{})
-                                   : QUrl::fromLocalFile(item.file);
+        return item.file.isEmpty()                ? (m_document != nullptr ? m_document->fileUrl() : QUrl{})
+               : lint::Linters::onHost(item.file) ? QUrl{item.file}
+                                                  : QUrl::fromLocalFile(item.file);
     case LineRole:
         return item.line;
     case BeforeRole:
@@ -254,8 +260,8 @@ void Fixes::setFolder(const QUrl &folder)
         return;
     }
     m_folder = folder;
-    const QString path{QFileInfo{folder.toLocalFile()}.canonicalFilePath()};
-    m_folderPath = path.isEmpty() || !folder.isLocalFile() ? QString{} : path + u'/';
+    const QString path{lint::Linters::fileKey(folder)};
+    m_folderPath = path.isEmpty() ? QString{} : path + u'/';
     emit folderChanged();
     if (active() && project()) {
         reload();

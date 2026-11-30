@@ -1,6 +1,8 @@
 #include "Linters.h"
 
 #include "LintProject.h"
+#include "remote/RemoteProcess.h"
+#include "remote/Ssh.h"
 
 #include "Document.h"
 #include "LanguageServers.h"
@@ -42,6 +44,8 @@ constexpr qint32 fileTimeoutMs{300000};
 constexpr qint32 changedDelayMs{250};
 // A project this large is linted this far.
 constexpr qsizetype mostFiles{200000};
+// Runs at a time on a host: they share its connection.
+constexpr std::size_t hostRuns{4};
 
 // Looked for after the search path: Xcode's tools, Homebrew's LLVM (not on PATH: keg-only).
 constexpr std::array extraFolders{
@@ -216,6 +220,12 @@ QString projectOf(const QString &file)
 Linters::Linters(lsp::LanguageServers &servers, QObject *parent) : QObject(parent), m_servers{&servers}
 {
     connect(&servers, &lsp::LanguageServers::serversChanged, this, &Linters::detect);
+    // A host's servers looked for (Settings > Remote): its linters too.
+    connect(&servers, &lsp::LanguageServers::hostServersChanged, this, [this] {
+        if (!m_servers->detectingOnHost() && !m_servers->hostServersDestination().isEmpty()) {
+            detectOnHost(m_servers->hostServersDestination());
+        }
+    });
     m_changed.setSingleShot(true);
     m_changed.setInterval(changedDelayMs);
     connect(&m_changed, &QTimer::timeout, this, &Linters::findingsChanged);
@@ -226,6 +236,9 @@ Linters::~Linters()
 {
     for (const auto *const runs : {&m_running, &m_files}) {
         for (const std::unique_ptr<Run> &run : *runs) {
+            if (run->process == nullptr) {
+                continue;
+            }
             run->process->disconnect(this);
             run->process->kill();
             run->process->waitForFinished(100);
@@ -244,6 +257,8 @@ void Linters::detect()
 {
     const QStringList searched{folders()};
     m_found.clear();
+    // A host's are looked for again as they are needed.
+    m_hostFound.clear();
     m_tools.clear();
     for (const Tool &tool : toolTable) {
         const QString path{QStandardPaths::findExecutable(QString{tool.name}, searched)};
@@ -295,23 +310,33 @@ void Linters::copyInstallCommand(qint32 index)
     }
 }
 
-QList<Linters::Plan> Linters::plans(const QString &compileDatabase, QStringList &notes) const
+QList<Linters::Plan>
+Linters::plans(const QString &compileDatabase, QStringList &notes, const QString &destination) const
 {
+    // Where each program is: here, or as found on the host (a typed path as it is).
+    const QHash<QString, QString> &found{destination.isEmpty() ? m_found : m_hostFound[destination]};
+    const auto customPath{[&destination, &found](const QVariantMap &custom, const QString &program) {
+        if (destination.isEmpty()) {
+            return custom.value(u"path"_s).toString();
+        }
+        return program.contains(u'/') ? program : found.value(program);
+    }};
     QList<Plan> plans;
     QStringList customSyntaxes;
     for (const QVariant &item : std::as_const(m_customFound)) {
         const QVariantMap custom{item.toMap()};
         const QString syntax{custom.value(u"syntax"_s).toString()};
         QStringList line{QProcess::splitCommand(custom.value(u"command"_s).toString())};
-        if (custom.value(u"path"_s).toString().isEmpty() || line.isEmpty()) {
+        const QString path{customPath(custom, line.value(0))};
+        if (path.isEmpty() || line.isEmpty()) {
             notes.append(tr("%1: “%2” was not found").arg(syntax, line.value(0)));
             continue;
         }
         customSyntaxes.append(syntax);
         line.removeFirst();
         plans.append({
-            .name = QFileInfo{custom.value(u"path"_s).toString()}.fileName(),
-            .program = custom.value(u"path"_s).toString(),
+            .name = path.section(u'/', -1),
+            .program = path,
             .arguments = line,
             .patterns = SyntaxHighlighter::definitionForName(syntax).extensions(),
             .tool = -1,
@@ -323,7 +348,7 @@ QList<Linters::Plan> Linters::plans(const QString &compileDatabase, QStringList 
         const bool replaced{std::ranges::any_of(syntaxes, [&customSyntaxes](const QString &syntax) {
             return customSyntaxes.contains(syntax);
         })};
-        const QString program{m_found.value(QString{tool.name})};
+        const QString program{found.value(QString{tool.name})};
         if (replaced || program.isEmpty()) {
             continue;
         }
@@ -342,14 +367,8 @@ QList<Linters::Plan> Linters::plans(const QString &compileDatabase, QStringList 
     return plans;
 }
 
-bool Linters::analyze(const QUrl &folder)
+void Linters::forget(const QString &root)
 {
-    stop();
-    const QString root{QFileInfo{folder.toLocalFile()}.canonicalFilePath()};
-    if (!folder.isLocalFile() || root.isEmpty() || !QFileInfo{root}.isDir()) {
-        return false;
-    }
-    m_root = root;
     // This project's findings go; other projects' (their windows', files linted alone) stay.
     QStringList cleared;
     for (const Finding &finding : std::as_const(m_findings)) {
@@ -360,16 +379,31 @@ bool Linters::analyze(const QUrl &folder)
     m_findings.removeIf([&root](const Finding &finding) { return under(finding.file, root); });
     m_seen.removeIf([&root](const QString &key) { return under(key, root); });
     m_hashes.removeIf([&root](const auto &hash) { return under(hash.key(), root); });
+    emit findingsChanged();
+    if (!cleared.isEmpty()) {
+        emit filesLinted(cleared);
+    }
+}
+
+bool Linters::analyze(const QUrl &folder)
+{
+    stop();
+    if (folder.scheme() == u"ssh"_s) {
+        return analyzeOnHost(folder);
+    }
+    m_destination.clear();
+    const QString root{QFileInfo{folder.toLocalFile()}.canonicalFilePath()};
+    if (!folder.isLocalFile() || root.isEmpty() || !QFileInfo{root}.isDir()) {
+        return false;
+    }
+    m_root = root;
     m_notes.clear();
     m_done = 0;
     m_total = 0;
     m_build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
     m_compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
     m_plans = plans(m_compileDatabase, m_notes);
-    emit findingsChanged();
-    if (!cleared.isEmpty()) {
-        emit filesLinted(cleared);
-    }
+    forget(root);
     if (m_plans.isEmpty()) {
         m_notes.append(tr("No linter found for this project's languages (Settings > Linters)"));
         emit progressChanged();
@@ -418,9 +452,12 @@ void Linters::stop()
     ++m_generation;
     m_queue.clear();
     for (const std::unique_ptr<Run> &run : m_running) {
-        run->process->disconnect(this);
-        run->process->kill();
-        run->process->waitForFinished(100);
+        // A host's stops as it goes.
+        if (run->process != nullptr) {
+            run->process->disconnect(this);
+            run->process->kill();
+            run->process->waitForFinished(100);
+        }
     }
     m_running.clear();
     m_parsing = 0;
@@ -492,28 +529,60 @@ std::unique_ptr<Linters::Run> Linters::launch(Job job, Plan plan, const QString 
 
 void Linters::startNext()
 {
-    const auto most{static_cast<std::size_t>(std::max(1, QThread::idealThreadCount()))};
+    // A host's runs share its connection: a few at a time.
+    const auto most{
+        m_destination.isEmpty() ? static_cast<std::size_t>(std::max(1, QThread::idealThreadCount())) : hostRuns
+    };
     while (m_running.size() < most && !m_queue.isEmpty()) {
         Job job{m_queue.takeFirst()};
         const Plan plan{m_plans.at(job.plan)};
-        std::unique_ptr<Run> run{launch(std::move(job), plan, m_compileDatabase)};
-        QProcess &process{*run->process};
+        std::unique_ptr<Run> run;
+        if (m_destination.isEmpty()) {
+            run = launch(std::move(job), plan, m_compileDatabase);
+        } else {
+            run = launchOnHost(std::move(job), plan, m_compileDatabase, m_destination);
+        }
+        if (run == nullptr) {
+            fileDone();
+            continue;
+        }
+        if (!m_destination.isEmpty()) {
+            run->destination = m_destination;
+        }
         Run *const started{run.get()};
         const quint64 generation{m_generation};
-        connect(&process, &QProcess::finished, this, [this, started, generation] { finished(started, generation); });
-        connect(&process, &QProcess::errorOccurred, this, [this, started, generation](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) {
-                finished(started, generation);
-            }
-        });
-        process.start();
-        process.closeWriteChannel();
         m_running.push_back(std::move(run));
+        start(*started, [this, started, generation] { finished(started, generation); });
     }
 }
 
-QFuture<Parsed> Linters::parseOutput(std::unique_ptr<Run> done, QStringList *notes)
+void Linters::start(Run &run, std::function<void()> done)
 {
+    if (run.remote != nullptr) {
+        connect(run.remote.get(), &remote::RemoteProcess::output, this, [&run](const QByteArray &bytes) {
+            run.output.append(bytes);
+        });
+        connect(run.remote.get(), &remote::RemoteProcess::finished, this, std::move(done));
+        run.remote->closeInput();
+        return;
+    }
+    QProcess &process{*run.process};
+    connect(&process, &QProcess::finished, this, done);
+    connect(&process, &QProcess::errorOccurred, this, [done](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            done();
+        }
+    });
+    process.start();
+    process.closeWriteChannel();
+}
+
+void Linters::readOutput(std::unique_ptr<Run> done, QStringList *notes, std::function<void(Parsed)> then)
+{
+    if (done->remote != nullptr) {
+        readHostOutput(std::move(done), std::move(then));
+        return;
+    }
     const Output output{outputOf(done->plan.tool)};
     QByteArray bytes{done->process->readAllStandardOutput()};
     if (output == Output::ClangTidy && done->temp != nullptr) {
@@ -537,7 +606,7 @@ QFuture<Parsed> Linters::parseOutput(std::unique_ptr<Run> done, QStringList *not
         promise.addResult(parse(static_cast<Output>(kind), bytes, file, name));
         promise.finish();
     });
-    return future;
+    future.then(this, std::move(then));
 }
 
 void Linters::finished(Run *run, quint64 generation)
@@ -553,9 +622,8 @@ void Linters::finished(Run *run, quint64 generation)
     }
     std::unique_ptr<Run> done{std::move(*found)};
     m_running.erase(found);
-    QFuture<Parsed> future{parseOutput(std::move(done), &m_notes)};
     ++m_parsing;
-    future.then(this, [this, generation](Parsed result) { parsed(generation, std::move(result)); });
+    readOutput(std::move(done), &m_notes, [this, generation](Parsed result) { parsed(generation, std::move(result)); });
     startNext();
 }
 
@@ -568,7 +636,8 @@ void Linters::parsed(quint64 generation, Parsed parsed)
     for (Finding &finding : parsed.findings) {
         // The project's files only (not the system's headers), each finding once
         // (a header's come with each source including it).
-        if (!under(QDir::cleanPath(finding.file), m_root) || under(finding.file, m_build)) {
+        const QString file{onHost(finding.file) ? finding.file : QDir::cleanPath(finding.file)};
+        if (!under(file, m_root) || under(file, m_build)) {
             continue;
         }
         const QString key{u"%1:%2:%3:%4"_s.arg(finding.file).arg(finding.start).arg(finding.code, finding.message)};
@@ -660,6 +729,12 @@ void Linters::setLintFiles(bool lint)
 
 void Linters::lintFile(const QString &file)
 {
+    if (onHost(file)) {
+        if (lintFiles()) {
+            lintOnHost(QUrl{file});
+        }
+        return;
+    }
     const QString path{QFileInfo{file}.canonicalFilePath()};
     if (!lintFiles() || path.isEmpty()) {
         return;
@@ -756,9 +831,12 @@ void Linters::startFile(const QString &root, const QString &file)
         return run->job.file == file;
     })};
     if (older != m_files.end()) {
-        (*older)->process->disconnect(this);
-        (*older)->process->kill();
-        (*older)->process.release()->deleteLater();
+        if ((*older)->process != nullptr) {
+            (*older)->process->disconnect(this);
+            (*older)->process->kill();
+            (*older)->process.release()->deleteLater();
+        }
+        // A host's stops as it goes.
         m_files.erase(older);
     }
     Job job{
@@ -767,19 +845,20 @@ void Linters::startFile(const QString &root, const QString &file)
                                                            : QStringList{},
         .plan = 0,
     };
-    std::unique_ptr<Run> run{launch(std::move(job), *plan, context.compileDatabase)};
+    std::unique_ptr<Run> run;
+    if (context.destination.isEmpty()) {
+        run = launch(std::move(job), *plan, context.compileDatabase);
+    } else {
+        run = launchOnHost(std::move(job), *plan, context.compileDatabase, context.destination);
+    }
+    if (run == nullptr) {
+        return;
+    }
     run->root = root;
+    run->destination = context.destination;
     Run *const started{run.get()};
-    QProcess &process{*run->process};
-    connect(&process, &QProcess::finished, this, [this, started] { runFinished(started); });
-    connect(&process, &QProcess::errorOccurred, this, [this, started](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) {
-            runFinished(started);
-        }
-    });
-    process.start();
-    process.closeWriteChannel();
     m_files.push_back(std::move(run));
+    start(*started, [this, started] { runFinished(started); });
 }
 
 void Linters::runFinished(Run *run)
@@ -792,9 +871,12 @@ void Linters::runFinished(Run *run)
     }
     std::unique_ptr<Run> done{std::move(*found)};
     m_files.erase(found);
-    const QString file{done->job.file};
-    QFuture<Parsed> future{parseOutput(std::move(done), nullptr)};
-    future.then(this, [this, file](Parsed result) { fileParsed(file, std::move(result)); });
+    // Named as its findings are: a host's file by its URL.
+    const QString file{
+        done->destination.isEmpty() ? done->job.file
+                                    : remote::ssh::fileUrl(done->destination, done->job.file).toString()
+    };
+    readOutput(std::move(done), nullptr, [this, file](Parsed result) { fileParsed(file, std::move(result)); });
 }
 
 void Linters::fileParsed(const QString &file, Parsed parsed)
@@ -896,6 +978,10 @@ bool Linters::applyToFile(const QString &file, QList<FileEdit> edits)
         });
         text->replaceEach(changes, text->place().caret);
         m_hashes.insert(file, qHash(text->text().toUtf8()));
+        return true;
+    }
+    if (onHost(file)) {
+        applyOnHost(file, std::move(edits));
         return true;
     }
     // Not open: written as it was read (UTF-8), atomically.

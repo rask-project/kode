@@ -406,14 +406,14 @@ linters (a syntax, a command with `{file}`); Detect Again.
 | F8 — A second server for linting | ⬜ |
 | F9 — The linters' table | ✅ |
 | F10 — Analyze Project | ✅ |
-| F11 — Analyzing on a host | ⬜ |
+| F11 — Analyzing on a host | ✅ |
 | F12 — The linters in the editor | ✅ |
 
 Each ends with something usable and tested; none depends on a later one.
 
 ### Left to do
 
-The stages not started: F11 (analyzing on a host), F7 (server settings, only if needed), F8 (a second server for
+The stages not started: F7 (server settings, only if needed), F8 (a second server for
 linting). And what the done ones left:
 
 - [ ] F2: a test of a language server's formatting dropped after an edit
@@ -762,11 +762,36 @@ lists the linter's fixes beside the server's. Tests: a file linted alone
 (off, then on; its findings replaced once fixed; none for another text),
 the lists merged and moved, Quick Fix making the linter's fix.
 
-### F11 — Analyzing on a host
+### F11 — Analyzing on a host ✅
 
 The project's files listed on the host (`search/files`), the linters
 found there (`process/which`) and run through `RemoteProcess`; clang-tidy's
 `{temp}` read back with `fs/read`; fixes written through `remote::files`.
+
+Done: `LintProject` holds what both sides share (the table, a project's
+.gitmodules and compilation database read from bytes, a linter's output
+parsed, with the linted file's bytes when they come from a host).
+`LintersHost.cpp`: a host's linters found with `process/which` in its
+Settings > Remote folders, then Qt's (`/usr/lib/qt6/bin`…), then its PATH;
+the user's commands there too; Settings > Remote lists them with each
+missing one's install command for that system (`hostTools`, Linux's by
+distribution). A host project's context read there: its build folder (the
+newest with a CMakeCache.txt or compile_commands.json, in the root, build/
+or one level under either), its submodules, its compilation database's
+files and the build's qmllint response files (`search/files` over the
+build, `fs/read`). Analyze Project on an ssh:// folder lists its files
+with `search/files` and runs four at a time there, without this Mac's
+SDK; each file's output read with its bytes (`fs/read`: positions and the
+hash), only its own findings kept, named by its URL
+(`Linters::fileKey()`, also `OpenDocuments`' and Fixes' key). Apply Fixes
+writes a file not open over the version it read, when its hash is the
+analysis'. A host's document is linted as it opens and saves, as a local
+one. Test (`tst_remote`, the local agent): a stand-in shellcheck on the
+host finds a file's problem, Apply Fixes writes it there, a file linted
+alone; Settings > Remote's list.
+
+Left: a header outside the compilation database is not linted alone
+(here too); Analyze Project lists the files of one project at a time.
 
 ---
 

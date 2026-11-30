@@ -6,6 +6,7 @@
 
 #include <QFuture>
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
 #include <QProcess>
 #include <QSet>
@@ -28,6 +29,16 @@ namespace kode
 
 class Document;
 
+namespace remote
+{
+class RemoteProcess;
+class Connection;
+namespace files
+{
+struct Entry;
+} // namespace files
+} // namespace remote
+
 namespace lsp
 {
 class LanguageServers;
@@ -48,7 +59,9 @@ struct QmllintOptions {
 // a project's files: a table found on the language servers' search path,
 // the user's own replacing it for their syntax. Analyze Project runs them,
 // several files at a time, into findings with their fixes; apply() makes
-// fixes in open documents (one undo step each) and in files on disk.
+// fixes in open documents (one undo step each) and in files on disk. A
+// host's projects (ssh:// folders) the same way, there (`LintersHost.cpp`):
+// their files named by their URLs, the rest by their paths here.
 class Linters : public QObject
 {
     Q_OBJECT
@@ -69,6 +82,10 @@ class Linters : public QObject
     Q_PROPERTY(QStringList notes READ notes NOTIFY progressChanged)
     // Each file linted alone as it opens and as it is saved.
     Q_PROPERTY(bool lintFiles READ lintFiles WRITE setLintFiles NOTIFY lintFilesChanged)
+    // What detectOnHost() found last, on `hostToolsDestination`: `tools`' shape,
+    // `install` for that host's system.
+    Q_PROPERTY(QString hostToolsDestination READ hostToolsDestination NOTIFY hostToolsChanged)
+    Q_PROPERTY(QVariantList hostTools READ hostTools NOTIFY hostToolsChanged)
 public:
     explicit Linters(lsp::LanguageServers &servers, QObject *parent = nullptr);
     ~Linters() override;
@@ -78,7 +95,7 @@ public:
     [[nodiscard]] QVariantList customLinters() const { return m_customLinters; }
     void setCustomLinters(const QVariantList &linters);
     [[nodiscard]] QVariantList custom() const { return m_customFound; }
-    [[nodiscard]] QUrl folder() const { return QUrl::fromLocalFile(m_root); }
+    [[nodiscard]] QUrl folder() const { return onHost(m_root) ? QUrl{m_root} : QUrl::fromLocalFile(m_root); }
     [[nodiscard]] bool analyzing() const noexcept
     {
         return (m_flags & Listing) != 0U || !m_running.empty() || !m_queue.isEmpty() || m_parsing > 0;
@@ -89,9 +106,16 @@ public:
     [[nodiscard]] const QList<Finding> &findings() const noexcept { return m_findings; }
     [[nodiscard]] bool lintFiles() const noexcept { return (m_flags & LintFiles) != 0U; }
     void setLintFiles(bool lint);
+    [[nodiscard]] QString hostToolsDestination() const { return m_hostToolsDestination; }
+    [[nodiscard]] QVariantList hostTools() const { return m_hostTools; }
+    // A file of a host's, named by its URL.
+    [[nodiscard]] static bool onHost(const QString &file) { return file.startsWith(QLatin1StringView{"ssh://"}); }
+    // How findings name `url`'s file: its path as the file system has it, a
+    // host's by its URL (as Kode writes them); empty: neither.
+    [[nodiscard]] static QString fileKey(const QUrl &url);
 
-    // Lints `file` (a local one) alone by its project's linter, replacing its
-    // findings; nothing while `lintFiles` is off.
+    // Lints `file` (a local path, or a host's file's URL) alone by its
+    // project's linter, replacing its findings; nothing while `lintFiles` is off.
     void lintFile(const QString &file);
     // `file`'s findings as diagnostics in `text`: none when it has none, null
     // when they were found in another text of it (an edit since).
@@ -102,10 +126,13 @@ public:
     Q_INVOKABLE void detect();
     // Puts the `index`th linter's install command on the clipboard.
     Q_INVOKABLE static void copyInstallCommand(qint32 index);
-    // Lints every file of `folder` (a local one) by its language's linter,
-    // replacing the findings; false when nothing can.
+    // Lints every file of `folder` (here or on a host) by its language's
+    // linter, replacing the folder's findings; false when nothing can.
     Q_INVOKABLE bool analyze(const QUrl &folder);
     Q_INVOKABLE void stop();
+    // Looks for the linters on a host (Settings > Remote): hostTools.
+    Q_INVOKABLE void detectOnHost(const QString &destination);
+    Q_INVOKABLE void copyHostInstallCommand(qint32 index) const;
     // How an open document is found by its path (null: not open).
     void setDocumentFinder(std::function<Document *(const QString &)> finder) { m_finder = std::move(finder); }
 
@@ -136,6 +163,7 @@ signals:
     // Those of `files` changed (none: of every file).
     void filesLinted(const QStringList &files);
     void lintFilesChanged();
+    void hostToolsChanged();
 
 private:
     static constexpr quint64 Listing{1U << 0U};
@@ -151,13 +179,23 @@ private:
         // Its row in the table; -1: the user's.
         qsizetype tool{-1};
     };
-    // One file being linted; `root`: its project's, linted alone (else the analysis').
+    // One file being linted, here (`process`) or on a host (`remote`, its
+    // output gathered); `root`: its project's, linted alone (else the analysis').
     struct Run {
+        Run();
+        ~Run();
+        Q_DISABLE_COPY_MOVE(Run)
+
         std::unique_ptr<QProcess> process;
+        std::unique_ptr<remote::RemoteProcess> remote;
         std::unique_ptr<QTemporaryDir> temp;
         Job job;
         Plan plan;
         QString root;
+        QString destination;
+        // A host's clang-tidy writes its fixes there.
+        QString remoteTemp;
+        QByteArray output;
     };
     // A project as its files are linted alone: its folders and linters, then
     // (read on a worker) its compilation database's files and qmllint's options.
@@ -171,16 +209,60 @@ private:
         QStringList waiting;
         QString build;
         QString compileDatabase;
+        // Its host's (empty: this Mac's).
+        QString destination;
+        // What its linters cannot do there.
+        QStringList notes;
         quint64 flags{0U};
     };
     static constexpr quint64 ContextRead{1U << 0U};
     static constexpr quint64 ContextReading{1U << 1U};
 
     [[nodiscard]] QStringList folders() const;
-    [[nodiscard]] QList<Plan> plans(const QString &compileDatabase, QStringList &notes) const;
+    // The linters there are for (`destination`: a host's, as found there).
+    [[nodiscard]] QList<Plan>
+    plans(const QString &compileDatabase, QStringList &notes, const QString &destination = {}) const;
     [[nodiscard]] std::unique_ptr<Run> launch(Job job, Plan plan, const QString &compileDatabase);
     void runFinished(Run *run);
-    [[nodiscard]] QFuture<Parsed> parseOutput(std::unique_ptr<Run> done, QStringList *notes);
+    // Its output read into findings (on a worker), then `then` here.
+    void readOutput(std::unique_ptr<Run> done, QStringList *notes, std::function<void(Parsed)> then);
+    // Starts `run` (here or on its host); `done` when it ends.
+    void start(Run &run, std::function<void()> done);
+
+    // LintersHost.cpp: a host's projects.
+    void detectHost(const QString &destination, std::function<void()> then);
+    void readOsRelease(const QString &destination, const QJsonObject &found);
+    void hostToolsFound(const QString &destination, const QJsonObject &found, QByteArrayView osRelease);
+    [[nodiscard]] std::unique_ptr<Run>
+    launchOnHost(Job job, Plan plan, const QString &compileDatabase, const QString &destination);
+    // A project's findings dropped (a new analysis of it).
+    void forget(const QString &root);
+    void readHostOutput(std::unique_ptr<Run> done, const std::function<void(Parsed)> &then);
+    bool analyzeOnHost(const QUrl &folder);
+    void lintOnHost(const QUrl &file);
+    // The context of a host's project at `root` read there, then `then`.
+    void readHostContext(const QString &key, std::function<void()> then);
+    void hostContextRead(const QString &key, const QList<remote::files::Entry> &found);
+    void readHostDatabase(const QString &key);
+    void findHostQml(const QString &key);
+    void hostResponsesFound(const QString &key, quint64 generation, const QStringList &files);
+    void hostProjectListed(const QString &key, quint64 generation, const QStringList &files);
+    // A host's files under a folder (relative to it), as ⌘K lists them, to `found`.
+    struct Search {
+        QString key;
+        void (Linters::*found)(const QString &, quint64, const QStringList &){nullptr};
+        quint64 generation{0U};
+        // ShowHidden: hidden files too (a build's .rcc).
+        quint64 flags{0U};
+    };
+    static constexpr quint64 ShowHidden{1U << 0U};
+    void searchOnHost(remote::Connection &connection, const QString &folder, const Search &search);
+    [[nodiscard]] static bool uses(const QList<Plan> &plans, Output output);
+    void readHostQml(const QString &key, QStringList responses, QmllintOptions qml);
+    void hostContextDone(const QString &key);
+    void listOnHost(quint64 generation, const QString &key);
+    // A host's file the analysis read, fixed there unless it changed since.
+    void applyOnHost(const QString &file, QList<FileEdit> edits);
     void contextRead(const QString &root, QmllintOptions qml, QSet<QString> database);
     void startFile(const QString &root, const QString &file);
     void fileParsed(const QString &file, Parsed parsed);
@@ -215,6 +297,15 @@ private:
     QString m_build;
     QString m_compileDatabase;
     QString m_sysroot;
+    // Each host's linters found: name → path there.
+    QHash<QString, QHash<QString, QString>> m_hostFound;
+    QHash<QString, QList<std::function<void()>>> m_hostWaiting;
+    // Each host project's (by its root's URL) waiting for its context.
+    QHash<QString, QList<std::function<void()>>> m_contextWaiting;
+    QVariantList m_hostTools;
+    QString m_hostToolsDestination;
+    // The analysis' host (empty: this Mac).
+    QString m_destination;
     QTimer m_changed;
     lsp::LanguageServers *m_servers{nullptr};
     // Each analysis' number: a stopped one's results are dropped.

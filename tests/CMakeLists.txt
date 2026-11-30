@@ -68,6 +68,7 @@ set(lint_sources
     ../src/lint/LintProject.cpp
     ../src/lint/Linters.h
     ../src/lint/Linters.cpp
+    ../src/lint/LintersHost.cpp
 )
 
 set(lsp_sources

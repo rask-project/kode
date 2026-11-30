@@ -1403,6 +1403,71 @@ Window {
                 }
             }
 
+            // The table's linters on the host, found with its servers (Detect above).
+            FormGroup {
+                visible: OpenDocuments.linters.hostToolsDestination === remotePage.current
+
+                FormRow {
+                    label: qsTr("Linters")
+                    detail: qsTr("Edit > Analyze Project and the files you open run them on the host, with the project's build there")
+                    showSeparator: false
+                }
+
+                Repeater {
+                    model: OpenDocuments.linters.hostToolsDestination === remotePage.current ? OpenDocuments.linters.hostTools : []
+
+                    delegate: Item {
+                        id: hostLinterRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool found: modelData.path !== ""
+                        readonly property bool installable: !found && modelData.install !== ""
+                        property bool copied: false
+
+                        Layout.fillWidth: true
+                        implicitHeight: hostLinterForm.implicitHeight
+
+                        FormRow {
+                            id: hostLinterForm
+
+                            anchors.fill: parent
+                            label: qsTr("%1 (%2)").arg(hostLinterRow.modelData.name).arg(hostLinterRow.modelData.languages)
+                            detail: hostLinterRow.found ? hostLinterRow.modelData.path : hostLinterRow.copied ? qsTr("Copied: paste it in the host’s terminal and run it") : hostLinterRow.installable ? qsTr("Not found. To install: %1").arg(hostLinterRow.modelData.install) : qsTr("Not found")
+                            monospaceDetail: hostLinterRow.found
+                            highlighted: hostLinterRow.copied
+                            leading: IconImage {
+                                name: hostLinterRow.copied ? "doc.on.clipboard" : hostLinterRow.found ? "checkmark.circle.fill" : "xmark.circle"
+                                sourceSize.width: 14
+                                sourceSize.height: 14
+                                color: hostLinterRow.found ? (Appearance.dark ? "#30d158" : "#28cd41") : SystemColors.tertiaryLabel
+                            }
+                        }
+
+                        TapHandler {
+                            enabled: hostLinterRow.installable
+                            onLongPressed: {
+                                OpenDocuments.linters.copyHostInstallCommand(hostLinterRow.index);
+                                hostLinterRow.copied = true;
+                                hostLinterCopiedTimer.restart();
+                            }
+                        }
+
+                        Timer {
+                            id: hostLinterCopiedTimer
+
+                            interval: 2500
+                            onTriggered: hostLinterRow.copied = false
+                        }
+
+                        HelpTag {
+                            text: hostLinterRow.installable ? qsTr("Press and hold to copy “%1”").arg(hostLinterRow.modelData.install) : ""
+                            delay: 500
+                        }
+                    }
+                }
+            }
+
             // Online for the first time here: what it has.
             Connections {
                 target: remotePage.host

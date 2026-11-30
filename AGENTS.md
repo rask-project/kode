@@ -333,6 +333,15 @@ Guidance for AI agents working in this repository.
   save, `Preferences.lintFiles`), its findings shown in its document
   (`diagnosticsFor()`, `filesLinted()`; `TextDocument::setLintDiagnostics()`,
   merged with the server's) and offered by Quick Fix. Settings > Linters.
+  `LintProject` — what both sides share: the table, .gitmodules and
+  compile_commands.json read from bytes, `parse()` (a host's file's bytes
+  given). `LintersHost.cpp` — a host's projects (ssh:// folders and
+  documents): linters found there (`process/which`; `hostTools` for
+  Settings > Remote with install commands), the project's build, submodules,
+  database and qmllint options read there, files listed with
+  `search/files`, run through `RemoteProcess` (4 at a time), outputs and
+  files read with `fs/read`, fixes written over the version read; a host's
+  file named by its URL (`fileKey()`, also `OpenDocuments`' and `Fixes`').
 - `remote/` — `kode-remote`, the agent Kode runs on a host over SSH
   (`docs/REMOTE.md`: the plan, its stages marked as done). C++23, POSIX and
   yyjson (`external/yyjson`, a submodule), no Qt, `-fno-exceptions`;
@@ -646,7 +655,7 @@ Guidance for AI agents working in this repository.
   moving with edits), and with clangd installed real round trips: an
   error, a member completed, a type styled, a missing ';' fixed),
   `tst_remote` (frames; Kode and a locally built `kode-remote` over stdio,
-  and through the bridge and daemon; `worksOnARealHost` against a real host
+  and through the bridge and daemon; a host's project linted and fixed; `worksOnARealHost` against a real host
   named by `KODE_TEST_HOST`…, skipped without one), `tst_splits` with stand-in views, `OpenDocuments` and `DocumentHistory`), run offscreen with
   `ctest`; the sources under test are compiled into each test.
 - `cmake/` — `Info.plist.in`, `FinderKeys.plist.in` (the document types
