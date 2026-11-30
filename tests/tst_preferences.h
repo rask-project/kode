@@ -13,6 +13,7 @@ private slots:
     void hasDefaults();
     void clampsAndNotifiesOnlyOnChange();
     void instancesShareTheSettings();
+    void keepsThePanelsPlaceAndSize();
     void keepsOneCustomServerPerSyntax();
     void keepsRemoteHostsAndTheirFolders();
 

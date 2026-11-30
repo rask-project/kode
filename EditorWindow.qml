@@ -37,9 +37,10 @@ ApplicationWindow {
     property real sidebarWidth: 240
     // The panel (Apply Fixes, for now): at the right, or at the bottom under the splits.
     property bool panelVisible: false
-    property bool panelAtBottom: false
-    property real panelWidth: 340
-    property real panelHeight: 260
+    // Where it is and its size are the user's, for every window (Preferences); while its edge is dragged, here only.
+    property bool panelAtBottom: Preferences.panelAtBottom
+    property real panelWidth: Preferences.panelWidth
+    property real panelHeight: Preferences.panelHeight
 
     // The title bar's height: the sidebar, the splits and the panel at the right reach the window's top.
     readonly property real titleBarHeight: Math.max(root.SafeArea.margins.top, 34)
@@ -85,7 +86,7 @@ ApplicationWindow {
         if (bottom === root.panelAtBottom)
             return;
         if (!root.panelVisible) {
-            root.panelAtBottom = bottom;
+            Preferences.panelAtBottom = bottom;
             return;
         }
         revealAnimation.stop();
@@ -206,10 +207,7 @@ ApplicationWindow {
             folder: root.folder.toString(),
             sidebar: root.sidebarVisible,
             sidebarWidth: sidebar.SplitView.preferredWidth,
-            panel: root.panelVisible,
-            panelAtBottom: root.panelAtBottom,
-            panelWidth: root.panelWidth,
-            panelHeight: root.panelHeight
+            panel: root.panelVisible
         };
     }
 
@@ -1391,8 +1389,14 @@ ApplicationWindow {
                             xAxis.enabled: !root.panelAtBottom
                             yAxis.enabled: root.panelAtBottom
                             onActiveChanged: {
-                                if (active)
+                                if (active) {
                                     resize.start = workArea.extent;
+                                    return;
+                                }
+                                Preferences.panelWidth = Math.round(root.panelWidth);
+                                Preferences.panelHeight = Math.round(root.panelHeight);
+                                root.panelWidth = Qt.binding(() => Preferences.panelWidth);
+                                root.panelHeight = Qt.binding(() => Preferences.panelHeight);
                             }
                             onTranslationChanged: {
                                 if (!active)
@@ -1470,7 +1474,7 @@ ApplicationWindow {
                             easing.type: Easing.InCubic
                         }
                         ScriptAction {
-                            script: root.panelAtBottom = panelMove.toBottom
+                            script: Preferences.panelAtBottom = panelMove.toBottom
                         }
                         NumberAnimation {
                             target: workArea

@@ -166,8 +166,10 @@ Guidance for AI agents working in this repository.
   `TitleBarButtons`) to the other place, the destination outlined
   meanwhile (`EditorWindow`'s `workArea.dropTarget`); it slides in and out
   (shown, hidden, moved: `workArea.reveal`, `movePanel()`); its edge
-  resizes it; where it is, its width and height and whether it shows are
-  saved with the session. Shown and hidden by View > Show Panel (⌥⌘0) and, at the
+  resizes it; where it is and its width and height are the user's, for
+  every window and launch (`Preferences.panelAtBottom`, `panelWidth`,
+  `panelHeight`, written when a drag ends), whether it shows is saved with
+  the folder's session. Shown and hidden by View > Show Panel (⌥⌘0) and, at the
   right, the button at the title bar's right (`panelButton`; the top-right
   split's bar ends before it: `trailingInset`), at the bottom its pages'
   buttons in the status bar instead (the title bar's button gone). Its page, `ApplyFixes.qml` (Apply Fixes…,

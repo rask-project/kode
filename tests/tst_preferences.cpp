@@ -52,6 +52,20 @@ void TestPreferences::instancesShareTheSettings()
     QVERIFY(second.indentWithTabs());
 }
 
+void TestPreferences::keepsThePanelsPlaceAndSize()
+{
+    kode::Preferences first;
+    QVERIFY(!first.panelAtBottom());
+    QCOMPARE(first.panelWidth(), 340);
+    first.setPanelAtBottom(true);
+    first.setPanelHeight(300);
+    first.setPanelWidth(10);
+    const kode::Preferences second;
+    QVERIFY(second.panelAtBottom());
+    QCOMPARE(second.panelHeight(), 300);
+    QCOMPARE(second.panelWidth(), 120);
+}
+
 void TestPreferences::keepsOneCustomServerPerSyntax()
 {
     kode::Preferences preferences;

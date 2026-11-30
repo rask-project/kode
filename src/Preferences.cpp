@@ -36,6 +36,10 @@ const QString transparentEditorKey{QStringLiteral("window/transparentEditor")};
 const QString showHiddenFilesKey{QStringLiteral("sidebar/showHiddenFiles")};
 const QString syncWithEditorKey{QStringLiteral("sidebar/syncWithEditor")};
 const QString sidebarSizeKey{QStringLiteral("sidebar/size")};
+const QString panelAtBottomKey{QStringLiteral("panel/atBottom")};
+const QString panelWidthKey{QStringLiteral("panel/width")};
+const QString panelHeightKey{QStringLiteral("panel/height")};
+constexpr qint32 smallestPanel{120};
 const QString languageServersKey{QStringLiteral("languageServers/enabled")};
 const QString languageServerFoldersKey{QStringLiteral("languageServers/folders")};
 const QString clangdThreadsKey{QStringLiteral("languageServers/clangdThreads")};
@@ -252,6 +256,36 @@ qint32 Preferences::sidebarSize()
 void Preferences::setSidebarSize(qint32 size)
 {
     store(sidebarSizeKey, std::clamp(size, 0, largestSidebarSize));
+}
+
+bool Preferences::panelAtBottom()
+{
+    return QSettings().value(panelAtBottomKey, false).toBool();
+}
+
+void Preferences::setPanelAtBottom(bool bottom)
+{
+    store(panelAtBottomKey, bottom);
+}
+
+qint32 Preferences::panelWidth()
+{
+    return std::max(QSettings().value(panelWidthKey, 340).toInt(), smallestPanel);
+}
+
+void Preferences::setPanelWidth(qint32 width)
+{
+    store(panelWidthKey, std::max(width, smallestPanel));
+}
+
+qint32 Preferences::panelHeight()
+{
+    return std::max(QSettings().value(panelHeightKey, 260).toInt(), smallestPanel);
+}
+
+void Preferences::setPanelHeight(qint32 height)
+{
+    store(panelHeightKey, std::max(height, smallestPanel));
 }
 
 QStringList Preferences::monospacedFamilies()
