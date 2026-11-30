@@ -65,7 +65,9 @@ Guidance for AI agents working in this repository.
   the window buttons), Ctrl+Tab for the active split's switcher, its splits (`Splits` + `PaneLayout`), the menus
   (actions go to the active split), the editor's right-click menu (the
   same `Action`s, so their shortcuts show; `Popup.Native`), the file dialogs and the "Save
-  changes?" sheet (`review()` asks about each modified document in turn).
+  changes?" sheet (`review()` asks about each modified document in turn);
+  File > Save All (⌥⌘S, `saveAll()`: each modified document in turn, a new
+  one asking where; enabled by `OpenDocuments.anyModified`).
   Closing a window keeps the documents open unless it is the last one.
   `showDocument()` (not `show()`: that is the window's) puts a document in a
   split and closes the untouched new document it replaces.

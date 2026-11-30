@@ -174,6 +174,25 @@ void TestSplits::numbersUntitledDocuments()
     QCOMPARE(second->fileName(), QStringLiteral("Untitled"));
 }
 
+void TestSplits::tellsWhetherAnyIsModified()
+{
+    kode::OpenDocuments documents;
+    const QSignalSpy changed{&documents, &kode::OpenDocuments::anyModifiedChanged};
+    kode::Document *const first{documents.create()};
+    kode::Document *const second{documents.create()};
+    QVERIFY(!documents.anyModified());
+    first->textDocument()->replace(0, 0, QStringLiteral("a"), false, {});
+    second->textDocument()->replace(0, 0, QStringLiteral("b"), false, {});
+    QVERIFY(documents.anyModified());
+    QCOMPARE(documents.modifiedDocuments().size(), 2);
+    // Closed with their changes: none left.
+    documents.close(first);
+    QVERIFY(documents.anyModified());
+    documents.close(second);
+    QVERIFY(!documents.anyModified());
+    QVERIFY(!changed.isEmpty());
+}
+
 void TestSplits::goesBackAndForward()
 {
     kode::OpenDocuments documents;

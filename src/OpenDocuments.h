@@ -29,6 +29,8 @@ class OpenDocuments : public QObject
     // By name, for the documents menu.
     Q_PROPERTY(QVariantList sortedDocuments READ sortedDocuments NOTIFY documentsChanged)
     Q_PROPERTY(qint32 count READ count NOTIFY documentsChanged)
+    // Some document has unsaved changes (File > Save All).
+    Q_PROPERTY(bool anyModified READ anyModified NOTIFY anyModifiedChanged)
     // Their language servers: the settings and what was found.
     Q_PROPERTY(kode::lsp::LanguageServers *languageServers READ languageServers CONSTANT)
     // Their formatters: what was found, and formatting one.
@@ -60,6 +62,7 @@ public:
     // The most recent document other than `document`, or null.
     Q_INVOKABLE [[nodiscard]] kode::Document *other(const kode::Document *document) const;
     Q_INVOKABLE [[nodiscard]] QVariantList modifiedDocuments() const;
+    [[nodiscard]] bool anyModified() const;
     // The documents of `url`, or of files in it when it is a folder.
     Q_INVOKABLE [[nodiscard]] QVariantList documentsIn(const QUrl &url) const;
     // `from` (a file or folder) was renamed or moved to `to`: the documents of it, or in it, follow.
@@ -93,6 +96,7 @@ public:
 
 signals:
     void documentsChanged();
+    void anyModifiedChanged();
     // Views showing `document` must show another one.
     void documentClosing(kode::Document *document);
     void errorOccurred(const QString &message);

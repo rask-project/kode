@@ -24,6 +24,7 @@ private slots:
     void opensACommandsNewFile();
     void keepsTheMostRecentFirst();
     void numbersUntitledDocuments();
+    void tellsWhetherAnyIsModified();
     void goesBackAndForward();
     void visitingDropsWhatWasAhead();
     void forgetsClosedDocuments();

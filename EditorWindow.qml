@@ -121,6 +121,24 @@ ApplicationWindow {
         document.save();
     }
 
+    // File > Save All: every modified document, one after another (a new one asks where, in view; Cancel stops).
+    function saveAll() {
+        const documents = OpenDocuments.modifiedDocuments();
+        const next = index => {
+            const document = documents[index] as Document;
+            if (!document)
+                return;
+            if (!document.modified) {
+                next(index + 1);
+                return;
+            }
+            if (document.fileUrl.toString() === "" && root.activeDocument !== document)
+                root.showDocument(document, null);
+            root.save(document, () => next(index + 1));
+        };
+        next(0);
+    }
+
     function startSaving(document: Document, then) {
         root.savingDocument = then ? document : null;
         root.afterSaving = then;
@@ -575,6 +593,15 @@ ApplicationWindow {
                     shortcut: StandardKey.SaveAs
                     enabled: root.activeDocument !== null
                     onTriggered: root.saveAs(root.activeDocument, null)
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: qsTr("Save All")
+                    // ⌥⌘S, as Xcode's.
+                    shortcut: "Ctrl+Alt+S"
+                    enabled: OpenDocuments.anyModified
+                    onTriggered: root.saveAll()
                 }
             }
             MenuSeparator {}

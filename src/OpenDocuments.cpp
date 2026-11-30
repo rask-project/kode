@@ -57,6 +57,8 @@ QVariantList toList(const std::vector<Document *> &documents)
 
 OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
 {
+    // A modified document closed (its changes discarded) counts too.
+    connect(this, &OpenDocuments::documentsChanged, this, &OpenDocuments::anyModifiedChanged);
     connect(&m_languageServers, &lsp::LanguageServers::locationsFound, this, &OpenDocuments::locationsFound);
     connect(&m_languageServers, &lsp::LanguageServers::codeActionsFound, this, &OpenDocuments::codeActionsFound);
     // An edit to a file not open (a fix across files): opened for it.
@@ -288,6 +290,7 @@ Document *OpenDocuments::adopt(Pointer document)
     disconnect(adopted, nullptr, this, nullptr);
     connect(adopted, &Document::errorOccurred, this, &OpenDocuments::errorOccurred);
     connect(adopted, &Document::changedOnDisk, this, [this, adopted] { emit changedOnDisk(adopted); });
+    connect(adopted, &Document::modifiedChanged, this, &OpenDocuments::anyModifiedChanged);
     // A large file that could not be read after all: it was never open.
     connect(adopted, &Document::loadFailed, this, [this, adopted] { close(adopted); });
     // Saving an untitled document names it: the others are numbered again.
@@ -366,6 +369,11 @@ QVariantList OpenDocuments::documentsIn(const QUrl &url) const
         }
     }
     return toList(found);
+}
+
+bool OpenDocuments::anyModified() const
+{
+    return std::ranges::any_of(m_documents, [](const Pointer &document) { return document->modified(); });
 }
 
 QVariantList OpenDocuments::modifiedDocuments() const
