@@ -32,6 +32,8 @@ private slots:
     void saveWaitsForFormatting();
     void saveStopsWaitingAfterTwoSeconds();
     void saveGoesOnWhenFormattingFails();
+    void serverFormattingDroppedAfterAnEdit();
+    void saveDropsALateServerAnswer();
     void nothingToFormatSavesNow();
 
 private:

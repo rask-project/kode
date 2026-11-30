@@ -1171,7 +1171,13 @@ void LanguageServers::applyTextEdits(Document &document, const QJsonArray &edits
     }
 }
 
-bool LanguageServers::format(Document *document, qsizetype start, qsizetype end, std::function<void(QString)> done)
+bool LanguageServers::format(
+    Document *document,
+    qsizetype start,
+    qsizetype end,
+    std::function<bool()> wanted,
+    std::function<void(QString)> done
+)
 {
     const auto found{m_entries.find(document)};
     LanguageServer *const server{
@@ -1204,15 +1210,17 @@ bool LanguageServers::format(Document *document, qsizetype start, qsizetype end,
     server->request(
         ranged ? u"textDocument/rangeFormatting"_s : u"textDocument/formatting"_s,
         params,
-        [this, target, version = found->version, done = std::move(done)](const QJsonValue &result) {
+        [this, target, version = found->version, wanted = std::move(wanted), done = std::move(done)](
+            const QJsonValue &result
+        ) {
             // An error has no result (none to make is null).
             if (result.isUndefined()) {
                 done(tr("The language server could not format it."));
                 return;
             }
             const auto entry{m_entries.constFind(target.data())};
-            // Edited meanwhile: the edits are for another text.
-            if (target == nullptr || entry == m_entries.cend() || entry->version != version) {
+            // Edited meanwhile (the edits are for another text), or given up on.
+            if (target == nullptr || entry == m_entries.cend() || entry->version != version || !wanted()) {
                 done({});
                 return;
             }

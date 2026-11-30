@@ -173,12 +173,15 @@ private:
     QString m_hostToolsDestination;
     // The documents prepareSave() formats, each with its ticket.
     QHash<const Document *, quint64> m_saving;
+    // The documents a server formats, each with its run's number (none: given up on).
+    QHash<const Document *, quint64> m_serverRuns;
     QVariantList m_tools;
     QVariantList m_customFormatters;
     QVariantList m_customFound;
     QStringList m_syntaxes;
     lsp::LanguageServers *m_servers{nullptr};
     quint64 m_lastSave{0U};
+    quint64 m_lastServerRun{0U};
 };
 
 } // namespace format

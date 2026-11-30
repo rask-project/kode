@@ -962,6 +962,8 @@ bool Formatters::prepareSave(Document *document, qint32 mode)
             return;
         }
         std::erase_if(m_running, [&target](const auto &running) { return running->document() == target.data(); });
+        // A server's answer that comes later is dropped: the text saved stays.
+        m_serverRuns.remove(target.data());
         readyToSave(target.data());
     });
     return true;
@@ -1048,11 +1050,20 @@ bool Formatters::byServer(Document &document, const QList<TextDocument::Lines> &
         ranges.isEmpty() ? 0 : buffer.lineStart(ranges.last().last) + buffer.lineLength(ranges.last().last)
     };
     const QPointer<Document> target{&document};
-    return m_servers->format(&document, start, end, [this, target](const QString &error) {
-        if (target != nullptr) {
-            finish(target.data(), target->textDocument()->languageServer(), error);
+    const quint64 run{++m_lastServerRun};
+    m_serverRuns.insert(&document, run);
+    const auto wanted{[this, target, run] { return target != nullptr && m_serverRuns.value(target.data()) == run; }};
+    const bool started{m_servers->format(&document, start, end, wanted, [this, target, run](const QString &error) {
+        if (target == nullptr || m_serverRuns.value(target.data()) != run) {
+            return;
         }
-    });
+        m_serverRuns.remove(target.data());
+        finish(target.data(), target->textDocument()->languageServer(), error);
+    })};
+    if (!started) {
+        m_serverRuns.remove(&document);
+    }
+    return started;
 }
 
 void Formatters::finish(Document *document, const QString &name, const QString &error)

@@ -140,8 +140,14 @@ public:
     void applyEditFor(const Document *document, const QJsonObject &edit);
     // Formats `document` by its server: characters [start, end) where it
     // formats a range, else all of it; `done` with an error (empty: made, or
-    // dropped after an edit). false: no server that formats it.
-    bool format(Document *document, qsizetype start, qsizetype end, std::function<void(QString error)> done);
+    // dropped: after an edit, or no longer `wanted`). false: no server that formats it.
+    bool format(
+        Document *document,
+        qsizetype start,
+        qsizetype end,
+        std::function<bool()> wanted,
+        std::function<void(QString error)> done
+    );
     // How a document is opened for an edit to a file not open yet.
     void setOpener(std::function<Document *(const QUrl &)> opener) { m_opener = std::move(opener); }
     // What typed asks `document`'s server for completions besides a word.

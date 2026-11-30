@@ -481,6 +481,75 @@ bool open(Document &document, const QString &path, const QByteArray &text, const
     return true;
 }
 
+// A stand-in language server that formats (its first line upper-cased) `delay` seconds after it is asked.
+QString writeSlowServer(const QTemporaryDir &folder)
+{
+    const QString path{folder.filePath(u"server.py"_s)};
+    QFile script{path};
+    if (!script.open(QIODevice::WriteOnly)) {
+        return {};
+    }
+    script.write(R"(import json, sys, time
+delay = float(sys.argv[1])
+texts = {}
+def read():
+    length = 0
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            sys.exit(0)
+        if line in (b"\r\n", b"\n"):
+            break
+        if line.lower().startswith(b"content-length:"):
+            length = int(line.split(b":")[1])
+    return json.loads(sys.stdin.buffer.read(length))
+def send(message):
+    body = json.dumps(message).encode()
+    sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+    sys.stdout.buffer.flush()
+while True:
+    message = read()
+    method = message.get("method")
+    params = message.get("params", {})
+    if method == "initialize":
+        send({"jsonrpc": "2.0", "id": message["id"], "result": {"capabilities": {"textDocumentSync": 1, "documentFormattingProvider": True}}})
+    elif method == "textDocument/didOpen":
+        texts[params["textDocument"]["uri"]] = params["textDocument"]["text"]
+    elif method == "textDocument/didChange":
+        texts[params["textDocument"]["uri"]] = params["contentChanges"][-1]["text"]
+    elif method == "textDocument/formatting":
+        first = texts[params["textDocument"]["uri"]].split("\n")[0]
+        time.sleep(delay)
+        end = {"line": 0, "character": len(first)}
+        send({"jsonrpc": "2.0", "id": message["id"], "result": [{"range": {"start": {"line": 0, "character": 0}, "end": end}, "newText": first.upper()}]})
+    elif method == "exit":
+        sys.exit(0)
+    elif "id" in message:
+        send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+)");
+    return path;
+}
+
+// `document` on the stand-in server, answering after `delay` seconds; false without python3.
+bool onSlowServer(Setup &setup, const QTemporaryDir &folder, Document &document, const QString &delay)
+{
+    const QString python{QStandardPaths::findExecutable(u"python3"_s)};
+    if (python.isEmpty()) {
+        return false;
+    }
+    setup.servers.setCustomServers({QVariantMap{
+        {u"syntax"_s, u"Dockerfile"_s},
+        {u"command"_s, python + u" "_s + writeSlowServer(folder) + u" "_s + delay},
+        {u"languageId"_s, u"dockerfile"_s},
+    }});
+    setup.servers.setEnabled(true);
+    if (!open(document, folder.filePath(u"Dockerfile"_s), "from alpine\n", u"Dockerfile"_s)) {
+        return false;
+    }
+    setup.servers.add(&document);
+    return QTest::qWaitFor([&document] { return document.textDocument()->languageServerFormats(); }, 30000);
+}
+
 // Replaces line `line`'s text (0-based) with `text`.
 void editLine(TextDocument &document, qsizetype line, const QString &text)
 {
@@ -598,6 +667,45 @@ void TestFormat::saveGoesOnWhenFormattingFails()
     QVERIFY(setup.formatters.prepareSave(&document, Formatters::WholeDocument));
     QVERIFY(savable.wait());
     QCOMPARE(failed.count(), 1);
+}
+
+void TestFormat::serverFormattingDroppedAfterAnEdit()
+{
+    Setup setup;
+    QTemporaryDir folder;
+    Document document;
+    if (!onSlowServer(setup, folder, document, u"1"_s)) {
+        QSKIP("python3 is not installed");
+    }
+    QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    // Edited before the answer: it was for another text.
+    document.textDocument()->replace(0, 0, u"# a\n"_s, false, {});
+    QVERIFY(formatted.wait(10000));
+    QCOMPARE(document.textDocument()->text(), u"# a\nfrom alpine\n"_s);
+    // Asked again, made.
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(formatted.wait(10000));
+    QCOMPARE(document.textDocument()->text(), u"# A\nfrom alpine\n"_s);
+}
+
+void TestFormat::saveDropsALateServerAnswer()
+{
+    Setup setup;
+    QTemporaryDir folder;
+    Document document;
+    if (!onSlowServer(setup, folder, document, u"3"_s)) {
+        QSKIP("python3 is not installed");
+    }
+    QSignalSpy savable{&setup.formatters, &Formatters::savable};
+    QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+    QVERIFY(setup.formatters.prepareSave(&document, Formatters::WholeDocument));
+    QVERIFY(savable.wait(5000));
+    // The answer after the 2 s: not made, the text saved stays.
+    QTest::qWait(2000);
+    QCOMPARE(document.textDocument()->text(), u"from alpine\n"_s);
+    QVERIFY(!document.textDocument()->modified());
+    QCOMPARE(formatted.count(), 0);
 }
 
 void TestFormat::nothingToFormatSavesNow()
