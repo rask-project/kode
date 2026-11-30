@@ -287,10 +287,11 @@ qt_add_executable(tst_lsp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
+    ${format_sources}
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_lsp PRIVATE ../src ../src/lint ../src/lsp ../src/editor)
+target_include_directories(tst_lsp PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
 target_link_libraries(tst_lsp PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(tst_lsp PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 add_test(NAME tst_lsp COMMAND tst_lsp)
@@ -353,10 +354,11 @@ qt_add_executable(tst_lint
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
+    ${format_sources}
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_lint PRIVATE ../src ../src/editor ../src/lint ../src/lsp)
+target_include_directories(tst_lint PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
 target_link_libraries(tst_lint PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(tst_lint PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 add_test(NAME tst_lint COMMAND tst_lint)

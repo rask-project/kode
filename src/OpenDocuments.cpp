@@ -71,6 +71,9 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
         })};
         return found != m_documents.end() ? found->get() : nullptr;
     });
+    connect(&m_linters, &lint::Linters::fixedInDocument, this, [this](Document *document, const auto &lines) {
+        m_formatters.formatFixed(*document, lines);
+    });
     // The linter's findings shown in the documents of their files.
     connect(&m_linters, &lint::Linters::filesLinted, this, [this](const QStringList &files) {
         for (const Pointer &document : m_documents) {

@@ -401,6 +401,20 @@ void TextDocument::replaceEach(const QList<Change> &changes, Caret before)
     commit(std::move(step), false);
 }
 
+QList<TextDocument::Lines> TextDocument::linesOf(const QList<Change> &made) const
+{
+    QList<Lines> lines;
+    lines.reserve(made.size());
+    qsizetype shift{0};
+    for (const Change &change : made) {
+        const qsizetype start{change.range.position + shift};
+        shift += change.text.size() - change.range.count;
+        const qsizetype end{start + std::max<qsizetype>(change.text.size() - 1, 0)};
+        lines.append({.first = m_buffer.lineAt(start), .last = m_buffer.lineAt(end)});
+    }
+    return lines;
+}
+
 void TextDocument::commit(Step step, bool mergeable)
 {
     const bool wasModified{modified()};

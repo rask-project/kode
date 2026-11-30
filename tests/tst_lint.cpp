@@ -2,6 +2,7 @@
 
 #include "Document.h"
 #include "Fixes.h"
+#include "Formatters.h"
 #include "LanguageServers.h"
 #include "LintOutput.h"
 #include "Linters.h"
@@ -513,6 +514,57 @@ void TestLint::analyzesWithRealLinters()
         QCOMPARE(finding(u"shellcheck"_s).fixedLine, u"echo \"$1\""_s);
     }
     QVERIFY2(linters.notes().isEmpty(), qPrintable(linters.notes().join(u'\n')));
+}
+
+void TestLint::formatsClangTidysFixes()
+{
+    const QString llvm{u"/opt/homebrew/opt/llvm/bin"_s};
+    if (!QFileInfo::exists(llvm + u"/clang-tidy"_s) || !QFileInfo::exists(llvm + u"/clang-format"_s)) {
+        QSKIP("no clang-tidy and clang-format");
+    }
+    QTemporaryDir project;
+    const QString root{project.path()};
+    QVERIFY(write(project.filePath(u".clang-tidy"_s), "Checks: \"-*,misc-const-correctness\"\n"));
+    QVERIFY(write(project.filePath(u".clang-format"_s), "BasedOnStyle: LLVM\nIndentWidth: 4\n"));
+    QVERIFY(write(
+        project.filePath(u"a.cpp"_s),
+        "struct S {};\nS *g();\nvoid f()\n{\n    S *const p{g()};\n    (void)p;\n}\n"
+    ));
+    QVERIFY(write(
+        project.filePath(u"build/compile_commands.json"_s),
+        u"[{\"directory\": \"%1\", \"file\": \"a.cpp\", \"arguments\": [\"c++\", \"-std=c++17\", \"-c\", \"a.cpp\"]}]"_s
+            .arg(root)
+            .toUtf8()
+    ));
+    kode::Document open;
+    QVERIFY(open.load(QUrl::fromLocalFile(project.filePath(u"a.cpp"_s))));
+    QTRY_VERIFY(!open.loading());
+    open.textDocument()->setSyntax(u"C++"_s);
+
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({llvm});
+    kode::format::Formatters formatters{servers};
+    kode::lint::Linters linters{servers};
+    linters.setDocumentFinder([&open, &project](const QString &path) {
+        return path == QFileInfo{project.filePath(u"a.cpp"_s)}.canonicalFilePath() ? &open : nullptr;
+    });
+    QObject::connect(
+        &linters,
+        &kode::lint::Linters::fixedInDocument,
+        &formatters,
+        [&formatters](auto *document, const auto &lines) { formatters.formatFixed(*document, lines); }
+    );
+    QSignalSpy formatted{&formatters, &kode::format::Formatters::formatted};
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(root)));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 60000);
+    QCOMPARE(linters.findings().size(), 1);
+    QCOMPARE(linters.apply({0}).made, 1);
+    // clang-tidy's text is " const" before the '*': formatted, as clang-tidy -fix does.
+    QTRY_COMPARE_WITH_TIMEOUT(formatted.count(), 1, 30000);
+    QCOMPARE(
+        open.textDocument()->text(),
+        u"struct S {};\nS *g();\nvoid f()\n{\n    S const *const p{g()};\n    (void)p;\n}\n"_s
+    );
 }
 
 void TestLint::readsQmllintResponseFiles()

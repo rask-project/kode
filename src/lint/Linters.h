@@ -166,6 +166,8 @@ signals:
     void filesLinted(const QStringList &files);
     void lintFilesChanged();
     void hostToolsChanged();
+    // clang-tidy's fixes made in an open document, on these lines: unformatted, as it exports them.
+    void fixedInDocument(kode::Document *document, const QList<kode::TextDocument::Lines> &lines);
 
 private:
     static constexpr quint64 Listing{1U << 0U};
@@ -278,7 +280,8 @@ private:
     // The rest of `file`'s findings (and fixes there) moved by `edits`, made.
     void moveFindings(const QString &file, const QList<FileEdit> &edits);
     // Applies one file's changes; false when it changed since its analysis.
-    bool applyToFile(const QString &file, QList<FileEdit> edits);
+    // `raw`: clang-tidy's, the lines told (fixedInDocument()) when made in a document.
+    bool applyToFile(const QString &file, QList<FileEdit> edits, bool raw);
 
     std::vector<std::unique_ptr<Run>> m_running;
     // Files linted alone.

@@ -356,6 +356,7 @@ ApplicationWindow {
         document: root.activeDocument
         servers: OpenDocuments.languageServers
         linters: OpenDocuments.linters
+        formatters: OpenDocuments.formatters
         folder: root.folder
         active: root.panelVisible
     }

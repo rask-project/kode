@@ -647,6 +647,15 @@ Fixes::Taken Fixes::taken() const
     return taken;
 }
 
+void Fixes::setFormatters(format::Formatters *formatters)
+{
+    if (m_formatters == formatters) {
+        return;
+    }
+    m_formatters = formatters;
+    emit formattersChanged();
+}
+
 void Fixes::apply()
 {
     if (project()) {
@@ -669,6 +678,12 @@ void Fixes::apply()
     TextDocument *const text{m_document->textDocument()};
     if (!changes.isEmpty()) {
         text->replaceEach(changes, text->place().caret);
+    }
+    const bool raw{std::ranges::any_of(chosen.items, [this](qint32 index) {
+        return m_items.at(index).source == u"clang-tidy"_s;
+    })};
+    if (raw && !changes.isEmpty() && m_formatters != nullptr) {
+        m_formatters->formatFixed(*m_document, text->linesOf(changes));
     }
     // A command alone (taken()): run once its edit is made; its own edit comes as workspace/applyEdit.
     const auto command{std::ranges::find_if(chosen.items, [this](qint32 index) {

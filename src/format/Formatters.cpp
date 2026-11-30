@@ -763,6 +763,23 @@ bool Formatters::formatEdited(Document *document)
     return formatLines(*document, document->textDocument()->editedLines());
 }
 
+bool Formatters::formatFixed(Document &document, const QList<TextDocument::Lines> &ranges)
+{
+    const QUrl url{document.fileUrl()};
+    const bool running{std::ranges::any_of(m_running, [&document](const auto &each) {
+        return each->document() == &document;
+    })};
+    if (ranges.isEmpty() || document.loading() || running || !url.isLocalFile() || custom(document).has_value()) {
+        return false;
+    }
+    std::optional<Run> run{fromTable(document, ranges)};
+    if (!run) {
+        return false;
+    }
+    startRun(document, std::move(*run));
+    return true;
+}
+
 bool Formatters::formatLines(Document &document, const QList<TextDocument::Lines> &ranges)
 {
     // One at a time per document: a second request while one runs is that one.

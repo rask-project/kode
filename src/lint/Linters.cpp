@@ -731,7 +731,10 @@ Linters::Applied Linters::apply(QList<qsizetype> indices)
     QStringList changed;
     for (auto file{byFile.begin()}; file != byFile.end(); ++file) {
         std::ranges::sort(*file, {}, &FileEdit::start);
-        const bool ok{applyToFile(file.key(), *file)};
+        const bool raw{std::ranges::any_of(findingsOf.value(file.key()), [this](qsizetype index) {
+            return m_findings.at(index).source == u"clang-tidy"_s;
+        })};
+        const bool ok{applyToFile(file.key(), *file, raw)};
         if (ok) {
             changed.append(file.key());
         }
@@ -998,7 +1001,7 @@ void Linters::moveFindings(const QString &file, const QList<FileEdit> &edits)
     }
 }
 
-bool Linters::applyToFile(const QString &file, QList<FileEdit> edits)
+bool Linters::applyToFile(const QString &file, QList<FileEdit> edits, bool raw)
 {
     const auto expected{m_hashes.constFind(file)};
     if (expected == m_hashes.cend()) {
@@ -1017,6 +1020,9 @@ bool Linters::applyToFile(const QString &file, QList<FileEdit> edits)
         });
         text->replaceEach(changes, text->place().caret);
         m_hashes.insert(file, qHash(text->text().toUtf8()));
+        if (raw) {
+            emit fixedInDocument(document, text->linesOf(changes));
+        }
         return true;
     }
     if (onHost(file)) {

@@ -170,6 +170,8 @@ public:
     void replaceEach(const QList<Range> &ranges, const QString &text, bool mergeable, Caret before);
     // Makes each of `changes` (by position, apart): one undo step, never merged.
     void replaceEach(const QList<Change> &changes, Caret before);
+    // The lines `made` (by position, apart; just made by replaceEach()) cover now.
+    [[nodiscard]] QList<Lines> linesOf(const QList<Change> &made) const;
     // The lines edited since the text was set or saved, sorted and apart
     // (undoing back counts as editing).
     [[nodiscard]] const QList<Lines> &editedLines() const noexcept { return m_edited; }

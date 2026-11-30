@@ -26,6 +26,7 @@ private slots:
     // The real linters installed here (others skipped): each one's finding and fix.
     void analyzesWithRealLinters();
     // A QML file linted with its module's options from the build (imports found).
+    void formatsClangTidysFixes();
     void readsQmllintResponseFiles();
     void lintsQmlAsItsBuildDoes();
     // A file linted alone (as it opens or saves): its findings replace its own,

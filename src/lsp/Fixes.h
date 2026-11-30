@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Formatters.h"
 #include "LanguageServers.h"
 #include "Linters.h"
 #include "TextDocument.h"
@@ -34,6 +35,8 @@ class Fixes : public QAbstractListModel
     Q_PROPERTY(kode::lsp::LanguageServers *servers READ servers WRITE setServers NOTIFY serversChanged)
     // The project's analysis (Analyze Project), for the Project scope.
     Q_PROPERTY(kode::lint::Linters *linters READ linters WRITE setLinters NOTIFY lintersChanged)
+    // Formats the lines clang-tidy's fixes change (they come unformatted).
+    Q_PROPERTY(kode::format::Formatters *formatters READ formatters WRITE setFormatters NOTIFY formattersChanged)
     // The scope: the project's findings (else the document's problems).
     Q_PROPERTY(bool project READ project WRITE setProject NOTIFY projectChanged)
     // The project's folder: only the findings in its files are listed.
@@ -89,6 +92,8 @@ public:
     [[nodiscard]] bool loading() const noexcept { return (m_flags & Loading) != 0U; }
     [[nodiscard]] lint::Linters *linters() const { return m_linters; }
     void setLinters(lint::Linters *linters);
+    [[nodiscard]] format::Formatters *formatters() const { return m_formatters; }
+    void setFormatters(format::Formatters *formatters);
     [[nodiscard]] bool project() const noexcept { return (m_flags & Project) != 0U; }
     void setProject(bool project);
     [[nodiscard]] QUrl folder() const { return m_folder; }
@@ -116,6 +121,7 @@ signals:
     void documentChanged();
     void serversChanged();
     void lintersChanged();
+    void formattersChanged();
     void projectChanged();
     void folderChanged();
     void activeChanged();
@@ -204,6 +210,7 @@ private:
     QPointer<Document> m_document;
     QPointer<LanguageServers> m_servers;
     QPointer<lint::Linters> m_linters;
+    QPointer<format::Formatters> m_formatters;
     // The folder's path as the file system has it, with a trailing '/'.
     QString m_folderPath;
     QUrl m_folder;
