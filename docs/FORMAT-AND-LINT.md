@@ -254,16 +254,17 @@ qmllint, bash-language-server shellcheck, rust-analyzer `cargo check`.
   (`textDocument.publishDiagnostics.codeActionsInline`): kept with the
   diagnostic and moved with it by edits. Other servers: one
   `textDocument/codeAction` over the whole document with all its
-  diagnostics, `only: ["quickfix"]`, when the sheet opens.
+  diagnostics, `only: ["quickfix"]`, when the panel shows them.
 - `source.fixAll` (`source.fixAll.ts`, ruff's, ESLint's) asked for
   separately and offered as one item: "Fix all auto-fixable problems".
 
 ### Apply Fixes… (the panel)
 
 Edit > Apply Fixes… (⌥⇧↩), and "Apply Fixes…" at the top of the status
-bar's list when any finding has a fix. A page of the window's side panel
-(at the right, resizable, shown by its button or ⌥⌘0; first a sheet, which
-covered the code a finding pointed at):
+bar's list when any finding has a fix. A page of the window's panel
+(at the right or at the bottom, moved by dragging its header, resizable,
+shown by its button, the status bar's page buttons or ⌥⌘0; first a sheet,
+which covered the code a finding pointed at):
 
 ```
 ┌ Apply Fixes ──────────────────────────────── main.cpp ┐
@@ -288,7 +289,7 @@ covered the code a finding pointed at):
   `command` is left to Quick Fix (⌥↩), which makes it alone.
 - A fix in another file (a header) goes through `applyEdit()`: opened if
   needed, one undo step there too.
-- When the server publishes again (the document changed), the sheet reads
+- When the server publishes again (the document changed), the panel reads
   the fixes again, asking the server where it must; a check turned off
   stays off.
 
@@ -300,12 +301,18 @@ covered the code a finding pointed at):
 - clangd runs clang-tidy on open documents only and may skip checks it
   considers slow (`FastCheckFilter` in `.clangd`). The whole project with
   every check is `run-clang-tidy`'s: see Later.
+- Its exported fixes are raw text (misc-const-correctness inserts
+  ` const` before the `*`: `S  const*const p`); `clang-tidy -fix` formats
+  them after. Kode does the same: the lines its fixes change in an open
+  document are formatted by the table's formatter (`Formatters::
+  formatFixed()`; not a custom command, which takes the whole text, nor
+  the server's).
 
 ## 5b. Linting the project
 
 The language servers lint the open documents. Analyze Project runs each
 language's linter over **every file of the project** instead, and its
-findings fill the same Apply Fixes… sheet, across files.
+findings fill the same Apply Fixes… panel, across files.
 
 ### The linters' table
 
@@ -431,8 +438,8 @@ linting). And what the done ones left:
   (`tst_remote`'s `formatsQmlOnAHost`).
 - [ ] Section 3: the servers not installed here surveyed (only clangd,
   qmlls and taplo were).
-- [ ] F6: Apply Fixes… tried by hand in the app (the sheet's QML has no
-  automated test).
+- [x] F6: Apply Fixes… tried by hand in the app, as a page of the panel
+  (at the right and at the bottom; its QML has no automated test).
 - [x] F6: a fix in another file, not open: opened and edited through
   `applyEdit()` (`fixesAskedOfAServer`).
 - [ ] F6: a host's document's server fixes through the stand-in host (its
@@ -440,8 +447,14 @@ linting). And what the done ones left:
 - [x] F6: a quick fix that is a server `command` is listed; it runs alone
   (its arguments are for the text as it is: with other fixes chosen it
   waits for the next pass), its edit coming back as `workspace/applyEdit`.
-- [ ] F10: Analyze Project tried by hand in the app (the sheet's Project
-  scope has no automated test).
+- [x] F10: Analyze Project tried by hand in the app (the panel's Project
+  scope; no automated test of its QML).
+- [x] F10: clang-tidy's fixes formatted where they are made in an open
+  document (`tst_lint`'s `formatsClangTidysFixes`, the real clang-tidy and
+  clang-format).
+- [ ] F10: clang-tidy's fixes in a file not open are written raw (the
+  formatter runs on a document); formatting them needs the file's text
+  formatted before it is written.
 - [x] F10: a file with CRLF line endings or a byte order mark is read as
   the editor shows it, fixed in its document or written back with its
   line ends (`readsLineEndsAndByteOrderMarks`, `fixesKeepLineEnds`).
@@ -633,7 +646,7 @@ stale). clangd's come with its diagnostics; for a server without them,
 `LanguageServers::requestFixes()` asks once over the whole document
 (`only: quickfix, source.fixAll`; an answer to an older version comes
 empty), "fix all" a group of its own. `ApplyFixes.qml`: a sheet on the
-window (each check with its linter and count; each fix with its line, the
+window, now a page of its panel (each check with its linter and count; each fix with its line, the
 problem and the line before → after; a click shows the place), Cancel and
 "Apply N Fixes" (Return). Edit > Apply Fixes… (⌥⇧↩) and "Apply Fixes…" at
 the top of the status bar's list when a problem has a fix. Tests
