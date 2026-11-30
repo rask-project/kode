@@ -34,4 +34,5 @@ private slots:
     void lintsAFileAlone();
     // Another project's analysis keeps this one's findings; the sheet lists its folder's only.
     void projectsKeepTheirFindings();
+    void analysisOutlivesTheSheet();
 };

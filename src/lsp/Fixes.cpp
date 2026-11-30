@@ -221,12 +221,17 @@ void Fixes::setActive(bool active)
     }
     m_flags = active ? (m_flags | Active) : (m_flags & ~Active);
     emit activeChanged();
-    if (active) {
+    // The project's list stays while hidden, with what was chosen in it: shown again as it was.
+    if (active && (!project() || (m_flags & ProjectStale) != 0U)) {
         reload();
-    } else {
+        return;
+    }
+    if (!active) {
         ++m_request;
         setLoading(false);
-        setItems({});
+        if (!project()) {
+            setItems({});
+        }
     }
 }
 
@@ -248,7 +253,9 @@ void Fixes::setLinters(lint::Linters *linters)
         connect(m_linters, &lint::Linters::findingsChanged, this, [this] {
             if (active() && project()) {
                 reload();
+                return;
             }
+            m_flags |= ProjectStale;
         });
     }
     emit lintersChanged();
@@ -263,6 +270,7 @@ void Fixes::setFolder(const QUrl &folder)
     const QString path{lint::Linters::fileKey(folder)};
     m_folderPath = path.isEmpty() ? QString{} : path + u'/';
     emit folderChanged();
+    m_flags |= ProjectStale;
     if (active() && project()) {
         reload();
     }
@@ -273,7 +281,7 @@ void Fixes::setProject(bool project)
     if (project == this->project()) {
         return;
     }
-    m_flags = project ? (m_flags | Project) : (m_flags & ~Project);
+    m_flags = (project ? (m_flags | Project) : (m_flags & ~Project)) | ProjectStale;
     m_leftOut = 0;
     emit projectChanged();
     if (active()) {
@@ -352,6 +360,7 @@ QList<Fixes::Item> Fixes::inlineItems() const
 
 void Fixes::readProject()
 {
+    m_flags &= ~ProjectStale;
     QList<Item> items;
     const QList<lint::Finding> &findings{m_linters != nullptr ? m_linters->findings() : QList<lint::Finding>{}};
     items.reserve(findings.size());

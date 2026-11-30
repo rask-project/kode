@@ -127,6 +127,8 @@ private:
     static constexpr quint64 Active{1U << 0U};
     static constexpr quint64 Loading{1U << 1U};
     static constexpr quint64 Project{1U << 2U};
+    // The project's list no longer matches the analysis (read again once shown).
+    static constexpr quint64 ProjectStale{1U << 3U};
 
     // One fix: its changes to the document, and to other files (a
     // WorkspaceEdit's `changes` without the document's).
@@ -205,7 +207,7 @@ private:
     // The folder's path as the file system has it, with a trailing '/'.
     QString m_folderPath;
     QUrl m_folder;
-    quint64 m_flags{0U};
+    quint64 m_flags{ProjectStale};
     // Each request's number: only the last one's answer counts.
     qint64 m_request{0};
     qint32 m_overlapping{0};

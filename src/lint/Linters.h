@@ -130,6 +130,8 @@ public:
     // linter, replacing the folder's findings; false when nothing can.
     Q_INVOKABLE bool analyze(const QUrl &folder);
     Q_INVOKABLE void stop();
+    // The analysis dropped (its findings, notes and what it read): memory back until the next one.
+    Q_INVOKABLE void clear();
     // Looks for the linters on a host (Settings > Remote): hostTools.
     Q_INVOKABLE void detectOnHost(const QString &destination);
     Q_INVOKABLE void copyHostInstallCommand(qint32 index) const;

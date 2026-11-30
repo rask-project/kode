@@ -667,4 +667,47 @@ void TestLint::projectsKeepTheirFindings()
     QCOMPARE(linters.findings().size(), 2);
 }
 
+void TestLint::analysisOutlivesTheSheet()
+{
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    QVERIFY(write(bin.filePath(u"ruff"_s), standInRuff, true));
+    QVERIFY(write(project.filePath(u"a.py"_s), "x = 1\n"));
+    QVERIFY(write(project.filePath(u"b.py"_s), "x = 2\n"));
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+
+    kode::lsp::Fixes fixes;
+    fixes.setLinters(&linters);
+    fixes.setProject(true);
+    fixes.setFolder(QUrl::fromLocalFile(project.path()));
+    fixes.setActive(true);
+    QCOMPARE(fixes.rowCount(), 3);
+    QCOMPARE(fixes.selectedCount(), 2);
+    // One left out, the sheet closed (a finding shown) and opened again: as it was.
+    fixes.toggle(2);
+    QCOMPARE(fixes.selectedCount(), 1);
+    fixes.setActive(false);
+    fixes.setActive(true);
+    QCOMPARE(fixes.rowCount(), 3);
+    QCOMPARE(fixes.selectedCount(), 1);
+
+    // Analyzed again while hidden: the new findings shown.
+    fixes.setActive(false);
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    fixes.setActive(true);
+    QCOMPARE(fixes.selectedCount(), 2);
+
+    // Cleared: nothing kept.
+    linters.clear();
+    QVERIFY(linters.findings().isEmpty());
+    QVERIFY(linters.folder().isEmpty());
+    QCOMPARE(linters.filesDone(), 0);
+    QCOMPARE(fixes.rowCount(), 0);
+}
+
 QTEST_MAIN(TestLint)

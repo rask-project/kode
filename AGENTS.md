@@ -151,7 +151,9 @@ Guidance for AI agents working in this repository.
   takes one off the list (`RecentDocuments.remove()`), without asking.
 - `Sheet.qml` — the frame of every dialog drawn in QML (Apply Fixes,
   Connect to Server; new ones too; each in a `Loader` of its window, made
-  when opened and gone when closed: `EditorWindow.sheet()`): near the top, centered, as wide as the
+  when opened and gone when closed: `EditorWindow.sheet()`; what must outlive
+  it stays outside: Apply Fixes' `Fixes` is the window's, the analysis
+  `Linters`', until its Clear): near the top, centered, as wide as the
   window allows up to `maximumWidth`, over a blur of the window's content
   (`behind`) as ⌘K's; its lists as tall as their rows up to `roomHeight`,
   then scrolled (`OverlayScrollBar`); buttons at the bottom right, Cancel
@@ -323,7 +325,8 @@ Guidance for AI agents working in this repository.
   on `LanguageServers::searchPath()` (then Homebrew's LLVM, Xcode's
   toolchain), the user's `customLinters` (`Preferences.customLinters`,
   compiler-style output) replacing it for their syntax; `analyze()` (Edit >
-  Analyze Project…, ⇧⌘B, Apply Fixes…' Project scope): the project's files
+  Analyze Project…, ⇧⌘B — showing the folder's analysis when it has one —,
+  Apply Fixes…' Project scope; `clear()` drops it): the project's files
   (not the build folder nor the git submodules: others' code)
   (clang-tidy: `compile_commands.json`'s; qmllint: each QML file with its
   module's options from the build, CMake's `.rcc/qmllint/<target>.rsp`, as

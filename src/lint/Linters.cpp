@@ -387,6 +387,25 @@ Linters::plans(const QString &compileDatabase, QStringList &notes, const QString
     return plans;
 }
 
+void Linters::clear()
+{
+    stop();
+    if (!m_root.isEmpty()) {
+        forget(m_root);
+    }
+    m_root.clear();
+    m_build.clear();
+    m_compileDatabase.clear();
+    m_plans.clear();
+    m_notes.clear();
+    m_done = 0;
+    m_total = 0;
+    m_findings.squeeze();
+    m_seen.squeeze();
+    m_hashes.squeeze();
+    emit progressChanged();
+}
+
 void Linters::forget(const QString &root)
 {
     // This project's findings go; other projects' (their windows', files linted alone) stay.

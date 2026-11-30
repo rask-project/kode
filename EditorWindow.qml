@@ -292,12 +292,24 @@ ApplicationWindow {
         }
     }
 
+    // Apply Fixes' list, kept by the window: its scope and what was chosen outlive the sheet.
+    Fixes {
+        id: windowFixes
+
+        document: root.activeDocument
+        servers: OpenDocuments.languageServers
+        linters: OpenDocuments.linters
+        folder: root.folder
+        active: (applyFixes.item as ApplyFixes)?.visible ?? false
+    }
+
     // ⌥⇧↩: the active document's fixes, chosen and made at once.
     Loader {
         id: applyFixes
 
         active: false
         sourceComponent: ApplyFixes {
+            fixes: windowFixes
             document: root.activeDocument
             folder: root.folder
             behind: content

@@ -18,34 +18,28 @@ import Kode
 Sheet {
     id: root
 
+    // The window's: what was chosen stays while the sheet is made again.
+    required property Fixes fixes
     property Document document: null
     // The window's folder: the project analyzed.
     property url folder
     readonly property Linters linters: OpenDocuments.linters
+    readonly property bool analyzed: linters.folder.toString() === folder.toString()
 
     signal placeChosen(url file, int line, int column, int position)
 
-    // Edit > Analyze Project: the Project scope, the analysis started.
+    // Edit > Analyze Project: the Project scope; the analysis started unless this folder has one (Analyze runs it again).
     function analyze() {
-        fixes.project = true;
+        root.fixes.project = true;
         root.open();
-        root.linters.analyze(root.folder);
+        if (!root.analyzed && !root.linters.analyzing)
+            root.linters.analyze(root.folder);
     }
 
     // Apply Fixes…: the document's.
     function showDocument() {
-        fixes.project = false;
+        root.fixes.project = false;
         root.open();
-    }
-
-    Fixes {
-        id: fixes
-
-        document: root.document
-        servers: OpenDocuments.languageServers
-        linters: root.linters
-        folder: root.folder
-        active: root.visible
     }
 
     contentItem: ColumnLayout {
@@ -69,8 +63,8 @@ Sheet {
             SegmentedControl {
                 visible: root.folder.toString() !== ""
                 segments: [qsTr("This File"), qsTr("Project")]
-                currentIndex: fixes.project ? 1 : 0
-                onActivated: index => fixes.project = index === 1
+                currentIndex: root.fixes.project ? 1 : 0
+                onActivated: index => root.fixes.project = index === 1
             }
 
             Item {
@@ -79,7 +73,7 @@ Sheet {
             Label {
                 elide: Text.ElideMiddle
                 Layout.maximumWidth: 300
-                text: fixes.project ? decodeURIComponent(root.folder.toString().replace(/\/$/, "").split("/").pop()) : (root.document?.fileName ?? "")
+                text: root.fixes.project ? decodeURIComponent(root.folder.toString().replace(/\/$/, "").split("/").pop()) : (root.document?.fileName ?? "")
                 color: SystemColors.secondaryLabel
             }
         }
@@ -87,7 +81,7 @@ Sheet {
         // The analysis: where it is, what it could not do; Analyze or Stop.
         RowLayout {
             Layout.fillWidth: true
-            visible: fixes.project
+            visible: root.fixes.project
             spacing: 8
 
             Label {
@@ -99,7 +93,7 @@ Sheet {
                     const notes = linters.notes.join("\n");
                     if (linters.analyzing)
                         return linters.filesTotal === 0 ? qsTr("Listing the project's files…") : qsTr("Analyzing %1 of %2 files…").arg(linters.filesDone).arg(linters.filesTotal);
-                    if (linters.folder.toString() !== root.folder.toString())
+                    if (!root.analyzed)
                         return qsTr("Analyze the project to list the problems its linters find in every file (Settings > Linters).");
                     const done = linters.filesDone === 1 ? qsTr("1 file analyzed") : qsTr("%1 files analyzed").arg(linters.filesDone);
                     return notes === "" ? done : done + "\n" + notes;
@@ -111,6 +105,12 @@ Sheet {
                 Layout.preferredWidth: 18
                 Layout.preferredHeight: 18
             }
+            // Its findings dropped: memory back until the next analysis.
+            Button {
+                visible: root.analyzed && !root.linters.analyzing
+                text: qsTr("Clear")
+                onClicked: root.linters.clear()
+            }
             Button {
                 text: root.linters.analyzing ? qsTr("Stop") : qsTr("Analyze")
                 onClicked: root.linters.analyzing ? root.linters.stop() : root.linters.analyze(root.folder)
@@ -120,12 +120,12 @@ Sheet {
         // Every fix at once, as each group's box does for its own.
         CheckBox {
             Layout.leftMargin: 18
-            visible: fixes.fixCount > 0
+            visible: root.fixes.fixCount > 0
             text: qsTr("All Fixes")
             tristate: true
             checkable: false
-            checkState: fixes.allChecked
-            onClicked: fixes.setAllChecked(fixes.allChecked !== Qt.Checked)
+            checkState: root.fixes.allChecked
+            onClicked: root.fixes.setAllChecked(root.fixes.allChecked !== Qt.Checked)
         }
 
         ListView {
@@ -135,7 +135,7 @@ Sheet {
             // Its fixes' height, up to what leaves the header and buttons in 70% of the window.
             Layout.preferredHeight: Math.min(contentHeight, Math.max(120, root.roomHeight - 150))
             clip: true
-            model: fixes
+            model: root.fixes
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: OverlayScrollBar {}
 
@@ -179,7 +179,7 @@ Sheet {
                     }
                     TapHandler {
                         margin: 6
-                        onTapped: fixes.toggleCollapsed(row.index)
+                        onTapped: root.fixes.toggleCollapsed(row.index)
                     }
                 }
 
@@ -195,7 +195,7 @@ Sheet {
                     // The model keeps the state: a click asks it.
                     checkable: false
                     checkState: row.checked
-                    onClicked: fixes.toggle(row.index)
+                    onClicked: root.fixes.toggle(row.index)
                     Accessible.name: row.title
                 }
 
@@ -220,7 +220,7 @@ Sheet {
 
                     // The name too shows or hides the group's fixes.
                     TapHandler {
-                        onTapped: fixes.toggleCollapsed(row.index)
+                        onTapped: root.fixes.toggleCollapsed(row.index)
                     }
                 }
 
@@ -268,17 +268,17 @@ Sheet {
             color: SystemColors.secondaryLabel
             visible: text !== ""
             text: {
-                if (fixes.loading)
+                if (root.fixes.loading)
                     return qsTr("Asking the language server for fixes…");
-                const left = fixes.leftOut === 0 ? "" : qsTr(" · %1 left: their files changed since the analysis").arg(fixes.leftOut);
-                if (fixes.project && fixes.fixCount === 0)
-                    return fixes.rowCount() === 0 ? left : qsTr("None of these problems has a fix.") + left;
-                if (fixes.fixCount === 0)
+                const left = root.fixes.leftOut === 0 ? "" : qsTr(" · %1 left: their files changed since the analysis").arg(root.fixes.leftOut);
+                if (root.fixes.project && root.fixes.fixCount === 0)
+                    return root.fixes.rowCount() === 0 ? left : qsTr("None of these problems has a fix.") + left;
+                if (root.fixes.fixCount === 0)
                     return qsTr("No fixes for this document's problems.");
-                const chosen = fixes.selectedCount === 1 ? qsTr("1 fix chosen") : qsTr("%1 fixes chosen").arg(fixes.selectedCount);
-                if (fixes.overlapping === 0)
+                const chosen = root.fixes.selectedCount === 1 ? qsTr("1 fix chosen") : qsTr("%1 fixes chosen").arg(root.fixes.selectedCount);
+                if (root.fixes.overlapping === 0)
                     return chosen + left;
-                return qsTr("%1 · %2 overlap others and wait for the next pass").arg(chosen).arg(fixes.overlapping) + left;
+                return qsTr("%1 · %2 overlap others and wait for the next pass").arg(chosen).arg(root.fixes.overlapping) + left;
             }
         }
 
@@ -289,8 +289,8 @@ Sheet {
 
             Button {
                 visible: list.count > 0
-                text: fixes.allCollapsed ? qsTr("Expand All") : qsTr("Collapse All")
-                onClicked: fixes.setAllCollapsed(!fixes.allCollapsed)
+                text: root.fixes.allCollapsed ? qsTr("Expand All") : qsTr("Collapse All")
+                onClicked: root.fixes.setAllCollapsed(!root.fixes.allCollapsed)
             }
             Item {
                 Layout.fillWidth: true
@@ -302,7 +302,7 @@ Sheet {
             Button {
                 id: applyButton
 
-                readonly property int made: fixes.selectedCount - fixes.overlapping
+                readonly property int made: root.fixes.selectedCount - root.fixes.overlapping
 
                 enabled: made > 0
                 highlighted: true
@@ -310,9 +310,9 @@ Sheet {
                 onClicked: {
                     if (!enabled)
                         return;
-                    fixes.apply();
+                    root.fixes.apply();
                     // The project's: what is left stays listed.
-                    if (!fixes.project)
+                    if (!root.fixes.project)
                         root.close();
                 }
             }
