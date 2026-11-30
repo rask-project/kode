@@ -24,6 +24,7 @@
 #include <QProcess>
 #include <QQmlEngine>
 #include <QRandomGenerator>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -1663,6 +1664,87 @@ void TestRemote::forgetsAPromptWhoseSshWent()
 // and CounterView.qml), KODE_TEST_AGENTS (the agents, <os>-<arch>/kode-remote)
 // and KODE_TEST_SERVER_FOLDERS (the host's folders with clangd and qmlls, ':'
 // between them).
+void TestRemote::lintsOnARealHost()
+{
+    const QString destination{qEnvironmentVariable("KODE_TEST_HOST")};
+    if (destination.isEmpty()) {
+        QSKIP("No real host named (KODE_TEST_HOST)");
+    }
+    kode::remote::Setup setup{Hosts::shared().setup(destination)};
+    setup.agents = qEnvironmentVariable("KODE_TEST_AGENTS");
+    Host *const host{Hosts::shared().host(destination, std::move(setup))};
+    host->connectToHost();
+    QTRY_VERIFY_WITH_TIMEOUT(host->state() == Host::State::Online || host->state() == Host::State::Failed, 120000);
+    QVERIFY2(host->state() == Host::State::Online, qPrintable(host->errorString()));
+    Connection &connection{*host->connection()};
+
+    // A project of its own there, gone at the end: two shell scripts with an unquoted $1.
+    const QString project{
+        host->home() + u"/kode-lint-test-"_s + QString::number(QRandomGenerator::global()->generate())
+    };
+    const auto write{[&connection](const QString &path, const QByteArray &bytes) {
+        std::optional<bool> done;
+        kode::remote::files::write(connection, path, bytes, std::nullopt, true, [&done](auto written) {
+            done = written.has_value();
+        });
+        return QTest::qWaitFor([&done] { return done.has_value(); }, 30000) && *done;
+    }};
+    const auto read{[&connection](const QString &path) {
+        std::optional<QByteArray> bytes;
+        kode::remote::files::read(connection, path, [&bytes](auto got) { bytes = got ? got->bytes : QByteArray{}; });
+        static_cast<void>(QTest::qWaitFor([&bytes] { return bytes.has_value(); }, 30000));
+        return bytes.value_or(QByteArray{});
+    }};
+    const auto cleanUp{qScopeGuard([host, &project] {
+        if (host->connection() == nullptr) {
+            return;
+        }
+        bool removed{false};
+        host->connection()->request(u"fs/remove"_s, {{u"path"_s, project}}, [&removed](const Connection::Result &) {
+            removed = true;
+        });
+        static_cast<void>(QTest::qWaitFor([&removed] { return removed; }, 10000));
+    })};
+    QVERIFY(write(project + u"/a.sh"_s, "#!/bin/sh\necho $1\n"));
+    QVERIFY(write(project + u"/notes.txt"_s, "not linted\n"));
+
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    kode::lint::Linters linters{servers};
+    linters.setLintFiles(true);
+    QVERIFY(linters.analyze(kode::remote::ssh::fileUrl(destination, project)));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 120000);
+    QVERIFY2(linters.findings().size() == 1, qPrintable(linters.notes().join(u'\n')));
+    const kode::lint::Finding &finding{linters.findings().first()};
+    QCOMPARE(finding.file, kode::lint::Linters::fileKey(kode::remote::ssh::fileUrl(destination, project + u"/a.sh"_s)));
+    QCOMPARE(finding.code, u"SC2086"_s);
+    QCOMPARE(finding.fixedLine, u"echo \"$1\""_s);
+
+    // Settings > Remote: what it has, and how to install the rest on its system.
+    QCOMPARE(linters.hostToolsDestination(), destination);
+    const QVariantList tools = linters.hostTools();
+    for (const QVariant &tool : tools) {
+        const QVariantMap each{tool.toMap()};
+        qInfo().noquote() << each.value(u"name"_s).toString() << "→"
+                          << (each.value(u"path"_s).toString().isEmpty()
+                                  ? u"install: "_s + each.value(u"install"_s).toString()
+                                  : each.value(u"path"_s).toString());
+    }
+
+    // Fixed there.
+    QCOMPARE(linters.apply({0}).made, 1);
+    QTRY_COMPARE_WITH_TIMEOUT(read(project + u"/a.sh"_s), QByteArray{"#!/bin/sh\necho \"$1\"\n"}, 30000);
+
+    // A file linted alone, as it opens.
+    QVERIFY(write(project + u"/b.sh"_s, "#!/bin/sh\nrm $1\n"));
+    const QString other{kode::lint::Linters::fileKey(kode::remote::ssh::fileUrl(destination, project + u"/b.sh"_s))};
+    linters.lintFile(other);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        std::ranges::any_of(linters.findings(), [&other](const auto &each) { return each.file == other; }),
+        60000
+    );
+}
+
 void TestRemote::worksOnARealHost()
 {
     const QString destination{qEnvironmentVariable("KODE_TEST_HOST")};

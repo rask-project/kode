@@ -13,8 +13,9 @@ namespace kode::remote
 {
 
 // A program running on a host (the agent's process/spawn): what is written
-// goes to its stdin, its stdout arrives in output(); finished() when it
-// exits (exitCode(), and errors() when kept) or the connection goes. Writes
+// goes to its stdin, its stdout arrives in output(); finished() once it
+// exited (exitCode(), and errors() when kept) and its stdout ended, or the
+// connection goes. Writes
 // before it started wait. Stopped (SIGTERM) when this goes.
 class RemoteProcess : public QObject
 {
@@ -48,6 +49,8 @@ signals:
 private:
     void started(Connection &connection, const Connection::Result &result);
     void stop();
+    // Exited, or its stdout ended: finished once both did.
+    void ended(quint64 part);
 
     QPointer<Connection> m_connection;
     QString m_destination;

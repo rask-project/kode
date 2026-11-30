@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QTimer>
 
 namespace kode::remote
 {
@@ -12,6 +13,10 @@ namespace
 constexpr quint64 InputClosed{1U << 0U};
 constexpr quint64 Done{1U << 1U};
 constexpr quint64 KeepErrors{1U << 2U};
+constexpr quint64 Exited{1U << 3U};
+constexpr quint64 OutputEnded{1U << 4U};
+// After it exited, how long its stdout may stay open (a child of its own holding it).
+constexpr qint32 outputGraceMs{2000};
 
 } // namespace
 
@@ -40,7 +45,7 @@ RemoteProcess::RemoteProcess(
             if (method == QLatin1String("process/exited") && exited.value(QStringLiteral("id")).toInteger() == m_id) {
                 m_exitCode = exited.value(QStringLiteral("code")).toInteger(-1);
                 m_errors = exited.value(QStringLiteral("stderr")).toString();
-                stop();
+                ended(Exited);
             }
         });
         connect(&link, &Connection::stateChanged, this, [this, &link] {
@@ -94,7 +99,9 @@ void RemoteProcess::started(Connection &connection, const Connection::Result &re
         }
         if (end == ChannelEnd::More) {
             emit self->output(piece.toByteArray());
+            return;
         }
+        self->ended(OutputEnded);
     });
     if (!m_queued.isEmpty()) {
         connection.write(static_cast<quint32>(m_stdin), m_queued);
@@ -122,6 +129,19 @@ void RemoteProcess::closeInput()
     m_flags |= InputClosed;
     if (m_connection != nullptr && m_id != 0) {
         m_connection->end(static_cast<quint32>(m_stdin));
+    }
+}
+
+void RemoteProcess::ended(quint64 part)
+{
+    m_flags |= part;
+    if ((m_flags & (Exited | OutputEnded)) == (Exited | OutputEnded)) {
+        stop();
+        return;
+    }
+    // Its exit may come before the last of its output (they travel apart).
+    if (part == Exited) {
+        QTimer::singleShot(outputGraceMs, this, &RemoteProcess::stop);
     }
 }
 

@@ -365,6 +365,7 @@ void Process::readOutput(std::int64_t id)
         return;
     }
     Child &child{found->second};
+    const std::uint64_t session{child.session};
     std::array<char, std::size_t{64} * 1024U> chunk{};
     while (child.output.size() < outputLimit) {
         const ssize_t count{::read(child.stdoutPipe.get(), chunk.data(), chunk.size())};
@@ -378,8 +379,10 @@ void Process::readOutput(std::int64_t id)
             m_hooks.unwatch(child.stdoutPipe.get());
             child.stdoutPipe.reset();
             child.flags |= OutputEnded;
+            // Exited and all sent: reaping it erases `child`.
             reap(id);
-            break;
+            m_hooks.pump(session);
+            return;
         }
         child.output.append(chunk.data(), static_cast<std::size_t>(count));
     }
