@@ -23,6 +23,12 @@ Item {
     signal diagnosticChosen(int position)
     signal applyFixesRequested
 
+    // A menu, made now: the long ones (syntaxes, encodings, problems) are made when opened and gone when closed.
+    function loaded(loader: Loader): Menu {
+        loader.active = true;
+        return loader.item as Menu;
+    }
+
     implicitHeight: 26
 
     Rectangle {
@@ -113,8 +119,8 @@ Item {
                 anchors.margins: -6
                 hoverEnabled: true
                 onClicked: {
-                    issuesMenu.issues = root.editor.document.diagnosticList(issuesMenu.limit);
-                    issuesMenu.popup(issues, 0, issues.height);
+                    issuesMenuLoader.issues = root.editor.document.diagnosticList(issuesMenuLoader.limit);
+                    root.loaded(issuesMenuLoader).popup(issues, 0, issues.height);
                 }
 
                 HelpTag {
@@ -130,38 +136,44 @@ Item {
     }
 
     // The document's problems by line; choosing one goes there.
-    Menu {
-        id: issuesMenu
+    Loader {
+        id: issuesMenuLoader
 
         readonly property int limit: 100
         property var issues: []
 
-        popupType: Popup.Native
+        active: false
+        sourceComponent: Menu {
+            id: issuesMenu
 
-        // Where any problem has a fix: all of them at once.
-        MenuItem {
-            text: qsTr("Apply Fixes…")
-            visible: issuesMenu.issues.some(issue => issue.fixes > 0)
-            onTriggered: root.applyFixesRequested()
-        }
+            popupType: Popup.Native
+            onClosed: Qt.callLater(() => issuesMenuLoader.active = false)
 
-        MenuSeparator {
-            visible: issuesMenu.issues.some(issue => issue.fixes > 0)
-        }
-
-        Instantiator {
-            model: issuesMenu.issues
-
-            delegate: MenuItem {
-                required property var modelData
-
-                // A native menu shows no SF Symbols: the severity in words.
-                text: qsTr("%1, line %2: %3").arg([qsTr("Error"), qsTr("Warning"), qsTr("Note"), qsTr("Hint")][Math.min(Math.max(modelData.severity, 1), 4) - 1]).arg(modelData.line + 1).arg(modelData.code === "" ? modelData.message : qsTr("%1 [%2]").arg(modelData.message).arg(modelData.code))
-                onTriggered: root.diagnosticChosen(modelData.position)
+            // Where any problem has a fix: all of them at once.
+            MenuItem {
+                text: qsTr("Apply Fixes…")
+                visible: issuesMenuLoader.issues.some(issue => issue.fixes > 0)
+                onTriggered: root.applyFixesRequested()
             }
 
-            onObjectAdded: (index, object) => issuesMenu.insertItem(index + 2, object)
-            onObjectRemoved: (index, object) => issuesMenu.removeItem(object)
+            MenuSeparator {
+                visible: issuesMenuLoader.issues.some(issue => issue.fixes > 0)
+            }
+
+            Instantiator {
+                model: issuesMenuLoader.issues
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    // A native menu shows no SF Symbols: the severity in words.
+                    text: qsTr("%1, line %2: %3").arg([qsTr("Error"), qsTr("Warning"), qsTr("Note"), qsTr("Hint")][Math.min(Math.max(modelData.severity, 1), 4) - 1]).arg(modelData.line + 1).arg(modelData.code === "" ? modelData.message : qsTr("%1 [%2]").arg(modelData.message).arg(modelData.code))
+                    onTriggered: root.diagnosticChosen(modelData.position)
+                }
+
+                onObjectAdded: (index, object) => issuesMenu.insertItem(index + 2, object)
+                onObjectRemoved: (index, object) => issuesMenu.removeItem(object)
+            }
         }
     }
 
@@ -181,54 +193,60 @@ Item {
             anchors.fill: parent
             anchors.margins: -6
             hoverEnabled: true
-            onClicked: encodingMenu.popup(encodingLabel, 0, encodingLabel.height)
+            onClicked: root.loaded(encodingMenuLoader).popup(encodingLabel, 0, encodingLabel.height)
         }
     }
 
-    Menu {
-        id: encodingMenu
+    Loader {
+        id: encodingMenuLoader
 
-        popupType: Popup.Native
+        active: false
+        sourceComponent: Menu {
+            id: encodingMenu
 
-        Menu {
-            id: reopenMenu
+            popupType: Popup.Native
+            onClosed: Qt.callLater(() => encodingMenuLoader.active = false)
 
-            title: qsTr("Reopen with Encoding")
-            enabled: (root.document?.fileUrl.toString() ?? "") !== ""
+            Menu {
+                id: reopenMenu
 
-            Instantiator {
-                model: root.document?.encodings ?? []
+                title: qsTr("Reopen with Encoding")
+                enabled: (root.document?.fileUrl.toString() ?? "") !== ""
 
-                delegate: MenuItem {
-                    required property string modelData
+                Instantiator {
+                    model: root.document?.encodings ?? []
 
-                    text: modelData
-                    onTriggered: root.reopenRequested(modelData)
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        text: modelData
+                        onTriggered: root.reopenRequested(modelData)
+                    }
+
+                    onObjectAdded: (index, object) => reopenMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => reopenMenu.removeItem(object)
                 }
-
-                onObjectAdded: (index, object) => reopenMenu.insertItem(index, object)
-                onObjectRemoved: (index, object) => reopenMenu.removeItem(object)
             }
-        }
-        Menu {
-            id: saveMenu
+            Menu {
+                id: saveMenu
 
-            title: qsTr("Save with Encoding")
+                title: qsTr("Save with Encoding")
 
-            Instantiator {
-                model: root.document?.encodings ?? []
+                Instantiator {
+                    model: root.document?.encodings ?? []
 
-                delegate: MenuItem {
-                    required property string modelData
+                    delegate: MenuItem {
+                        required property string modelData
 
-                    text: modelData
-                    checkable: true
-                    checked: root.document?.encoding === modelData
-                    onTriggered: root.document.encoding = modelData
+                        text: modelData
+                        checkable: true
+                        checked: root.document?.encoding === modelData
+                        onTriggered: root.document.encoding = modelData
+                    }
+
+                    onObjectAdded: (index, object) => saveMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => saveMenu.removeItem(object)
                 }
-
-                onObjectAdded: (index, object) => saveMenu.insertItem(index, object)
-                onObjectRemoved: (index, object) => saveMenu.removeItem(object)
             }
         }
     }
@@ -344,52 +362,58 @@ Item {
             anchors.fill: parent
             anchors.margins: -6
             hoverEnabled: true
-            onClicked: syntaxMenu.popup(syntaxLabel, 0, syntaxLabel.height)
+            onClicked: root.loaded(syntaxMenuLoader).popup(syntaxLabel, 0, syntaxLabel.height)
         }
     }
 
-    Menu {
-        id: syntaxMenu
+    Loader {
+        id: syntaxMenuLoader
 
-        popupType: Popup.Native
+        active: false
+        sourceComponent: Menu {
+            id: syntaxMenu
 
-        MenuItem {
-            text: qsTr("Plain Text")
-            checkable: true
-            checked: root.editor.syntax === ""
-            onTriggered: root.editor.syntax = ""
-        }
-        MenuSeparator {}
+            popupType: Popup.Native
+            onClosed: Qt.callLater(() => syntaxMenuLoader.active = false)
 
-        Instantiator {
-            model: Syntaxes.sections
-
-            delegate: Menu {
-                id: sectionMenu
-
-                required property string modelData
-
-                title: modelData
-
-                Instantiator {
-                    model: Syntaxes.names(sectionMenu.modelData)
-
-                    delegate: MenuItem {
-                        required property string modelData
-
-                        text: modelData
-                        checkable: true
-                        checked: root.editor.syntax === modelData
-                        onTriggered: root.editor.syntax = modelData
-                    }
-
-                    onObjectAdded: (index, object) => sectionMenu.insertItem(index, object)
-                    onObjectRemoved: (index, object) => sectionMenu.removeItem(object)
-                }
+            MenuItem {
+                text: qsTr("Plain Text")
+                checkable: true
+                checked: root.editor.syntax === ""
+                onTriggered: root.editor.syntax = ""
             }
+            MenuSeparator {}
 
-            onObjectAdded: (index, object) => syntaxMenu.insertMenu(index + 2, object)
-            onObjectRemoved: (index, object) => syntaxMenu.removeMenu(object)
+            Instantiator {
+                model: Syntaxes.sections
+
+                delegate: Menu {
+                    id: sectionMenu
+
+                    required property string modelData
+
+                    title: modelData
+
+                    Instantiator {
+                        model: Syntaxes.names(sectionMenu.modelData)
+
+                        delegate: MenuItem {
+                            required property string modelData
+
+                            text: modelData
+                            checkable: true
+                            checked: root.editor.syntax === modelData
+                            onTriggered: root.editor.syntax = modelData
+                        }
+
+                        onObjectAdded: (index, object) => sectionMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => sectionMenu.removeItem(object)
+                    }
+                }
+
+                onObjectAdded: (index, object) => syntaxMenu.insertMenu(index + 2, object)
+                onObjectRemoved: (index, object) => syntaxMenu.removeMenu(object)
+            }
         }
     }
 }

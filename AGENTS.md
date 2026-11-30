@@ -55,7 +55,8 @@ Guidance for AI agents working in this repository.
   window replacing an unused one; a folder never opened starts on the start
   page; launched without a folder, one window without one on the start
   page, nothing restored; New Window starts on a new document), the quit review (`QuitGuard`) and the
-  app-wide Settings and About windows.
+  app-wide Settings and About windows (Settings made when shown, gone
+  when closed: `settingsLoader`).
 - `EditorWindow.qml` — a window without a title (its splits at least 240
   wide: the sidebar gives way first): the `Sidebar` with the
   window's `folder` (hidden without one; the sidebar button after the
@@ -149,7 +150,8 @@ Guidance for AI agents working in this repository.
   busy with the host's status) and added to Settings > Remote; × (on hover)
   takes one off the list (`RecentDocuments.remove()`), without asking.
 - `Sheet.qml` — the frame of every dialog drawn in QML (Apply Fixes,
-  Connect to Server; new ones too): near the top, centered, as wide as the
+  Connect to Server; new ones too; each in a `Loader` of its window, made
+  when opened and gone when closed: `EditorWindow.sheet()`): near the top, centered, as wide as the
   window allows up to `maximumWidth`, over a blur of the window's content
   (`behind`) as ⌘K's; its lists as tall as their rows up to `roomHeight`,
   then scrolled (`OverlayScrollBar`); buttons at the bottom right, Cancel
@@ -458,12 +460,14 @@ Guidance for AI agents working in this repository.
   editor binds its font, theme, wrapping, invisibles and default
   indentation to it, and its background: transparent (the window's blur
   shows) or the window's color (`transparentEditor`; the bars stay
-  translucent either way).
+  translucent either way). `monospacedFamilies` asks CoreText alone
+  (`src/FontFamilies.mm`): Qt's font database would load every family.
 - `StatusBar.qml` — line and column, and the syntax with a native menu
   (`Popup.Native`) of `Syntaxes` (C++ singleton, `src/Syntaxes.*`: the
   definitions by section); the document's errors and warnings when it has
   any: a help tag, and a click lists them (`diagnosticList()`,
-  native menu, the first 100) to go to one. The language server itself
+  native menu, the first 100) to go to one; those long menus (syntaxes,
+  encodings, problems) made when opened, gone when closed (`loaded()`). The language server itself
   shows once per window, in `Sidebar.qml`'s footer (`currentText`: a
   spinner and what it is doing while busy, a help tag).
 - `TextEditor.qml` — the editing area: a `Flickable` around the
@@ -732,6 +736,10 @@ Qt Creator opens the project directly with the matching kit.
   a bug — confirm it's intentional before "fixing" it.
 - **Hot paths (typing, layout, rendering, highlighting):** no allocation per
   keystroke or frame where avoidable, no locks, no logging.
+- **Memory:** Kode must run in small machines. What is not shown is not
+  made: dialogs, sheets and long menus go in a `Loader`, made when opened
+  and gone when closed. Measure with the Release build (`footprint`,
+  `MallocStackLogging=1` and `malloc_history -callTree`).
 - **Design:** minimal solutions, no speculative fields or options.
 - No debug logging (`qDebug`) left in committed code.
 - **Commits and PRs:** never add `Co-authored-by` (or any other AI

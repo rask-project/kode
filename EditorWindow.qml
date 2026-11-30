@@ -57,6 +57,12 @@ ApplicationWindow {
             OpenDocuments.close(replaced);
     }
 
+    // A sheet, made now: they are made when opened and gone when closed (a window keeps none it does not show).
+    function sheet(loader: Loader): var {
+        loader.active = true;
+        return loader.item;
+    }
+
     function newDocument() {
         root.showDocument(OpenDocuments.create(), null);
     }
@@ -287,31 +293,39 @@ ApplicationWindow {
     }
 
     // ⌥⇧↩: the active document's fixes, chosen and made at once.
-    ApplyFixes {
+    Loader {
         id: applyFixes
 
-        document: root.activeDocument
-        folder: root.folder
-        behind: content
-        onPlaceChosen: (file, line, column, position) => {
-            if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
-                root.activeView.showPosition(position);
-            else
-                root.activeView.goToLocation({
-                    file: file,
-                    line: line,
-                    column: column
-                });
+        active: false
+        sourceComponent: ApplyFixes {
+            document: root.activeDocument
+            folder: root.folder
+            behind: content
+            onClosed: Qt.callLater(() => applyFixes.active = false)
+            onPlaceChosen: (file, line, column, position) => {
+                if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
+                    root.activeView.showPosition(position);
+                else
+                    root.activeView.goToLocation({
+                        file: file,
+                        line: line,
+                        column: column
+                    });
+            }
         }
     }
 
     // ⌘K: a file of the window's folder, found by name.
-    FindFile {
+    Loader {
         id: findFile
 
-        folder: root.folder
-        behind: content
-        onChosen: file => root.app.openFiles([file], root)
+        active: false
+        sourceComponent: FindFile {
+            folder: root.folder
+            behind: content
+            onChosen: file => root.app.openFiles([file], root)
+            onClosed: Qt.callLater(() => findFile.active = false)
+        }
     }
 
     FileDialog {
@@ -332,11 +346,15 @@ ApplicationWindow {
         onAccepted: root.app.openFiles([selectedFolder], root)
     }
 
-    ConnectToServer {
+    Loader {
         id: connectToServer
 
-        behind: content
-        window: root
+        active: false
+        sourceComponent: ConnectToServer {
+            behind: content
+            window: root
+            onClosed: Qt.callLater(() => connectToServer.active = false)
+        }
     }
 
     Connections {
@@ -474,7 +492,7 @@ ApplicationWindow {
                 action: Action {
                     text: qsTr("Connect to Server…")
                     shortcut: "Ctrl+Shift+K"
-                    onTriggered: connectToServer.open()
+                    onTriggered: (root.sheet(connectToServer) as ConnectToServer).open()
                 }
             }
             Menu {
@@ -753,7 +771,7 @@ ApplicationWindow {
                     text: qsTr("Apply Fixes…")
                     enabled: (root.editor?.document?.languageServer ?? "") !== ""
                     shortcut: "Alt+Shift+Return"
-                    onTriggered: applyFixes.showDocument()
+                    onTriggered: (root.sheet(applyFixes) as ApplyFixes).showDocument()
                 }
             }
             MenuItem {
@@ -763,7 +781,7 @@ ApplicationWindow {
                     enabled: root.folder.toString() !== ""
                     // ⇧⌘B, as Xcode's Analyze.
                     shortcut: "Ctrl+Shift+B"
-                    onTriggered: applyFixes.analyze()
+                    onTriggered: (root.sheet(applyFixes) as ApplyFixes).analyze()
                 }
             }
             MenuSeparator {}
@@ -976,7 +994,7 @@ ApplicationWindow {
                     enabled: root.folder.toString() !== ""
                     // ⌘K, as Qt Creator's Locate.
                     shortcut: "Ctrl+K"
-                    onTriggered: findFile.open()
+                    onTriggered: (root.sheet(findFile) as FindFile).open()
                 }
             }
             MenuItem {
@@ -1166,7 +1184,7 @@ ApplicationWindow {
         Sidebar {
             id: sidebar
 
-            onFindFileRequested: findFile.open()
+            onFindFileRequested: (root.sheet(findFile) as FindFile).open()
 
             visible: root.sidebarVisible
             SplitView.preferredWidth: root.sidebarWidth
@@ -1211,7 +1229,7 @@ ApplicationWindow {
             onNewDocumentRequested: root.newDocument()
             onOpenRequested: openDialog.open()
             onOpenFolderRequested: folderDialog.open()
-            onConnectToServerRequested: connectToServer.open()
+            onConnectToServerRequested: (root.sheet(connectToServer) as ConnectToServer).open()
             onRecentFolderChosen: folder => root.app.openFolder(folder, root)
             onContextMenuRequested: editorMenu.popup()
             onApplyFixesRequested: applyFixesAction.trigger()
