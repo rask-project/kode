@@ -29,6 +29,7 @@ Item {
     signal connectToServerRequested
     signal recentFolderChosen(url folder)
     signal contextMenuRequested
+    signal applyFixesRequested
 
     NodeLoader {
         anchors.fill: parent
@@ -134,6 +135,9 @@ Item {
                 }
                 function onContextMenuRequested() {
                     layout.contextMenuRequested();
+                }
+                function onApplyFixesRequested() {
+                    layout.applyFixesRequested();
                 }
             }
         }

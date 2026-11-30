@@ -62,6 +62,8 @@ set(format_sources
 )
 
 set(lsp_sources
+    ../src/lsp/Fixes.h
+    ../src/lsp/Fixes.cpp
     ../src/lsp/LanguageServer.h
     ../src/lsp/LanguageServer.cpp
     ../src/lsp/LanguageServers.h

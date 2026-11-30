@@ -1,6 +1,7 @@
 #include "tst_lsp.h"
 
 #include "Document.h"
+#include "Fixes.h"
 #include "HostInstall.h"
 #include "LanguageServers.h"
 #include "Protocol.h"
@@ -462,6 +463,243 @@ void TestLsp::clangdReportsAClangTidyCheck()
     QCOMPARE(unchecked.textDocument()->warningCount(), 0);
     servers.remove(&document);
     servers.remove(&unchecked);
+}
+
+namespace
+{
+
+// A finding of `code` at [start, end) whose fix puts `text` over [from, from + count).
+TextDocument::Diagnostic
+finding(const QString &code, qsizetype start, qsizetype from, qsizetype count, const QString &text)
+{
+    return {
+        .message = code + u" here"_s,
+        .source = u"clang-tidy"_s,
+        .code = code,
+        .link = {},
+        .fixes = {{.title = code, .changes = {{.range = {.position = from, .count = count}, .text = text}}}},
+        .start = start,
+        .end = start + 1,
+        .severity = TextDocument::Diagnostic::Warning,
+    };
+}
+
+} // namespace
+
+void TestLsp::fixesApplyAsOneUndoStep()
+{
+    kode::Document document;
+    TextDocument *const text{document.textDocument()};
+    text->setText(u"a = 0;\nb = 0;\nc = 1;\n"_s);
+    text->setDiagnostics({
+        finding(u"use-nullptr"_s, 4, 4, 1, u"nullptr"_s),
+        finding(u"use-nullptr"_s, 11, 11, 1, u"nullptr"_s),
+        finding(u"magic-numbers"_s, 18, 18, 1, u"one"_s),
+    });
+    kode::lsp::Fixes fixes;
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    // Two checks, each with its fixes under it.
+    QCOMPARE(fixes.rowCount(), 5);
+    QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::TitleRole).toString(), u"use-nullptr"_s);
+    QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::CountRole).toInt(), 2);
+    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::BeforeRole).toString(), u"a = 0;"_s);
+    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::AfterRole).toString(), u"a = nullptr;"_s);
+    QCOMPARE(fixes.data(fixes.index(3), kode::lsp::Fixes::TitleRole).toString(), u"magic-numbers"_s);
+    QCOMPARE(fixes.selectedCount(), 3);
+
+    fixes.apply();
+    QCOMPARE(text->text(), u"a = nullptr;\nb = nullptr;\nc = one;\n"_s);
+    // The fixes made are gone until the server speaks again.
+    QCOMPARE(fixes.rowCount(), 0);
+    QVERIFY(fixes.loading());
+    QVERIFY(text->undo().has_value());
+    QCOMPARE(text->text(), u"a = 0;\nb = 0;\nc = 1;\n"_s);
+}
+
+void TestLsp::overlappingFixWaits()
+{
+    kode::Document document;
+    TextDocument *const text{document.textDocument()};
+    text->setText(u"value = 0;\n"_s);
+    text->setDiagnostics({
+        finding(u"rename"_s, 0, 0, 5, u"amount"_s),
+        finding(u"retype"_s, 2, 2, 7, u"x = 1"_s),
+    });
+    kode::lsp::Fixes fixes;
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    QCOMPARE(fixes.selectedCount(), 2);
+    QCOMPARE(fixes.overlapping(), 1);
+    fixes.apply();
+    QCOMPARE(text->text(), u"amount = 0;\n"_s);
+
+    // Without the first, the second fits.
+    text->setText(u"value = 0;\n"_s);
+    text->setDiagnostics({
+        finding(u"rename"_s, 0, 0, 5, u"amount"_s),
+        finding(u"retype"_s, 2, 2, 7, u"x = 1"_s),
+    });
+    fixes.toggle(1);
+    QCOMPARE(fixes.selectedCount(), 1);
+    QCOMPARE(fixes.overlapping(), 0);
+    fixes.apply();
+    QCOMPARE(text->text(), u"vax = 1;\n"_s);
+}
+
+void TestLsp::checkTurnedOffStaysOff()
+{
+    kode::Document document;
+    TextDocument *const text{document.textDocument()};
+    text->setText(u"a = 0;\nb = 1;\n"_s);
+    const QList<TextDocument::Diagnostic> findings{
+        finding(u"use-nullptr"_s, 4, 4, 1, u"nullptr"_s),
+        finding(u"magic-numbers"_s, 11, 11, 1, u"one"_s),
+    };
+    text->setDiagnostics(findings);
+    kode::lsp::Fixes fixes;
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    // The first group off: its fix too.
+    fixes.toggle(0);
+    QCOMPARE(fixes.selectedCount(), 1);
+    QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::CheckedRole).toInt(), qint32{Qt::Unchecked});
+    // The server publishes again: still off.
+    text->setDiagnostics(findings);
+    QCOMPARE(fixes.selectedCount(), 1);
+    fixes.apply();
+    QCOMPARE(text->text(), u"a = 0;\nb = one;\n"_s);
+}
+
+void TestLsp::fixesAskedOfAServer()
+{
+    const QString python{QStandardPaths::findExecutable(u"python3"_s)};
+    if (python.isEmpty()) {
+        QSKIP("python3 is not installed");
+    }
+    const QTemporaryDir folder;
+    // A stand-in server: one problem on open; for codeAction, a quick fix,
+    // a "fix all" and a bare command (left to Quick Fix).
+    const QString server{folder.filePath(u"server.py"_s)};
+    QFile script{server};
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"(import json, sys
+def read():
+    length = 0
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            sys.exit(0)
+        if line in (b"\r\n", b"\n"):
+            break
+        if line.lower().startswith(b"content-length:"):
+            length = int(line.split(b":")[1])
+    return json.loads(sys.stdin.buffer.read(length))
+def send(message):
+    body = json.dumps(message).encode()
+    sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+    sys.stdout.buffer.flush()
+def span(line, start, end):
+    return {"start": {"line": line, "character": start}, "end": {"line": line, "character": end}}
+problem = {"range": span(0, 0, 4), "severity": 2, "source": "lint", "code": "rule-a", "message": "Say done"}
+while True:
+    message = read()
+    method = message.get("method")
+    if method == "initialize":
+        send({"jsonrpc": "2.0", "id": message["id"], "result": {"capabilities": {"textDocumentSync": 1, "codeActionProvider": True}}})
+    elif method == "textDocument/didOpen":
+        document = message["params"]["textDocument"]
+        send({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": document["uri"], "version": document["version"], "diagnostics": [problem]}})
+    elif method == "textDocument/codeAction":
+        uri = message["params"]["textDocument"]["uri"]
+        send({"jsonrpc": "2.0", "id": message["id"], "result": [
+            {"title": "Say done", "kind": "quickfix", "diagnostics": [problem], "edit": {"changes": {uri: [{"range": span(0, 0, 4), "newText": "done"}]}}},
+            {"title": "Fix all", "kind": "source.fixAll", "edit": {"changes": {uri: [{"range": span(1, 0, 5), "newText": "now"}]}}},
+            {"title": "Run it", "command": "run"},
+        ]})
+    elif method == "exit":
+        sys.exit(0)
+    elif "id" in message:
+        send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+)");
+    script.close();
+    const QString path{folder.filePath(u"notes.txt"_s)};
+    QFile file{path};
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("todo one\nlater\n");
+    file.close();
+
+    kode::lsp::LanguageServers servers;
+    servers.setCustomServers({QVariantMap{
+        {u"syntax"_s, u"Dockerfile"_s},
+        {u"command"_s, python + u" "_s + server},
+        {u"languageId"_s, u"plaintext"_s},
+    }});
+    kode::Document document;
+    QVERIFY(document.load(QUrl::fromLocalFile(path)));
+    document.textDocument()->setSyntax(u"Dockerfile"_s);
+    servers.add(&document);
+    TextDocument *const text{document.textDocument()};
+    QTRY_VERIFY_WITH_TIMEOUT(text->diagnostics().size() == 1, 30000);
+    QVERIFY(text->diagnostics().first().fixes.isEmpty());
+
+    kode::lsp::Fixes fixes;
+    fixes.setServers(&servers);
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    QVERIFY(fixes.loading());
+    QTRY_VERIFY_WITH_TIMEOUT(!fixes.loading(), 30000);
+    // Two groups of one: the problem's check, then "fix all".
+    QCOMPARE(fixes.rowCount(), 4);
+    QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::TitleRole).toString(), u"rule-a"_s);
+    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::TitleRole).toString(), u"Say done"_s);
+    QCOMPARE(fixes.data(fixes.index(2), kode::lsp::Fixes::TitleRole).toString(), u"Fix all auto-fixable problems"_s);
+    fixes.apply();
+    QCOMPARE(text->text(), u"done one\nnow\n"_s);
+    QVERIFY(text->undo().has_value());
+    QCOMPARE(text->text(), u"todo one\nlater\n"_s);
+    servers.remove(&document);
+}
+
+void TestLsp::clangdFixesTwoChecksAtOnce()
+{
+    const QStringList folders{
+        qEnvironmentVariable("PATH").split(u':') +
+        QStringList{QStringLiteral("/opt/homebrew/bin"), QStringLiteral("/usr/local/bin")}
+    };
+    if (QStandardPaths::findExecutable(QStringLiteral("clangd"), folders).isEmpty()) {
+        QSKIP("clangd is not installed");
+    }
+    const QTemporaryDir folder;
+    QFile tidy{folder.filePath(u".clang-tidy"_s)};
+    QVERIFY(tidy.open(QIODevice::WriteOnly));
+    tidy.write("Checks: \"-*,readability-braces-around-statements,modernize-use-nullptr\"\n");
+    tidy.close();
+    QFile file{folder.filePath(u"main.cpp"_s)};
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("int *f(int a)\n{\n    if (a)\n        return 0;\n    return 0;\n}\n");
+    file.close();
+
+    kode::Document document;
+    QVERIFY(document.load(QUrl::fromLocalFile(file.fileName())));
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders(folders);
+    servers.add(&document);
+    TextDocument *const text{document.textDocument()};
+    QTRY_VERIFY_WITH_TIMEOUT(text->diagnostics().size() == 3, 30000);
+
+    kode::lsp::Fixes fixes;
+    fixes.setServers(&servers);
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    QCOMPARE(fixes.selectedCount(), 3);
+    QCOMPARE(fixes.overlapping(), 0);
+    fixes.apply();
+    QCOMPARE(text->text(), u"int *f(int a)\n{\n    if (a) {\n        return nullptr;\n}\n    return nullptr;\n}\n"_s);
+    // Published again: nothing left to fix.
+    QTRY_VERIFY_WITH_TIMEOUT(!fixes.loading(), 30000);
+    QCOMPARE(fixes.fixCount(), 0);
+    servers.remove(&document);
 }
 
 // /etc/os-release as distributions ship it: by ID, else by ID_LIKE.

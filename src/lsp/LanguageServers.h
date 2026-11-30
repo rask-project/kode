@@ -130,6 +130,14 @@ public:
     qint32 requestCodeActions(const Document *document, qsizetype start, qsizetype end);
     // Makes the `index`th action of the last ones found (`ticket`'s).
     void applyCodeAction(qint32 ticket, qint32 index);
+    // Every quick fix and "fix all" the server offers for `document`'s
+    // problems (one request over all of it): `done` with the document's URI
+    // as the server knows it and the actions, none when the text changed
+    // meanwhile. false: no server to ask.
+    bool requestFixes(const Document *document, std::function<void(const QUrl &, const QJsonArray &)> done);
+    // A WorkspaceEdit from `document`'s server: each file opened if needed,
+    // one undo step per file.
+    void applyEditFor(const Document *document, const QJsonObject &edit);
     // Formats `document` by its server: characters [start, end) where it
     // formats a range, else all of it; `done` with an error (empty: made, or
     // dropped after an edit). false: no server that formats it.

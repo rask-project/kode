@@ -286,6 +286,14 @@ ApplicationWindow {
         }
     }
 
+    // ⌥⇧↩: the active document's fixes, chosen and made at once.
+    ApplyFixes {
+        id: applyFixes
+
+        document: root.activeDocument
+        onPlaceChosen: position => root.activeView.showPosition(position)
+    }
+
     // ⌘K: a file of the window's folder, found by name.
     FindFile {
         id: findFile
@@ -716,6 +724,16 @@ ApplicationWindow {
                     // ⌥Return, as Qt Creator's Alt+Return.
                     shortcut: "Alt+Return"
                     onTriggered: root.activeView.quickFix()
+                }
+            }
+            MenuItem {
+                action: Action {
+                    id: applyFixesAction
+
+                    text: qsTr("Apply Fixes…")
+                    enabled: (root.editor?.document?.languageServer ?? "") !== ""
+                    shortcut: "Alt+Shift+Return"
+                    onTriggered: applyFixes.open()
                 }
             }
             MenuSeparator {}
@@ -1166,6 +1184,7 @@ ApplicationWindow {
             onConnectToServerRequested: connectToServer.open()
             onRecentFolderChosen: folder => root.app.openFolder(folder, root)
             onContextMenuRequested: editorMenu.popup()
+            onApplyFixesRequested: applyFixesAction.trigger()
         }
     }
 

@@ -995,6 +995,53 @@ void LanguageServers::applyCodeAction(qint32 ticket, qint32 index)
     }
 }
 
+bool LanguageServers::requestFixes(const Document *document, std::function<void(const QUrl &, const QJsonArray &)> done)
+{
+    const auto found{m_entries.constFind(document)};
+    if (found == m_entries.cend() || found->server == nullptr || found->document == nullptr) {
+        return false;
+    }
+    LanguageServer *const server{find(found->server)};
+    if (server == nullptr) {
+        return false;
+    }
+    const TextBuffer &buffer{found->document->textDocument()->buffer()};
+    const qsizetype last{std::max(qsizetype{0}, buffer.lineCount() - 1)};
+    server->request(
+        u"textDocument/codeAction"_s,
+        QJsonObject{
+            {u"textDocument"_s, QJsonObject{{u"uri"_s, found->uri.toString()}}},
+            {u"range"_s,
+             QJsonObject{
+                 {u"start"_s, protocolPosition(0, 0)},
+                 {u"end"_s, protocolPosition(last, buffer.lineLength(last))},
+             }},
+            {u"context"_s,
+             QJsonObject{
+                 {u"diagnostics"_s, found->diagnostics},
+                 {u"only"_s, QJsonArray{u"quickfix"_s, u"source.fixAll"_s}},
+             }},
+        },
+        [this,
+         document = QPointer<const Document>{document},
+         version = found->version,
+         uri = found->uri,
+         done = std::move(done)](const QJsonValue &result) {
+            const auto entry{m_entries.constFind(document.data())};
+            const bool current{document != nullptr && entry != m_entries.cend() && entry->version == version};
+            done(uri, current ? result.toArray() : QJsonArray{});
+        }
+    );
+    return true;
+}
+
+void LanguageServers::applyEditFor(const Document *document, const QJsonObject &edit)
+{
+    const auto found{m_entries.constFind(document)};
+    const LanguageServer *const server{found != m_entries.cend() ? find(found->server) : nullptr};
+    applyEdit(edit, server != nullptr ? server->destination() : QString{});
+}
+
 void LanguageServers::applyEdit(const QJsonObject &edit, const QString &destination)
 {
     // By file: a TextDocumentEdit's edits (creating, renaming and deleting files aside), or "changes".

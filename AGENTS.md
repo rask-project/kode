@@ -222,6 +222,11 @@ Guidance for AI agents working in this repository.
     the word) and makes its additionalTextEdits in one undo step
     (`EditorView::applyChanges()`); snippets lose their tab stops (plain
     text is asked for).
+  - `Fixes` (a list model, `ApplyFixes.qml`'s: Edit > Apply Fixes…, ⌥⇧↩,
+    and the status bar's list) — a document's fixes by check (clangd's from
+    its diagnostics, else asked of the server), each chosen or not, those
+    overlapping one before them counted; `apply()` makes the rest in one
+    undo step (`docs/FORMAT-AND-LINT.md`, section 5).
   - `LanguageServer` — one server's process (`QProcess`, stderr dropped,
     PATH given): `initialize` (UTF-16 positions, versioned diagnostics),
     messages held until it answers, requests with handlers, requests from
@@ -264,6 +269,9 @@ Guidance for AI agents working in this repository.
     `process/which`, its root by `.git`; a `LanguageServer` over a
     `RemoteProcess`), its `file://` URIs turned into `ssh://` ones where
     they come back (definitions, edits, Switch Header/Source).
+    `requestFixes()` (every quick fix and "fix all" over a whole document,
+    for a server that does not send them with its diagnostics) and
+    `applyEditFor()`;
     `switchHeaderSource()` (the file beside it, else clangd's
     `textDocument/switchSourceHeader`) answer with `locationsFound(ticket)`,
     `requestCompletion()` with `completionsFound(ticket)`,

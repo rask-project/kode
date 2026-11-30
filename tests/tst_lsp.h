@@ -35,4 +35,14 @@ private slots:
     // With clangd installed: a .clang-tidy check's finding comes as clang-tidy's,
     // with its code, page and fix (moved by an edit); with the check off, none.
     void clangdReportsAClangTidyCheck();
+    // Apply Fixes…'s model: fixes grouped by check, made in one undo step;
+    // one overlapping another waits; a check turned off stays off.
+    void fixesApplyAsOneUndoStep();
+    void overlappingFixWaits();
+    void checkTurnedOffStaysOff();
+    // A server that does not send its fixes along: asked over the whole
+    // document, its quick fix and its "fix all" listed and made.
+    void fixesAskedOfAServer();
+    // With clangd installed: two clang-tidy checks' findings fixed at once.
+    void clangdFixesTwoChecksAtOnce();
 };

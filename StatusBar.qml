@@ -21,6 +21,7 @@ Item {
     signal reopenRequested(string encoding)
     // A problem chosen from the list: the caret goes to `position`.
     signal diagnosticChosen(int position)
+    signal applyFixesRequested
 
     implicitHeight: 26
 
@@ -137,6 +138,17 @@ Item {
 
         popupType: Popup.Native
 
+        // Where any problem has a fix: all of them at once.
+        MenuItem {
+            text: qsTr("Apply Fixes…")
+            visible: issuesMenu.issues.some(issue => issue.fixes > 0)
+            onTriggered: root.applyFixesRequested()
+        }
+
+        MenuSeparator {
+            visible: issuesMenu.issues.some(issue => issue.fixes > 0)
+        }
+
         Instantiator {
             model: issuesMenu.issues
 
@@ -148,7 +160,7 @@ Item {
                 onTriggered: root.diagnosticChosen(modelData.position)
             }
 
-            onObjectAdded: (index, object) => issuesMenu.insertItem(index, object)
+            onObjectAdded: (index, object) => issuesMenu.insertItem(index + 2, object)
             onObjectRemoved: (index, object) => issuesMenu.removeItem(object)
         }
     }

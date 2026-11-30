@@ -57,6 +57,7 @@ Item {
     signal recentFolderChosen(url folder)
     // A right click in the editor.
     signal contextMenuRequested
+    signal applyFixesRequested
 
     function focusEditor() {
         textEditor.editor.forceActiveFocus();
@@ -92,6 +93,13 @@ Item {
 
     function goForward() {
         pane.goToPlace(documentHistory.forward(pane.document, textEditor.editor.cursorLine, textEditor.editor.cursorColumn));
+    }
+
+    // The caret at `position`, centered.
+    function showPosition(position: int) {
+        textEditor.editor.select(position, position);
+        textEditor.center(textEditor.editor.cursorRectangle);
+        pane.focusEditor();
     }
 
     // Shows a place of the history, recording nothing.
@@ -617,11 +625,8 @@ Item {
             editor: textEditor.editor
             document: pane.document
             onReopenRequested: encoding => pane.reviewRequested(() => pane.document.reopen(encoding))
-            onDiagnosticChosen: position => {
-                textEditor.editor.select(position, position);
-                textEditor.center(textEditor.editor.cursorRectangle);
-                pane.focusEditor();
-            }
+            onDiagnosticChosen: position => pane.showPosition(position)
+            onApplyFixesRequested: pane.applyFixesRequested()
         }
     }
 }

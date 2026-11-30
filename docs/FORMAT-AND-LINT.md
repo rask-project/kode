@@ -284,11 +284,12 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 - **Apply** makes the selected fixes in **one undo step per file**; a fix
   overlapping one already taken is left for the next pass and counted.
 - Only fixes that are a `WorkspaceEdit` go in a batch; one that is a server
-  `command` is listed apart and applied alone, as Quick Fix does.
+  `command` is left to Quick Fix (⌥↩), which makes it alone.
 - A fix in another file (a header) goes through `applyEdit()`: opened if
   needed, one undo step there too.
-- If the document changes while the sheet is open, the sheet says so and
-  asks the server again.
+- When the server publishes again (the document changed), the sheet reads
+  the fixes again, asking the server where it must; a check turned off
+  stays off.
 
 ### clang-tidy specifically
 
@@ -337,7 +338,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 | F3 — Format on save | ✅ |
 | F4 — Formatting on a host | ✅ |
 | F5 — Findings with their linter | ✅ |
-| F6 — Apply Fixes… | ⬜ |
+| F6 — Apply Fixes… | ✅ |
 | F7 — Server settings | ⬜ |
 | F8 — A second server for linting | ⬜ |
 
@@ -345,8 +346,7 @@ Each ends with something usable and tested; none depends on a later one.
 
 ### Left to do
 
-The stages not started: F6 (Apply
-Fixes…), F7 (server settings, only if needed), F8 (a second server for
+The stages not started: F7 (server settings, only if needed), F8 (a second server for
 linting). And what the done ones left:
 
 - [ ] F2: a test of a language server's formatting dropped after an edit
@@ -363,6 +363,12 @@ linting). And what the done ones left:
   there); qmlls formats QML there meanwhile.
 - [ ] Section 3: the servers not installed here surveyed (only clangd,
   qmlls and taplo were).
+- [ ] F6: Apply Fixes… tried by hand in the app (the sheet's QML has no
+  automated test).
+- [ ] F6: a fix in another file (a header) — made through `applyEdit()`,
+  not tested — and a host's document through the stand-in host.
+- [ ] F6: a fix that is only a server `command` is not listed (Quick Fix,
+  ⌥↩, makes it alone).
 - [ ] Untitled documents are not formatted on save (the save panel comes
   first): format after it, or leave it so.
 
@@ -532,7 +538,31 @@ status bar's list; ⌥click opens the check's page. clangd's
 on a file breaking it: the finding comes as clang-tidy's with its code and
 a fix; with the check off, it is gone.
 
-### F6 — Apply Fixes…
+### F6 — Apply Fixes… ✅
+
+Done: `lsp::Fixes` (QML type): the document's fixes grouped by check (by
+position, a check's fixes under it), each chosen or not (a check's row
+turns all of its on or off, remembered across reloads), how many overlap
+one before them (touching counts: two insertions at one place have no
+order); `apply()` makes the rest in one `replaceEach()` (one undo step),
+other files' edits through `LanguageServers::applyEditFor()`; the list
+empty and `loading` until the server publishes again (the fixes made are
+stale). clangd's come with its diagnostics; for a server without them,
+`LanguageServers::requestFixes()` asks once over the whole document
+(`only: quickfix, source.fixAll`; an answer to an older version comes
+empty), "fix all" a group of its own. `ApplyFixes.qml`: a sheet on the
+window (each check with its linter and count; each fix with its line, the
+problem and the line before → after; a click shows the place), Cancel and
+"Apply N Fixes" (Return). Edit > Apply Fixes… (⌥⇧↩) and "Apply Fixes…" at
+the top of the status bar's list when a problem has a fix. Tests
+(`tst_lsp`): three fixes of two checks made at once and undone at once; an
+overlapping fix waits, and fits once the other is off; a check turned off
+stays off when the server publishes again; a stand-in server's quick fix
+and "fix all" asked for and made (its bare command left out); with
+clangd, `readability-braces-around-statements` and `modernize-use-nullptr`
+fixed together.
+
+Planned:
 
 The sheet of section 5 (`ApplyFixes.qml`), its model in C++ (`lsp::Fixes`:
 groups and fixes, the selection, the overlap counted; from the inline fixes
