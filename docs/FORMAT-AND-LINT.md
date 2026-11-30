@@ -436,9 +436,16 @@ done as planned (see its section). And what the done ones left:
   `savable()` has no automated test).
 - [x] F3: a language server's answer that comes after the 2 s is dropped
   (`saveDropsALateServerAnswer`).
-- [ ] F4: formatting on a real host (`worksOnARealHost` covers servers,
-  not formatters), and the Linux install commands checked on each
-  distribution (best guesses so far).
+- [x] F4: formatting and linting on a real host (KDE neon 24.04, x86_64:
+  `formatsOnARealHost` — clang-format, qmlformat, ruff, shfmt, gersemi —
+  and `lintsOnARealHost` — clang-tidy, qmllint, ruff, shellcheck — pass).
+  Its apt packages checked there (`apt-cache policy`): all exist; qmllint,
+  qmlformat and qmlls are in `qt6-declarative-dev` on neon and in
+  `qt6-declarative-dev-tools` on Ubuntu, so both are named.
+- [ ] F4: the install commands of the other distributions (Fedora, Arch,
+  openSUSE, Alpine) checked on each (best guesses so far); those with no
+  package nor a sure command (swift-format, terraform, google-java-format,
+  ktfmt on Linux) show none.
 - [x] F4: qmlformat on a host, its temporary file written there
   (`tst_remote`'s `formatsQmlOnAHost`).
 - [ ] Section 3: the servers not installed here surveyed (only clangd,

@@ -221,7 +221,7 @@ constexpr std::array linuxInstalls{
     LinuxInstall{
         .name = "qmlformat"_L1,
         .packages =
-            {.debian = "qt6-declarative-dev-tools"_L1,
+            {.debian = "qt6-declarative-dev-tools qt6-declarative-dev"_L1,
              .fedora = "qt6-qtdeclarative-devel"_L1,
              .arch = "qt6-declarative"_L1,
              .suse = "qt6-declarative-tools"_L1,

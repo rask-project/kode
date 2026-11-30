@@ -227,7 +227,7 @@ constexpr std::array serverGroups{
         .install = "brew install qt"_L1,
         .linux =
             LinuxPackages{
-                .debian = "qt6-declarative-dev-tools"_L1,
+                .debian = "qt6-declarative-dev-tools qt6-declarative-dev"_L1,
                 .fedora = "qt6-qtdeclarative-devel"_L1,
                 .arch = "qt6-declarative"_L1,
                 .alpine = "qt6-qtdeclarative-dev"_L1,
