@@ -8,10 +8,11 @@ import Rask.Platform
 
 import Kode
 
-// The window's status bar, under everything. At its left the language
-// server of the document in view and what it is busy with (a remote
-// folder's host instead while it is not online), its width bounded; then,
-// with the panel at the bottom, the panel's pages, left to right.
+// The window's status bar, under the splits and the panel (the sidebar goes
+// to the bottom). At its right the language server of the document in view
+// and what it is busy with (a remote folder's host instead while it is not
+// online), its width bounded; with the panel at the bottom, the panel's
+// pages from the left, up to it.
 Item {
     id: bar
 
@@ -50,7 +51,7 @@ Item {
     Item {
         id: serverRow
 
-        x: 12
+        x: parent.width - width - 12
         width: serverItems.implicitWidth
         height: parent.height
         visible: bar.hostShown || bar.server !== ""
@@ -72,7 +73,7 @@ Item {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                // Bounded: the pages start after it.
+                // Bounded: the pages reach up to it.
                 width: Math.min(implicitWidth, 280)
                 elide: Text.ElideRight
                 text: bar.hostShown ? bar.host.status : bar.activity === "" ? bar.server : qsTr("%1: %2").arg(bar.server).arg(bar.activity)
@@ -90,12 +91,12 @@ Item {
     SegmentedControl {
         id: pageButtons
 
-        readonly property real start: serverRow.visible ? serverRow.x + serverRow.width + 14 : 12
+        readonly property real end: serverRow.visible ? serverRow.x - 14 : bar.width - 12
 
-        x: start
+        x: 12
         anchors.verticalCenter: parent.verticalCenter
         // Icons alone when the bar is too narrow for the titles.
-        width: Math.min(implicitWidth, bar.width - start - 12)
+        width: Math.max(0, Math.min(implicitWidth, end - x))
         implicitHeight: 20
         font.pixelSize: 11
         visible: bar.pagesShown

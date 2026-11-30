@@ -1216,10 +1216,7 @@ ApplicationWindow {
         anchors.fill: parent
 
         SplitView {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: statusBar.top
+            anchors.fill: parent
             orientation: Qt.Horizontal
 
             handle: DividerHandle {
@@ -1258,220 +1255,228 @@ ApplicationWindow {
                 }
             }
 
-            // The splits and the panel, at their right or under them.
+            // Beside the sidebar: the splits and the panel, the status bar under them (the sidebar goes to the bottom).
             Item {
-                id: workArea
-
-                // 0 hidden … 1 shown: the panel slides in and out.
-                property real reveal: 0
-                // Where a dragged panel would go: "right", "bottom" or "" (stays).
-                property string dropTarget: ""
-                property bool dragging: false
-                readonly property real extent: root.panelAtBottom ? Math.max(0, Math.min(root.panelHeight, height - 120)) : Math.max(0, Math.min(root.panelWidth, width - 240))
-
-                function targetAt(position: point): string {
-                    const local = workArea.mapFromItem(null, position.x, position.y);
-                    if (local.x < 0 || local.y < 0 || local.x > workArea.width || local.y > workArea.height)
-                        return "";
-                    if (local.y > workArea.height * 0.6)
-                        return "bottom";
-                    return local.x > workArea.width * 0.6 ? "right" : "";
-                }
-
                 SplitView.fillWidth: true
                 // The sidebar gives way before the editor (and the panel beside it) gets too narrow.
                 SplitView.minimumWidth: 240 + (root.panelVisible && !root.panelAtBottom ? 260 : 0)
 
-                PaneLayout {
-                    width: root.panelAtBottom ? workArea.width : panel.x
-                    height: root.panelAtBottom ? panel.y : workArea.height
-                    splits: windowSplits
-                    // Those at the top fill the title bar; at its left, after the sidebar button.
-                    topInset: root.titleBarHeight
-                    leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
-                    // Before the panel button, unless the panel is under it.
-                    trailingInset: !root.panelAtBottom && workArea.width - panel.x >= 40 ? 0 : root.width - panelButton.x - 6
-                    nativeWindow: windowStyle
-                    onDocumentChosen: (view, document) => root.showDocument(document, view)
-                    onReviewRequested: (document, action) => root.review([document], action)
-                    onCloseDocumentRequested: document => root.closeDocument(document)
-                    onNewDocumentRequested: root.newDocument()
-                    onOpenRequested: openDialog.open()
-                    onOpenFolderRequested: folderDialog.open()
-                    onConnectToServerRequested: (root.sheet(connectToServer) as ConnectToServer).open()
-                    onRecentFolderChosen: folder => root.app.openFolder(folder, root)
-                    onContextMenuRequested: editorMenu.popup()
-                    onApplyFixesRequested: applyFixesAction.trigger()
-                }
-
-                Panel {
-                    id: panel
-
-                    x: root.panelAtBottom ? 0 : workArea.width - workArea.extent * workArea.reveal
-                    y: root.panelAtBottom ? workArea.height - workArea.extent * workArea.reveal : 0
-                    width: root.panelAtBottom ? workArea.width : workArea.extent
-                    height: root.panelAtBottom ? workArea.extent : workArea.height
-                    visible: workArea.reveal > 0
-                    atBottom: root.panelAtBottom
-                    fixes: windowFixes
-                    document: root.activeDocument
-                    folder: root.folder
-                    topInset: root.titleBarHeight
-                    nativeWindow: windowStyle
-                    onPlaceChosen: (file, line, column, position) => {
-                        if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
-                            root.activeView.showPosition(position);
-                        else
-                            root.activeView.goToLocation({
-                                file: file,
-                                line: line,
-                                column: column
-                            });
-                    }
-                    onMoveDragged: position => {
-                        workArea.dragging = true;
-                        workArea.dropTarget = workArea.targetAt(position);
-                    }
-                    onMoveDropped: {
-                        workArea.dragging = false;
-                        if (workArea.dropTarget !== "")
-                            root.movePanel(workArea.dropTarget === "bottom");
-                        workArea.dropTarget = "";
-                    }
-                }
-
-                // Its edge toward the splits, dragged: its width (height at the bottom).
+                // The splits and the panel, at their right or under them.
                 Item {
-                    visible: panel.visible && !panelMove.running
-                    x: root.panelAtBottom ? 0 : panel.x - 4
-                    y: root.panelAtBottom ? panel.y - 4 : 0
-                    width: root.panelAtBottom ? workArea.width : 9
-                    height: root.panelAtBottom ? 9 : workArea.height
+                    id: workArea
 
-                    HoverHandler {
-                        cursorShape: root.panelAtBottom ? Qt.SplitVCursor : Qt.SplitHCursor
+                    // 0 hidden … 1 shown: the panel slides in and out.
+                    property real reveal: 0
+                    // Where a dragged panel would go: "right", "bottom" or "" (stays).
+                    property string dropTarget: ""
+                    property bool dragging: false
+                    readonly property real extent: root.panelAtBottom ? Math.max(0, Math.min(root.panelHeight, height - 120)) : Math.max(0, Math.min(root.panelWidth, width - 240))
+
+                    function targetAt(position: point): string {
+                        const local = workArea.mapFromItem(null, position.x, position.y);
+                        if (local.x < 0 || local.y < 0 || local.x > workArea.width || local.y > workArea.height)
+                            return "";
+                        if (local.y > workArea.height * 0.6)
+                            return "bottom";
+                        return local.x > workArea.width * 0.6 ? "right" : "";
                     }
-                    DragHandler {
-                        id: resize
 
-                        property real start: 0
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: statusBar.top
 
-                        target: null
-                        xAxis.enabled: !root.panelAtBottom
-                        yAxis.enabled: root.panelAtBottom
-                        onActiveChanged: {
-                            if (active)
-                                resize.start = workArea.extent;
-                        }
-                        onTranslationChanged: {
-                            if (!active)
-                                return;
-                            if (root.panelAtBottom)
-                                root.panelHeight = Math.max(120, Math.min(resize.start - translation.y, workArea.height - 120));
+                    PaneLayout {
+                        width: root.panelAtBottom ? workArea.width : panel.x
+                        height: root.panelAtBottom ? panel.y : workArea.height
+                        splits: windowSplits
+                        // Those at the top fill the title bar; at its left, after the sidebar button.
+                        topInset: root.titleBarHeight
+                        leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
+                        // Before the panel button, unless the panel is under it.
+                        trailingInset: !root.panelAtBottom && workArea.width - panel.x >= 40 ? 0 : root.width - panelButton.x - 6
+                        nativeWindow: windowStyle
+                        onDocumentChosen: (view, document) => root.showDocument(document, view)
+                        onReviewRequested: (document, action) => root.review([document], action)
+                        onCloseDocumentRequested: document => root.closeDocument(document)
+                        onNewDocumentRequested: root.newDocument()
+                        onOpenRequested: openDialog.open()
+                        onOpenFolderRequested: folderDialog.open()
+                        onConnectToServerRequested: (root.sheet(connectToServer) as ConnectToServer).open()
+                        onRecentFolderChosen: folder => root.app.openFolder(folder, root)
+                        onContextMenuRequested: editorMenu.popup()
+                        onApplyFixesRequested: applyFixesAction.trigger()
+                    }
+
+                    Panel {
+                        id: panel
+
+                        x: root.panelAtBottom ? 0 : workArea.width - workArea.extent * workArea.reveal
+                        y: root.panelAtBottom ? workArea.height - workArea.extent * workArea.reveal : 0
+                        width: root.panelAtBottom ? workArea.width : workArea.extent
+                        height: root.panelAtBottom ? workArea.extent : workArea.height
+                        visible: workArea.reveal > 0
+                        atBottom: root.panelAtBottom
+                        fixes: windowFixes
+                        document: root.activeDocument
+                        folder: root.folder
+                        topInset: root.titleBarHeight
+                        nativeWindow: windowStyle
+                        onPlaceChosen: (file, line, column, position) => {
+                            if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
+                                root.activeView.showPosition(position);
                             else
-                                root.panelWidth = Math.max(260, Math.min(resize.start - translation.x, workArea.width - 240));
+                                root.activeView.goToLocation({
+                                    file: file,
+                                    line: line,
+                                    column: column
+                                });
+                        }
+                        onMoveDragged: position => {
+                            workArea.dragging = true;
+                            workArea.dropTarget = workArea.targetAt(position);
+                        }
+                        onMoveDropped: {
+                            workArea.dragging = false;
+                            if (workArea.dropTarget !== "")
+                                root.movePanel(workArea.dropTarget === "bottom");
+                            workArea.dropTarget = "";
                         }
                     }
-                }
 
-                // While its header is dragged: where it would go.
-                Rectangle {
-                    readonly property bool atBottom: workArea.dropTarget === "bottom"
-                    readonly property real size: atBottom ? Math.min(root.panelHeight, workArea.height - 120) : Math.min(root.panelWidth, workArea.width - 240)
+                    // Its edge toward the splits, dragged: its width (height at the bottom).
+                    Item {
+                        visible: panel.visible && !panelMove.running
+                        x: root.panelAtBottom ? 0 : panel.x - 4
+                        y: root.panelAtBottom ? panel.y - 4 : 0
+                        width: root.panelAtBottom ? workArea.width : 9
+                        height: root.panelAtBottom ? 9 : workArea.height
 
-                    visible: workArea.dragging && workArea.dropTarget !== ""
-                    x: (atBottom ? 0 : workArea.width - size) + 4
-                    y: (atBottom ? workArea.height - size : root.titleBarHeight) + 4
-                    width: (atBottom ? workArea.width : size) - 8
-                    height: (atBottom ? size : workArea.height - root.titleBarHeight) - 8
-                    radius: 8
-                    color: Qt.alpha(SystemColors.controlAccent, 0.14)
-                    border.width: 1
-                    border.color: Qt.alpha(SystemColors.controlAccent, 0.6)
+                        HoverHandler {
+                            cursorShape: root.panelAtBottom ? Qt.SplitVCursor : Qt.SplitHCursor
+                        }
+                        DragHandler {
+                            id: resize
 
-                    Behavior on x {
-                        NumberAnimation {
-                            duration: 150
-                            easing.type: Easing.OutCubic
+                            property real start: 0
+
+                            target: null
+                            xAxis.enabled: !root.panelAtBottom
+                            yAxis.enabled: root.panelAtBottom
+                            onActiveChanged: {
+                                if (active)
+                                    resize.start = workArea.extent;
+                            }
+                            onTranslationChanged: {
+                                if (!active)
+                                    return;
+                                if (root.panelAtBottom)
+                                    root.panelHeight = Math.max(120, Math.min(resize.start - translation.y, workArea.height - 120));
+                                else
+                                    root.panelWidth = Math.max(260, Math.min(resize.start - translation.x, workArea.width - 240));
+                            }
                         }
                     }
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: 150
-                            easing.type: Easing.OutCubic
+
+                    // While its header is dragged: where it would go.
+                    Rectangle {
+                        readonly property bool atBottom: workArea.dropTarget === "bottom"
+                        readonly property real size: atBottom ? Math.min(root.panelHeight, workArea.height - 120) : Math.min(root.panelWidth, workArea.width - 240)
+
+                        visible: workArea.dragging && workArea.dropTarget !== ""
+                        x: (atBottom ? 0 : workArea.width - size) + 4
+                        y: (atBottom ? workArea.height - size : root.titleBarHeight) + 4
+                        width: (atBottom ? workArea.width : size) - 8
+                        height: (atBottom ? size : workArea.height - root.titleBarHeight) - 8
+                        radius: 8
+                        color: Qt.alpha(SystemColors.controlAccent, 0.14)
+                        border.width: 1
+                        border.color: Qt.alpha(SystemColors.controlAccent, 0.6)
+
+                        Behavior on x {
+                            NumberAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on y {
+                            NumberAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                        Behavior on height {
+                            NumberAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
                         }
                     }
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: 150
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: 150
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                }
 
-                // Shown or hidden: it slides.
-                NumberAnimation {
-                    id: revealAnimation
-
-                    target: workArea
-                    property: "reveal"
-                    duration: 200
-                    easing.type: Easing.OutCubic
-                }
-
-                // Moved: out of one place, into the other.
-                SequentialAnimation {
-                    id: panelMove
-
-                    property bool toBottom: false
-
+                    // Shown or hidden: it slides.
                     NumberAnimation {
+                        id: revealAnimation
+
                         target: workArea
                         property: "reveal"
-                        to: 0
-                        duration: 140
-                        easing.type: Easing.InCubic
-                    }
-                    ScriptAction {
-                        script: root.panelAtBottom = panelMove.toBottom
-                    }
-                    NumberAnimation {
-                        target: workArea
-                        property: "reveal"
-                        to: 1
-                        duration: 220
+                        duration: 200
                         easing.type: Easing.OutCubic
                     }
-                }
-            }
-        }
 
-        // The language server at its left; with the panel at the bottom, its pages.
-        WindowStatusBar {
-            id: statusBar
+                    // Moved: out of one place, into the other.
+                    SequentialAnimation {
+                        id: panelMove
 
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            currentText: root.activeDocument ? root.activeDocument.textDocument : null
-            folder: root.folder
-            pages: panel.pages
-            pageIcons: panel.icons
-            pagesShown: root.panelAtBottom
-            currentPage: root.panelVisible ? panel.page : -1
-            onPageActivated: index => {
-                if (root.panelVisible && panel.page === index) {
-                    root.panelVisible = false;
-                    return;
+                        property bool toBottom: false
+
+                        NumberAnimation {
+                            target: workArea
+                            property: "reveal"
+                            to: 0
+                            duration: 140
+                            easing.type: Easing.InCubic
+                        }
+                        ScriptAction {
+                            script: root.panelAtBottom = panelMove.toBottom
+                        }
+                        NumberAnimation {
+                            target: workArea
+                            property: "reveal"
+                            to: 1
+                            duration: 220
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                 }
-                panel.page = index;
-                root.panelVisible = true;
+
+                // The language server at its right; with the panel at the bottom, its pages.
+                WindowStatusBar {
+                    id: statusBar
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    currentText: root.activeDocument ? root.activeDocument.textDocument : null
+                    folder: root.folder
+                    pages: panel.pages
+                    pageIcons: panel.icons
+                    pagesShown: root.panelAtBottom
+                    currentPage: root.panelVisible ? panel.page : -1
+                    onPageActivated: index => {
+                        if (root.panelVisible && panel.page === index) {
+                            root.panelVisible = false;
+                            return;
+                        }
+                        panel.page = index;
+                        root.panelVisible = true;
+                    }
+                }
             }
         }
     }

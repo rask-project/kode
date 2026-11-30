@@ -173,11 +173,12 @@ Guidance for AI agents working in this repository.
   `horizontal`), is made while it shows and gone when it hides; what must
   outlive it stays outside: Apply Fixes' `Fixes` is the window's, the
   analysis `Linters`', until its Clear.
-- `WindowStatusBar.qml` — the window's status bar, under everything: at
-  its left the language server of the document in view and what it is busy
-  with (a spinner, a help tag; a remote folder's host instead while it is
-  not online), its width bounded; then, with the panel at the bottom, the
-  panel's pages left to right (`SegmentedControl` with icons, icons alone
+- `WindowStatusBar.qml` — the window's status bar, under the splits and
+  the panel (the sidebar goes to the bottom): at its right the language
+  server of the document in view and what it is busy with (a spinner, a
+  help tag; a remote folder's host instead while it is not online), its
+  width bounded; with the panel at the bottom, the panel's pages from the
+  left up to it (`SegmentedControl` with icons, icons alone
   when narrow); a page's button shows it, or hides the panel when it is the
   one shown.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
