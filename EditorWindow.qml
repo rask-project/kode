@@ -291,6 +291,7 @@ ApplicationWindow {
         id: applyFixes
 
         document: root.activeDocument
+        behind: content
         onPlaceChosen: position => root.activeView.showPosition(position)
     }
 

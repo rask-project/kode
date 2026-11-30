@@ -544,7 +544,8 @@ Guidance for AI agents working in this repository.
     `diagnosticAreas` (content coordinates) for `TextEditor.qml`'s
     `DiagnosticTip` with the message and its linter's check, a link to the
     check's page (as Qt Creator's: it stays while the pointer moves onto it;
-    selectable text and a Copy button). A diagnostic keeps its `source`,
+    selectable text, a Copy button and, where the server has a fix, Fix:
+    Quick Fix's menu there; a key hides it). A diagnostic keeps its `source`,
     `code`, `link` and clangd's inline fixes (`TextDocument::Fix`, moved by
     edits; `codeActionsInline`).
   - Indent guides (`showIndentGuides`, as Neovim's indent-blankline): a

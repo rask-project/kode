@@ -2372,6 +2372,10 @@ void EditorView::appendDiagnostic(
                 {QStringLiteral("source"), diagnostic.source},
                 {QStringLiteral("code"), diagnostic.code},
                 {QStringLiteral("link"), diagnostic.link},
+                {QStringLiteral("position"), diagnostic.start},
+                // clangd's fixes come with it; its "(fix available)" says so otherwise.
+                {QStringLiteral("fixable"),
+                 !diagnostic.fixes.isEmpty() || diagnostic.message.contains(QStringLiteral("(fix available)"))},
             });
         }
     }

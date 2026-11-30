@@ -17,6 +17,12 @@ Item {
     // Its linter and check ("clang-tidy: readability-…"), and the check's page.
     property string check
     property string link
+    // Where the problem starts, and whether the server has a fix for it.
+    property int position
+    property bool fixable
+
+    // Fix: the quick fixes at `position` (a native menu: the tip goes first).
+    signal fixRequested(int position)
     // Where the pointer is, in global coordinates, for placing it.
     property point point
     // Problems under the pointer: leaving one may come after entering the next.
@@ -31,6 +37,8 @@ Item {
         tip.message = problem.message;
         tip.check = [problem.source, problem.code].filter(part => part !== "").join(": ");
         tip.link = problem.link;
+        tip.position = problem.position;
+        tip.fixable = problem.fixable;
         tip.point = globalPoint;
         tip.hovered += 1;
         hideTimer.stop();
@@ -59,6 +67,43 @@ Item {
     function place() {
         window.x = tip.point.x;
         window.y = tip.point.y + 20;
+    }
+
+    // A flat icon button, as the bars' (with its name as a help tag).
+    component TipButton: Rectangle {
+        id: button
+
+        required property string icon
+        required property string label
+
+        signal tapped
+
+        width: 22
+        height: 20
+        radius: 5
+        color: hover.hovered ? Qt.alpha(SystemColors.label, tap.pressed ? 0.16 : 0.08) : "transparent"
+
+        Accessible.role: Accessible.Button
+        Accessible.name: button.label
+
+        IconImage {
+            anchors.centerIn: parent
+            name: button.icon
+            sourceSize.width: 12
+            sourceSize.height: 12
+            color: SystemColors.label
+            opacity: hover.hovered ? 1 : 0.7
+        }
+
+        HoverHandler {
+            id: hover
+        }
+
+        TapHandler {
+            id: tap
+
+            onTapped: button.tapped()
+        }
     }
 
     Timer {
@@ -109,8 +154,8 @@ Item {
         Rectangle {
             id: bubble
 
-            width: Math.max(messageText.width, checkLabel.visible ? checkLabel.implicitWidth : 0) + copyButton.width + 22
-            height: Math.max(messageText.implicitHeight + (checkLabel.visible ? checkLabel.implicitHeight + 3 : 0), copyButton.height) + 10
+            width: Math.max(messageText.width, checkLabel.visible ? checkLabel.implicitWidth : 0) + buttons.width + 22
+            height: Math.max(messageText.implicitHeight + (checkLabel.visible ? checkLabel.implicitHeight + 3 : 0), buttons.height) + 10
             radius: 6
             color: tip.dark ? "#2c2c2e" : "#f6f6f6"
             border.width: 1
@@ -160,46 +205,39 @@ Item {
 
             // What the Copy button copies: the message and its check.
             TextEdit {
-                id: clip
+                id: copiedText
 
                 visible: false
                 text: tip.check === "" ? tip.message : tip.message + "\n" + tip.check
             }
 
-            // Copies the whole message (a selection in it copies with ⌘C as usual).
-            Rectangle {
-                id: copyButton
+            Row {
+                id: buttons
 
                 anchors.right: parent.right
                 anchors.rightMargin: 5
                 y: 4
-                width: 22
-                height: 20
-                radius: 5
-                color: copyHover.hovered ? Qt.alpha(SystemColors.label, copyTap.pressed ? 0.16 : 0.08) : "transparent"
+                spacing: 2
 
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Copy")
-
-                IconImage {
-                    anchors.centerIn: parent
-                    name: tip.copied ? "checkmark" : "doc.on.doc"
-                    sourceSize.width: 12
-                    sourceSize.height: 12
-                    color: SystemColors.label
-                    opacity: copyHover.hovered ? 1 : 0.7
-                }
-
-                HoverHandler {
-                    id: copyHover
-                }
-
-                TapHandler {
-                    id: copyTap
-
+                // The server's fixes for it, as ⌥↩ shows them.
+                TipButton {
+                    visible: tip.fixable
+                    icon: "wrench.and.screwdriver"
+                    label: qsTr("Fix")
                     onTapped: {
-                        clip.selectAll();
-                        clip.copy();
+                        const position = tip.position;
+                        tip.hide();
+                        tip.fixRequested(position);
+                    }
+                }
+
+                // Copies the whole message (a selection in it copies with ⌘C as usual).
+                TipButton {
+                    icon: tip.copied ? "checkmark" : "doc.on.doc"
+                    label: qsTr("Copy")
+                    onTapped: {
+                        copiedText.selectAll();
+                        copiedText.copy();
                         tip.copied = true;
                         copiedTimer.restart();
                     }

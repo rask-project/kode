@@ -2,8 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
+import Rask.Controls
 import Rask.Platform
 
 import Kode
@@ -15,24 +17,66 @@ Popup {
     id: root
 
     property Document document: null
+    // What it blurs: the window's content.
+    property Item behind: null
 
     signal placeChosen(int position)
 
     parent: Overlay.overlay
     x: Math.round((parent.width - width) / 2)
     y: Math.round(parent.height * 0.12)
-    width: Math.min(640, parent.width - 80)
+    // As wide as the window allows up to a limit; as tall as its fixes up to 70% of the window.
+    width: Math.min(900, parent.width - 80)
     padding: 20
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape
 
-    // As a sheet: the window's color, rounded, a hairline around.
-    background: Rectangle {
-        radius: 12
-        color: Appearance.dark ? "#2b2b2b" : "#ececec"
-        border.width: 1
-        border.color: Qt.alpha(SystemColors.label, 0.14)
+    // As ⌘K's: over a blur of the window's content, rounded, a hairline around.
+    background: Item {
+        ShaderEffectSource {
+            id: captured
+
+            anchors.fill: parent
+            // Only while shown: a window destroyed with its content still captured crashes in Qt.
+            sourceItem: root.visible ? root.behind : null
+            sourceRect: Qt.rect(root.x, root.y, root.width, root.height)
+            visible: false
+        }
+
+        Rectangle {
+            id: corners
+
+            anchors.fill: parent
+            radius: 12
+            visible: false
+            layer.enabled: true
+        }
+
+        // Opaque under the blur: the editor's own background may be transparent.
+        Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: Appearance.dark ? "#1e1e1e" : "#ececec"
+        }
+
+        MultiEffect {
+            anchors.fill: parent
+            source: captured
+            blurEnabled: true
+            blur: 1.0
+            blurMax: 64
+            maskEnabled: true
+            maskSource: corners
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: Qt.alpha(Appearance.dark ? "#1f1f1f" : "#f5f5f5", 0.55)
+            border.width: 1
+            border.color: Qt.alpha(SystemColors.label, 0.15)
+        }
     }
 
     Fixes {
@@ -68,11 +112,12 @@ Popup {
             id: list
 
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(contentHeight, 360)
+            // Its fixes' height, up to what leaves the header and buttons in 70% of the window.
+            Layout.preferredHeight: Math.min(contentHeight, Math.max(120, root.parent.height * 0.7 - 150))
             clip: true
             model: fixes
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: OverlayScrollBar {}
 
             delegate: Item {
                 id: row

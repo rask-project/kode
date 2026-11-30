@@ -20,6 +20,14 @@ Flickable {
 
     // Scrolls just enough to show `rect` (content coordinates); horizontally,
     // the gutter covers the left of the viewport.
+    // The problem tip's Fix button: the quick fixes at `position`.
+    signal fixRequested(int position)
+
+    // Gone before a native menu shows: it would stay above it.
+    function hideTip() {
+        diagnosticTip.hide();
+    }
+
     function ensureVisible(rect) {
         // The horizontal scroll bar covers the bottom of the viewport.
         const visibleHeight = height - (horizontalBar.visible ? horizontalBar.height : 0);
@@ -102,6 +110,8 @@ Flickable {
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: event => {
             event.accepted = false;
+            // As Qt Creator's: typing (or a shortcut) takes the tip away.
+            diagnosticTip.hide();
             if (!completionModel.active)
                 return;
             switch (event.key) {
@@ -178,6 +188,8 @@ Flickable {
 
     DiagnosticTip {
         id: diagnosticTip
+
+        onFixRequested: position => root.fixRequested(position)
     }
 
     Completion {

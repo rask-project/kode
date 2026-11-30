@@ -138,6 +138,7 @@ Item {
 
     // ⌥Return: the language server's fixes and refactorings at the caret (or the selection).
     function quickFix() {
+        textEditor.hideTip();
         pane.fixesTicket = pane.document ? OpenDocuments.requestCodeActions(pane.document, textEditor.editor.selectionStart, textEditor.editor.selectionEnd) : 0;
     }
 
@@ -576,6 +577,11 @@ Item {
 
     TextEditor {
         id: textEditor
+
+        onFixRequested: position => {
+            textEditor.editor.select(position, position);
+            pane.quickFix();
+        }
 
         visible: pane.document !== null
         // A large file still being read: nothing to edit yet.
