@@ -41,6 +41,7 @@ private slots:
     void overlappingFixWaits();
     void checkTurnedOffStaysOff();
     // A check's fixes hidden and shown; still applied while hidden.
+    void choosesEveryFix();
     void groupsCollapse();
     // The linter's diagnostics beside the server's: one where both report it,
     // each list kept by its own setter, all moved by edits.

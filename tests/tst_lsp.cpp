@@ -517,6 +517,34 @@ void TestLsp::fixesApplyAsOneUndoStep()
     QCOMPARE(text->text(), u"a = 0;\nb = 0;\nc = 1;\n"_s);
 }
 
+void TestLsp::choosesEveryFix()
+{
+    kode::Document document;
+    TextDocument *const text{document.textDocument()};
+    text->setText(u"a = 0;\nb = 0;\nc = 1;\n"_s);
+    text->setDiagnostics({
+        finding(u"use-nullptr"_s, 4, 4, 1, u"nullptr"_s),
+        finding(u"use-nullptr"_s, 11, 11, 1, u"nullptr"_s),
+        finding(u"magic-numbers"_s, 18, 18, 1, u"one"_s),
+    });
+    kode::lsp::Fixes fixes;
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    QCOMPARE(fixes.allChecked(), qint32{Qt::Checked});
+    fixes.toggle(0);
+    QCOMPARE(fixes.allChecked(), qint32{Qt::PartiallyChecked});
+    fixes.setAllChecked(false);
+    QCOMPARE(fixes.allChecked(), qint32{Qt::Unchecked});
+    QCOMPARE(fixes.selectedCount(), 0);
+    QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::CheckedRole).toInt(), qint32{Qt::Unchecked});
+    // Read again: still none.
+    fixes.reload();
+    QCOMPARE(fixes.selectedCount(), 0);
+    fixes.setAllChecked(true);
+    QCOMPARE(fixes.selectedCount(), 3);
+    QCOMPARE(fixes.allChecked(), qint32{Qt::Checked});
+}
+
 void TestLsp::groupsCollapse()
 {
     kode::Document document;

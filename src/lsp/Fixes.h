@@ -50,6 +50,8 @@ class Fixes : public QAbstractListModel
     Q_PROPERTY(qint32 overlapping READ overlapping NOTIFY selectionChanged)
     // Every group collapsed (its fixes hidden).
     Q_PROPERTY(bool allCollapsed READ allCollapsed NOTIFY collapsedChanged)
+    // Every fix chosen, some, or none (Qt::CheckState).
+    Q_PROPERTY(qint32 allChecked READ allChecked NOTIFY selectionChanged)
 public:
     enum Role : quint16 {
         IsGroupRole = Qt::UserRole + 1,
@@ -101,6 +103,9 @@ public:
     // A group's row: its fixes hidden, or shown again.
     Q_INVOKABLE void toggleCollapsed(qint32 row);
     Q_INVOKABLE void setAllCollapsed(bool collapsed);
+    // Chooses every fix, or none.
+    Q_INVOKABLE void setAllChecked(bool checked);
+    [[nodiscard]] qint32 allChecked() const;
     [[nodiscard]] bool allCollapsed() const;
     // Makes the selected fixes, one undo step; those overlapping wait.
     Q_INVOKABLE void apply();

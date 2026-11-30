@@ -117,6 +117,17 @@ Sheet {
             }
         }
 
+        // Every fix at once, as each group's box does for its own.
+        CheckBox {
+            Layout.leftMargin: 18
+            visible: fixes.fixCount > 0
+            text: qsTr("All Fixes")
+            tristate: true
+            checkable: false
+            checkState: fixes.allChecked
+            onClicked: fixes.setAllChecked(fixes.allChecked !== Qt.Checked)
+        }
+
         ListView {
             id: list
 

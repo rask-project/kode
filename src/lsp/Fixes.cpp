@@ -532,6 +532,33 @@ bool Fixes::allCollapsed() const
     return std::ranges::all_of(m_groups, [this](const Group &group) { return m_collapsed.contains(group.code); });
 }
 
+qint32 Fixes::allChecked() const
+{
+    const qint32 chosen{selectedCount()};
+    if (chosen == 0) {
+        return Qt::Unchecked;
+    }
+    return chosen == fixCount() ? Qt::Checked : Qt::PartiallyChecked;
+}
+
+void Fixes::setAllChecked(bool checked)
+{
+    for (qsizetype item{0}; item < m_items.size(); ++item) {
+        m_checked[item] = checked && m_items.at(item).fixable();
+    }
+    for (const Group &group : std::as_const(m_groups)) {
+        if (checked) {
+            m_off.remove(group.code);
+        } else {
+            m_off.insert(group.code);
+        }
+    }
+    if (!m_rows.isEmpty()) {
+        emit dataChanged(index(0), index(static_cast<qint32>(m_rows.size()) - 1), {CheckedRole});
+    }
+    selectionMade();
+}
+
 void Fixes::toggle(qint32 row)
 {
     if (row < 0 || row >= m_rows.size()) {
