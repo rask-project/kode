@@ -499,7 +499,9 @@ void TestLsp::fixesApplyAsOneUndoStep()
     kode::lsp::Fixes fixes;
     fixes.setDocument(&document);
     fixes.setActive(true);
-    // Two checks, each with its fixes under it.
+    // Two checks, collapsed; expanded, each with its fixes under it.
+    QCOMPARE(fixes.rowCount(), 2);
+    fixes.setAllCollapsed(false);
     QCOMPARE(fixes.rowCount(), 5);
     QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::TitleRole).toString(), u"use-nullptr"_s);
     QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::CountRole).toInt(), 2);
@@ -558,14 +560,17 @@ void TestLsp::groupsCollapse()
     kode::lsp::Fixes fixes;
     fixes.setDocument(&document);
     fixes.setActive(true);
-    QVERIFY(!fixes.allCollapsed());
-    fixes.toggleCollapsed(0);
-    QCOMPARE(fixes.rowCount(), 3);
+    // Collapsed until opened.
+    QVERIFY(fixes.allCollapsed());
+    QCOMPARE(fixes.rowCount(), 2);
     QVERIFY(fixes.data(fixes.index(0), kode::lsp::Fixes::CollapsedRole).toBool());
-    QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::TitleRole).toString(), u"magic-numbers"_s);
-    // Read again: still collapsed.
+    fixes.toggleCollapsed(0);
+    QCOMPARE(fixes.rowCount(), 4);
+    QVERIFY(!fixes.data(fixes.index(0), kode::lsp::Fixes::CollapsedRole).toBool());
+    QCOMPARE(fixes.data(fixes.index(3), kode::lsp::Fixes::TitleRole).toString(), u"magic-numbers"_s);
+    // Read again: still open.
     fixes.reload();
-    QCOMPARE(fixes.rowCount(), 3);
+    QCOMPARE(fixes.rowCount(), 4);
     fixes.setAllCollapsed(true);
     QVERIFY(fixes.allCollapsed());
     QCOMPARE(fixes.rowCount(), 2);
@@ -629,6 +634,7 @@ void TestLsp::overlappingFixWaits()
     kode::lsp::Fixes fixes;
     fixes.setDocument(&document);
     fixes.setActive(true);
+    fixes.setAllCollapsed(false);
     QCOMPARE(fixes.selectedCount(), 2);
     QCOMPARE(fixes.overlapping(), 1);
     fixes.apply();
@@ -769,6 +775,7 @@ while True:
     QVERIFY(fixes.loading());
     QTRY_VERIFY_WITH_TIMEOUT(!fixes.loading(), 30000);
     // Three groups of one: each problem's check, then "fix all".
+    fixes.setAllCollapsed(false);
     QCOMPARE(fixes.rowCount(), 6);
     QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::TitleRole).toString(), u"rule-a"_s);
     QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::TitleRole).toString(), u"Say done"_s);

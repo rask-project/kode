@@ -199,8 +199,8 @@ private:
     QList<Row> m_rows;
     // Checks turned off, kept across reloads.
     QSet<QString> m_off;
-    // By check, kept as the list is read again.
-    QSet<QString> m_collapsed;
+    // The checks expanded (the rest collapsed: a group opened when wanted), kept as the list is read again.
+    QSet<QString> m_expanded;
     QPointer<Document> m_document;
     QPointer<LanguageServers> m_servers;
     QPointer<lint::Linters> m_linters;

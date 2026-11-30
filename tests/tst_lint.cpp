@@ -656,6 +656,7 @@ void TestLint::projectsKeepTheirFindings()
     fixes.setProject(true);
     fixes.setFolder(QUrl::fromLocalFile(first.path()));
     fixes.setActive(true);
+    fixes.setAllCollapsed(false);
     // Its check and its one finding.
     QCOMPARE(fixes.rowCount(), 2);
     QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::FileRole).toString(), u"a.py"_s);
@@ -685,6 +686,7 @@ void TestLint::analysisOutlivesTheSheet()
     fixes.setProject(true);
     fixes.setFolder(QUrl::fromLocalFile(project.path()));
     fixes.setActive(true);
+    fixes.setAllCollapsed(false);
     QCOMPARE(fixes.rowCount(), 3);
     QCOMPARE(fixes.selectedCount(), 2);
     // One left out, the sheet closed (a finding shown) and opened again: as it was.

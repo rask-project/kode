@@ -235,7 +235,7 @@ Guidance for AI agents working in this repository.
   - `Fixes` (a list model, `ApplyFixes.qml`'s: Edit > Apply Fixes…, ⌥⇧↩,
     and the status bar's list) — a document's fixes by check (clangd's from
     its diagnostics, else asked of the server), each chosen or not, those
-    overlapping one before them counted; `apply()` makes the rest in one
+    overlapping one before them counted, each check collapsed until opened; `apply()` makes the rest in one
     undo step (`docs/FORMAT-AND-LINT.md`, section 5).
   - `LanguageServer` — one server's process (`QProcess`, stderr dropped,
     PATH given): `initialize` (UTF-16 positions, versioned diagnostics),
