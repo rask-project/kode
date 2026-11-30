@@ -132,9 +132,14 @@ public:
     void setDefaultIndentWithTabs(bool tabs);
     [[nodiscard]] qint32 defaultIndentWidth() const noexcept { return static_cast<qint32>(m_defaultIndentWidth); }
     void setDefaultIndentWidth(qint32 width);
+    // The language server's and the linter's, one where both found it; by start.
     [[nodiscard]] const QList<Diagnostic> &diagnostics() const noexcept { return m_diagnostics; }
-    // Sorted by start.
+    // The language server's.
     void setDiagnostics(QList<Diagnostic> diagnostics);
+    // The project's linter's (Analyze Project, a file linted as it opens or saves).
+    void setLintDiagnostics(QList<Diagnostic> diagnostics);
+    [[nodiscard]] const QList<Diagnostic> &lintDiagnostics() const noexcept { return m_linted; }
+    [[nodiscard]] const QList<Diagnostic> &serverDiagnostics() const noexcept { return m_served; }
     // By line: a server's tokens, until the next ones (edits move them on
     // their lines; those an edit touches go).
     void setSemanticTokens(QList<QList<SemanticToken>> lines);
@@ -232,12 +237,15 @@ private:
     void apply(qsizetype position, const QString &from, const QString &to);
     void applyDefinition(const KSyntaxHighlighting::Definition &definition);
     void moveSemanticTokens(qsizetype line, qsizetype column, const QString &from, const QString &to);
+    void mergeDiagnostics();
 
     TextBuffer m_buffer;
     std::unique_ptr<SyntaxHighlighter> m_highlighter;
     QList<Step> m_undo;
     QList<Lines> m_edited;
     QList<Diagnostic> m_diagnostics;
+    QList<Diagnostic> m_served;
+    QList<Diagnostic> m_linted;
     QList<QList<SemanticToken>> m_semantic;
     QString m_theme;
     QString m_languageServer;

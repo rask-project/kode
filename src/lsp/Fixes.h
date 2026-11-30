@@ -150,7 +150,8 @@ private:
         QList<qint32> items;
     };
 
-    void readInline();
+    // The fixes that came with the diagnostics (clangd's, the linter's).
+    [[nodiscard]] QList<Item> inlineItems() const;
     void readProject();
     void serverFixes(const QUrl &uri, const QJsonArray &actions);
     // Items in by group, the rows built from them.

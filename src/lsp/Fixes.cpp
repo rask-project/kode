@@ -278,12 +278,13 @@ void Fixes::reload()
         setItems({});
         return;
     }
-    const QList<TextDocument::Diagnostic> &diagnostics{m_document->textDocument()->diagnostics()};
+    // The server's, unless it sends them along; the linter's always come with its findings.
+    const QList<TextDocument::Diagnostic> &diagnostics{m_document->textDocument()->serverDiagnostics()};
     const bool inlineFixes{std::ranges::any_of(diagnostics, [](const TextDocument::Diagnostic &diagnostic) {
         return !diagnostic.fixes.isEmpty();
     })};
     if (inlineFixes || diagnostics.isEmpty() || m_servers == nullptr) {
-        readInline();
+        setItems(inlineItems());
         return;
     }
     // A server that does not send them along: asked over the whole document.
@@ -299,7 +300,7 @@ void Fixes::reload()
     setLoading(asked);
 }
 
-void Fixes::readInline()
+QList<Fixes::Item> Fixes::inlineItems() const
 {
     const TextDocument &text{*m_document->textDocument()};
     QList<Item> items;
@@ -326,7 +327,7 @@ void Fixes::readInline()
         describe(item);
         items.append(std::move(item));
     }
-    setItems(std::move(items));
+    return items;
 }
 
 void Fixes::readProject()
@@ -397,6 +398,8 @@ void Fixes::serverFixes(const QUrl &uri, const QJsonArray &actions)
         describe(item);
         items.append(std::move(item));
     }
+    // The linter's, beside the server's.
+    items.append(inlineItems());
     setItems(std::move(items));
 }
 

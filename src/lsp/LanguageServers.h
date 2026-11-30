@@ -287,7 +287,11 @@ private:
     QString m_shellPath;
     std::function<Document *(const QUrl &)> m_opener;
     // The code actions found last, and the server that offered them.
+    void actionsFound(qint64 ticket, const LanguageServer *server, QJsonArray actions);
+
     QJsonArray m_actions;
+    // Where the actions are offered (the linter's fixes are made there).
+    QPointer<Document> m_actionsDocument;
     const LanguageServer *m_actionsServer{nullptr};
     qint64 m_actionsTicket{0};
     quint64 m_flags{Enabled};

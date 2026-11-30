@@ -407,6 +407,7 @@ linters (a syntax, a command with `{file}`); Detect Again.
 | F9 — The linters' table | ✅ |
 | F10 — Analyze Project | ✅ |
 | F11 — Analyzing on a host | ⬜ |
+| F12 — The linters in the editor | ✅ |
 
 Each ends with something usable and tested; none depends on a later one.
 
@@ -735,6 +736,31 @@ analysis left. Edit > Analyze Project.
 build folder left out; clang-tidy's header finding once; fixes in two
 files made, one open (one undo step) and one on disk (its encoding kept);
 a file edited since left and counted; Stop.
+
+### F12 — The linters in the editor ✅
+
+Why: the editor showed only the language server's findings, and clangd's
+clang-tidy does not see function bodies in headers (its preamble skips
+them), so checks that follow calls there (`bugprone-exception-escape`)
+found nothing; Analyze Project's findings stayed in its sheet.
+
+Done: `TextDocument` keeps the server's diagnostics and the linter's apart
+(`setDiagnostics()`, `setLintDiagnostics()`), shows them merged (one where
+both report it: same range and check, the server's), each moved by edits.
+`Linters::lintFile()` lints one file alone by its project's linter (the
+nearest folder with a .git; its build folder, compilation database and
+qmllint's options read once on a worker, `Context`), as Analyze Project
+does, a newer run replacing one still going; its findings replace that
+file's. `diagnosticsFor()` gives a file's findings as diagnostics while
+the text is the one linted (its hash), with their fix where it changes
+only that file; `filesLinted()` tells which files changed (after a run,
+an analysis, Apply Fixes) and `OpenDocuments` shows them in their
+documents. A document is linted once read and after each save
+(`Preferences.lintFiles`, Settings > Linters, on by default). Quick Fix
+offers the linter's fix on the line, without a server too; This File
+lists the linter's fixes beside the server's. Tests: a file linted alone
+(off, then on; its findings replaced once fixed; none for another text),
+the lists merged and moved, Quick Fix making the linter's fix.
 
 ### F11 — Analyzing on a host
 

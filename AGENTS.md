@@ -329,7 +329,10 @@ Guidance for AI agents working in this repository.
   output parsed on a worker into findings (`LintOutput`: `Finding`,
   `Sources`, a parser per linter), each once; `apply()` makes fixes in open
   documents (one undo step) or on disk, only in files as the analysis read
-  them. Settings > Linters.
+  them; `lintFile()` lints one file alone (as it opens and after each
+  save, `Preferences.lintFiles`), its findings shown in its document
+  (`diagnosticsFor()`, `filesLinted()`; `TextDocument::setLintDiagnostics()`,
+  merged with the server's) and offered by Quick Fix. Settings > Linters.
 - `remote/` — `kode-remote`, the agent Kode runs on a host over SSH
   (`docs/REMOTE.md`: the plan, its stages marked as done). C++23, POSIX and
   yyjson (`external/yyjson`, a submodule), no Qt, `-fno-exceptions`;

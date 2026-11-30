@@ -1,7 +1,9 @@
 #pragma once
 
 #include "LintOutput.h"
+#include "TextDocument.h"
 
+#include <QFuture>
 #include <QHash>
 #include <QObject>
 #include <QProcess>
@@ -15,6 +17,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QTemporaryDir;
@@ -42,6 +45,14 @@ enum class Output : quint8 {
     Compiler,
 };
 
+// qmllint's options for each QML file of the build's modules (as
+// `all_qmllint` runs them); for any other, the build's and every module's
+// import paths.
+struct QmllintOptions {
+    QHash<QString, QStringList> byFile;
+    QStringList others;
+};
+
 // Each language's linter (clang-tidy, qmllint, ruff, shellcheck), run over
 // a project's files: a table found on the language servers' search path,
 // the user's own replacing it for their syntax. Analyze Project runs them,
@@ -65,6 +76,8 @@ class Linters : public QObject
     Q_PROPERTY(qint32 filesTotal READ filesTotal NOTIFY progressChanged)
     // What it could not do (a linter without a build folder, one that failed).
     Q_PROPERTY(QStringList notes READ notes NOTIFY progressChanged)
+    // Each file linted alone as it opens and as it is saved.
+    Q_PROPERTY(bool lintFiles READ lintFiles WRITE setLintFiles NOTIFY lintFilesChanged)
 public:
     explicit Linters(lsp::LanguageServers &servers, QObject *parent = nullptr);
     ~Linters() override;
@@ -83,6 +96,16 @@ public:
     [[nodiscard]] qint32 filesTotal() const noexcept { return m_total; }
     [[nodiscard]] QStringList notes() const { return m_notes; }
     [[nodiscard]] const QList<Finding> &findings() const noexcept { return m_findings; }
+    [[nodiscard]] bool lintFiles() const noexcept { return (m_flags & LintFiles) != 0U; }
+    void setLintFiles(bool lint);
+
+    // Lints `file` (a local one) alone by its project's linter, replacing its
+    // findings; nothing while `lintFiles` is off.
+    void lintFile(const QString &file);
+    // `file`'s findings as diagnostics in `text`: none when it has none, null
+    // when they were found in another text of it (an edit since).
+    [[nodiscard]] std::optional<QList<TextDocument::Diagnostic>>
+    diagnosticsFor(const QString &file, const TextDocument &text) const;
 
     // Looks for the linters again (one installed since).
     Q_INVOKABLE void detect();
@@ -119,9 +142,13 @@ signals:
     void progressChanged();
     // The findings changed (more arrived, or fixed ones left).
     void findingsChanged();
+    // Those of `files` changed (none: of every file).
+    void filesLinted(const QStringList &files);
+    void lintFilesChanged();
 
 private:
     static constexpr quint64 Listing{1U << 0U};
+    static constexpr quint64 LintFiles{1U << 1U};
 
     // A linter as it runs: its program and arguments (placeholders left),
     // how its output is read, the files it lints.
@@ -133,27 +160,55 @@ private:
         // Its row in the table; -1: the user's.
         qsizetype tool{-1};
     };
-    // One file being linted.
+    // One file being linted; `root`: its project's, linted alone (else the analysis').
     struct Run {
         std::unique_ptr<QProcess> process;
         std::unique_ptr<QTemporaryDir> temp;
         Job job;
+        Plan plan;
+        QString root;
     };
+    // A project as its files are linted alone: its folders and linters, then
+    // (read on a worker) its compilation database's files and qmllint's options.
+    struct Context {
+        QList<Plan> plans;
+        QmllintOptions qml;
+        QSet<QString> database;
+        // Not linted: the build folder, the git submodules.
+        QStringList skipped;
+        // Asked for before it was read.
+        QStringList waiting;
+        QString build;
+        QString compileDatabase;
+        quint64 flags{0U};
+    };
+    static constexpr quint64 ContextRead{1U << 0U};
+    static constexpr quint64 ContextReading{1U << 1U};
 
     [[nodiscard]] QStringList folders() const;
-    [[nodiscard]] QList<Plan> plans(QString &compileDatabase);
+    [[nodiscard]] QList<Plan> plans(const QString &compileDatabase, QStringList &notes) const;
+    [[nodiscard]] std::unique_ptr<Run> launch(Job job, Plan plan, const QString &compileDatabase);
+    void runFinished(Run *run);
+    [[nodiscard]] QFuture<Parsed> parseOutput(std::unique_ptr<Run> done, QStringList *notes);
+    void contextRead(const QString &root, QmllintOptions qml, QSet<QString> database);
+    void startFile(const QString &root, const QString &file);
+    void fileParsed(const QString &file, Parsed parsed);
     void listed(quint64 generation, QList<Job> jobs);
     void startNext();
     void finished(Run *run, quint64 generation);
     void parsed(quint64 generation, Parsed parsed);
     void fileDone();
-    [[nodiscard]] QStringList argumentsFor(const Plan &plan, const Job &job, const QString &temp) const;
+    [[nodiscard]] QStringList
+    argumentsFor(const Plan &plan, const Job &job, const QString &compileDatabase, const QString &temp) const;
     // The rest of `file`'s findings (and fixes there) moved by `edits`, made.
     void moveFindings(const QString &file, const QList<FileEdit> &edits);
     // Applies one file's changes; false when it changed since its analysis.
     bool applyToFile(const QString &file, QList<FileEdit> edits);
 
     std::vector<std::unique_ptr<Run>> m_running;
+    // Files linted alone.
+    std::vector<std::unique_ptr<Run>> m_files;
+    QHash<QString, Context> m_contexts;
     std::function<Document *(const QString &)> m_finder;
     QList<Plan> m_plans;
     QList<Job> m_queue;

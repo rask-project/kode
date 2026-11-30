@@ -466,4 +466,55 @@ void TestLint::lintsQmlAsItsBuildDoes()
     QCOMPARE(imports, 0);
 }
 
+void TestLint::lintsAFileAlone()
+{
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    QVERIFY(write(bin.filePath(u"ruff"_s), standInRuff, true));
+    QVERIFY(QDir{project.path()}.mkdir(u".git"_s));
+    QVERIFY(write(project.filePath(u"a.py"_s), "x = 1\n"));
+    QVERIFY(write(project.filePath(u"b.py"_s), "x = 2\n"));
+    const QString file{QFileInfo{project.filePath(u"a.py"_s)}.canonicalFilePath()};
+
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    QSignalSpy linted{&linters, &kode::lint::Linters::filesLinted};
+    // Off: nothing runs.
+    linters.lintFile(file);
+    QTest::qWait(100);
+    QCOMPARE(linted.count(), 0);
+
+    linters.setLintFiles(true);
+    linters.lintFile(file);
+    QTRY_COMPARE_WITH_TIMEOUT(linted.count(), 1, 30000);
+    QCOMPARE(linted.first().first().toStringList(), QStringList{file});
+    // Only that file: not the project.
+    QCOMPARE(linters.findings().size(), 1);
+    QVERIFY(!linters.analyzing());
+
+    kode::TextDocument text;
+    text.setText(u"x = 1\n"_s);
+    const auto diagnostics{linters.diagnosticsFor(file, text)};
+    QVERIFY(diagnostics.has_value());
+    QCOMPARE(diagnostics->size(), 1);
+    QCOMPARE(diagnostics->first().code, u"X1"_s);
+    QCOMPARE(diagnostics->first().source, u"ruff"_s);
+    QCOMPARE(diagnostics->first().fixes.size(), 1);
+    QCOMPARE(diagnostics->first().fixes.first().changes.first().text, u"y"_s);
+    // Another text of it: its findings are not this one's.
+    text.setText(u"\nx = 1\n"_s);
+    QVERIFY(!linters.diagnosticsFor(file, text).has_value());
+    // A file never linted has none.
+    QVERIFY(linters.diagnosticsFor(project.filePath(u"b.py"_s), text)->isEmpty());
+
+    // Linted again once fixed: its finding is gone.
+    QVERIFY(write(project.filePath(u"a.py"_s), "y = 1\n"));
+    linters.lintFile(file);
+    QTRY_COMPARE_WITH_TIMEOUT(linted.count(), 2, 30000);
+    QVERIFY(linters.findings().isEmpty());
+    text.setText(u"y = 1\n"_s);
+    QVERIFY(linters.diagnosticsFor(file, text)->isEmpty());
+}
+
 QTEST_MAIN(TestLint)

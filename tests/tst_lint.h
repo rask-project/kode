@@ -25,4 +25,7 @@ private slots:
     // A QML file linted with its module's options from the build (imports found).
     void readsQmllintResponseFiles();
     void lintsQmlAsItsBuildDoes();
+    // A file linted alone (as it opens or saves): its findings replace its own,
+    // shown in a text while it is the one linted.
+    void lintsAFileAlone();
 };

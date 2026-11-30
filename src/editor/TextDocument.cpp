@@ -125,8 +125,26 @@ void TextDocument::detectIndentation()
 
 void TextDocument::setDiagnostics(QList<Diagnostic> diagnostics)
 {
-    std::ranges::sort(diagnostics, {}, &Diagnostic::start);
-    m_diagnostics = std::move(diagnostics);
+    m_served = std::move(diagnostics);
+    mergeDiagnostics();
+}
+
+void TextDocument::setLintDiagnostics(QList<Diagnostic> diagnostics)
+{
+    m_linted = std::move(diagnostics);
+    mergeDiagnostics();
+}
+
+void TextDocument::mergeDiagnostics()
+{
+    m_diagnostics = m_served;
+    // clangd runs clang-tidy too: a finding both report shows once, the server's.
+    std::ranges::copy_if(m_linted, std::back_inserter(m_diagnostics), [this](const Diagnostic &linted) {
+        return std::ranges::none_of(m_served, [&linted](const Diagnostic &served) {
+            return served.start == linted.start && served.end == linted.end && served.code == linted.code;
+        });
+    });
+    std::ranges::stable_sort(m_diagnostics, {}, &Diagnostic::start);
     emit diagnosticsChanged();
 }
 
@@ -233,6 +251,8 @@ void TextDocument::setBuffer(TextBuffer buffer, bool keepPlace)
     m_edited.clear();
     if (!m_diagnostics.isEmpty()) {
         m_diagnostics.clear();
+        m_served.clear();
+        m_linted.clear();
         emit diagnosticsChanged();
     }
     if (!m_semantic.isEmpty()) {
@@ -417,14 +437,16 @@ void TextDocument::apply(qsizetype position, const QString &from, const QString 
         }
         return at >= position + removed ? at + inserted - removed : position + inserted;
     }};
-    for (Diagnostic &diagnostic : m_diagnostics) {
-        diagnostic.start = moved(diagnostic.start);
-        diagnostic.end = moved(diagnostic.end);
-        for (Fix &fix : diagnostic.fixes) {
-            for (Change &change : fix.changes) {
-                const qsizetype end{moved(change.range.position + change.range.count)};
-                change.range.position = moved(change.range.position);
-                change.range.count = end - change.range.position;
+    for (QList<Diagnostic> *const list : {&m_diagnostics, &m_served, &m_linted}) {
+        for (Diagnostic &diagnostic : *list) {
+            diagnostic.start = moved(diagnostic.start);
+            diagnostic.end = moved(diagnostic.end);
+            for (Fix &fix : diagnostic.fixes) {
+                for (Change &change : fix.changes) {
+                    const qsizetype end{moved(change.range.position + change.range.count)};
+                    change.range.position = moved(change.range.position);
+                    change.range.count = end - change.range.position;
+                }
             }
         }
     }

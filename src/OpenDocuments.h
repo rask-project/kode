@@ -103,6 +103,12 @@ signals:
     void codeActionsFound(qint32 ticket, const QStringList &titles);
 
 private:
+    // A local document's path as the file system has it; empty for others.
+    [[nodiscard]] static QString pathOf(const Document *document);
+    // The linter's findings for its file, while they match its text.
+    void showFindings(Document *document) const;
+    void lintOpened(Document *document);
+
     struct DeleteLater {
         void operator()(QObject *object) const { object->deleteLater(); }
     };

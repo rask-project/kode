@@ -17,6 +17,7 @@
 #include <QGuiApplication>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -31,6 +32,49 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
+
+// A Quick Fix's action of Kode's own: the linter's fix, its changes here.
+const QString lintChangesKey{u"kode.lintChanges"_s};
+
+// The linter's fixes for problems on lines [first, last] (not those the server reports too).
+QJsonArray lintActions(const TextDocument &text, qsizetype first, qsizetype last)
+{
+    const TextBuffer &buffer{text.buffer()};
+    QJsonArray actions;
+    for (const TextDocument::Diagnostic &diagnostic : text.lintDiagnostics()) {
+        const bool served{std::ranges::any_of(text.serverDiagnostics(), [&diagnostic](const auto &other) {
+            return other.start == diagnostic.start && other.end == diagnostic.end && other.code == diagnostic.code;
+        })};
+        if (served || diagnostic.fixes.isEmpty() || buffer.lineAt(diagnostic.start) > last ||
+            buffer.lineAt(diagnostic.end) < first) {
+            continue;
+        }
+        const TextDocument::Fix &fix{diagnostic.fixes.first()};
+        QJsonArray changes;
+        for (const TextDocument::Change &change : fix.changes) {
+            changes.append(QJsonObject{
+                {u"position"_s, change.range.position},
+                {u"count"_s, change.range.count},
+                {u"text"_s, change.text},
+            });
+        }
+        actions.append(QJsonObject{{u"title"_s, fix.title}, {lintChangesKey, changes}});
+    }
+    return actions;
+}
+
+void applyLintFix(TextDocument &text, const QJsonArray &changes)
+{
+    QList<TextDocument::Change> edits;
+    for (const auto &change : changes) {
+        edits.append({
+            .range = {.position = change[u"position"_s].toInteger(), .count = change[u"count"_s].toInteger()},
+            .text = change[u"text"_s].toString(),
+        });
+    }
+    std::ranges::sort(edits, {}, [](const TextDocument::Change &edit) { return edit.range.position; });
+    text.replaceEach(edits, text.place().caret);
+}
 
 // A way to start a server: a program looked for in the search path, and its
 // arguments, space separated.
@@ -924,16 +968,28 @@ qint32 LanguageServers::requestCompletion(const Document *document, qsizetype po
 qint32 LanguageServers::requestCodeActions(const Document *document, qsizetype start, qsizetype end)
 {
     const auto found{m_entries.constFind(document)};
-    if (found == m_entries.cend() || found->server == nullptr || found->document == nullptr) {
+    if (found == m_entries.cend() || found->document == nullptr) {
         return 0;
     }
-    LanguageServer *const server{find(found->server)};
-    if (server == nullptr) {
-        return 0;
-    }
-    const TextBuffer &buffer{found->document->textDocument()->buffer()};
+    const TextDocument &text{*found->document->textDocument()};
+    const TextBuffer &buffer{text.buffer()};
     const qsizetype startLine{buffer.lineAt(start)};
     const qsizetype endLine{buffer.lineAt(end)};
+    // `=`: braces would nest the array (QJsonArray's initializer list).
+    QJsonArray local = lintActions(text, startLine, endLine);
+    const qint32 ticket{++m_lastTicket};
+    LanguageServer *const server{found->server != nullptr ? find(found->server) : nullptr};
+    m_actionsDocument = found->document;
+    if (server == nullptr) {
+        if (local.isEmpty()) {
+            return 0;
+        }
+        // Told once the caller holds the ticket.
+        QTimer::singleShot(0, this, [this, wide = qint64{ticket}, local = std::move(local)] {
+            actionsFound(wide, nullptr, local);
+        });
+        return ticket;
+    }
     // The problems on those lines: the server's fixes are for them.
     QJsonArray diagnostics;
     std::ranges::copy_if(
@@ -945,7 +1001,6 @@ qint32 LanguageServers::requestCodeActions(const Document *document, qsizetype s
                    range[u"end"_s][u"line"_s].toInteger() >= startLine;
         }
     );
-    const qint32 ticket{++m_lastTicket};
     server->request(
         u"textDocument/codeAction"_s,
         QJsonObject{
@@ -957,18 +1012,27 @@ qint32 LanguageServers::requestCodeActions(const Document *document, qsizetype s
              }},
             {u"context"_s, QJsonObject{{u"diagnostics"_s, diagnostics}}},
         },
-        [this, wide = qint64{ticket}, key = found->server](const QJsonValue &result) {
-            m_actions = result.toArray();
-            m_actionsServer = key;
-            m_actionsTicket = wide;
-            QStringList titles;
-            std::ranges::transform(m_actions, std::back_inserter(titles), [](const QJsonValue &action) {
-                return action[u"title"_s].toString();
-            });
-            emit codeActionsFound(static_cast<qint32>(wide), titles);
+        [this, wide = qint64{ticket}, key = found->server, local = std::move(local)](const QJsonValue &result) {
+            QJsonArray actions = result.toArray();
+            for (const auto &action : local) {
+                actions.append(action);
+            }
+            actionsFound(wide, key, actions);
         }
     );
     return ticket;
+}
+
+void LanguageServers::actionsFound(qint64 ticket, const LanguageServer *server, QJsonArray actions)
+{
+    m_actions = std::move(actions);
+    m_actionsServer = server;
+    m_actionsTicket = ticket;
+    QStringList titles;
+    std::ranges::transform(m_actions, std::back_inserter(titles), [](const QJsonValue &action) {
+        return action[u"title"_s].toString();
+    });
+    emit codeActionsFound(static_cast<qint32>(ticket), titles);
 }
 
 void LanguageServers::applyCodeAction(qint32 ticket, qint32 index)
@@ -977,6 +1041,13 @@ void LanguageServers::applyCodeAction(qint32 ticket, qint32 index)
         return;
     }
     const QJsonValue action{m_actions.at(index)};
+    // The linter's fix: its changes, in the document.
+    if (action[lintChangesKey].isArray()) {
+        if (m_actionsDocument != nullptr) {
+            applyLintFix(*m_actionsDocument->textDocument(), action[lintChangesKey].toArray());
+        }
+        return;
+    }
     // A CodeAction's edit, then its command; or a bare Command.
     LanguageServer *const server{find(m_actionsServer)};
     if (action[u"edit"_s].isObject()) {

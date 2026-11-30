@@ -868,6 +868,16 @@ Window {
                     }
                 }
 
+                FormRow {
+                    label: qsTr("Lint files as they open and save")
+                    detail: qsTr("Each file by its language's linter, in the background: its problems shown in the editor as the project's analysis finds them")
+
+                    Switch {
+                        checked: Preferences.lintFiles
+                        onToggled: Preferences.lintFiles = checked
+                    }
+                }
+
                 Repeater {
                     model: OpenDocuments.linters.tools
 

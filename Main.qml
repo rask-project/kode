@@ -378,6 +378,11 @@ Item {
         value: Preferences.customLinters
     }
     Binding {
+        target: OpenDocuments.linters
+        property: "lintFiles"
+        value: Preferences.lintFiles
+    }
+    Binding {
         target: OpenDocuments.languageServers
         property: "hostFolders"
         value: Preferences.remoteServerFolders

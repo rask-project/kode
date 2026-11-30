@@ -40,6 +40,7 @@ const QString clangdThreadsKey{QStringLiteral("languageServers/clangdThreads")};
 const QString customLanguageServersKey{QStringLiteral("languageServers/custom")};
 const QString customFormattersKey{QStringLiteral("formatters/custom")};
 const QString customLintersKey{QStringLiteral("linters/custom")};
+const QString lintFilesKey{QStringLiteral("linters/lintFiles")};
 const QString remoteHostsKey{QStringLiteral("remote/hosts")};
 const QString remoteServerFoldersKey{QStringLiteral("remote/serverFolders")};
 const QString remoteIdentitiesKey{QStringLiteral("remote/identities")};
@@ -149,6 +150,16 @@ bool Preferences::reindentOnSave()
 void Preferences::setReindentOnSave(bool reindent)
 {
     store(reindentOnSaveKey, reindent);
+}
+
+bool Preferences::lintFiles()
+{
+    return QSettings().value(lintFilesKey, true).toBool();
+}
+
+void Preferences::setLintFiles(bool lint)
+{
+    store(lintFilesKey, lint);
 }
 
 qint32 Preferences::formatOnSave()

@@ -550,6 +550,45 @@ void TestLsp::groupsCollapse()
     QCOMPARE(text->text(), u"a = nullptr;\nb = nullptr;\nc = one;\n"_s);
 }
 
+void TestLsp::lintDiagnosticsMerge()
+{
+    TextDocument text;
+    text.setText(u"int a = 0;\nint b = 0;\n"_s);
+    text.setDiagnostics({finding(u"use-nullptr"_s, 8, 8, 1, u"nullptr"_s)});
+    text.setLintDiagnostics({
+        finding(u"use-nullptr"_s, 8, 8, 1, u"nullptr"_s),
+        finding(u"exception-escape"_s, 19, 19, 1, u"x"_s),
+    });
+    QCOMPARE(text.diagnostics().size(), 2);
+    QCOMPARE(text.diagnostics().at(1).code, u"exception-escape"_s);
+    // The server's new ones keep the linter's.
+    text.setDiagnostics({});
+    QCOMPARE(text.diagnostics().size(), 2);
+    text.replace(0, 0, u"\n"_s, false, {});
+    QCOMPARE(text.diagnostics().at(0).start, 9);
+    QCOMPARE(text.lintDiagnostics().at(1).start, 20);
+    text.setLintDiagnostics({});
+    QVERIFY(text.diagnostics().isEmpty());
+}
+
+void TestLsp::quickFixOffersTheLintersFix()
+{
+    kode::Document document;
+    TextDocument *const text{document.textDocument()};
+    text->setText(u"a = 0;\n"_s);
+    text->setLintDiagnostics({finding(u"use-nullptr"_s, 4, 4, 1, u"nullptr"_s)});
+    kode::lsp::LanguageServers servers;
+    servers.add(&document);
+    QSignalSpy found{&servers, &kode::lsp::LanguageServers::codeActionsFound};
+    const qint32 ticket{servers.requestCodeActions(&document, 4, 4)};
+    QVERIFY(ticket != 0);
+    QTRY_COMPARE(found.count(), 1);
+    QCOMPARE(found.first().at(0).toInt(), ticket);
+    QCOMPARE(found.first().at(1).toStringList().size(), 1);
+    servers.applyCodeAction(ticket, 0);
+    QCOMPARE(text->text(), u"a = nullptr;\n"_s);
+}
+
 void TestLsp::overlappingFixWaits()
 {
     kode::Document document;

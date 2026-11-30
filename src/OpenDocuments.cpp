@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QQmlEngine>
+#include <QTimer>
 
 #include "FileTypes.h"
 #include "TextCodec.h"
@@ -69,6 +70,42 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
         })};
         return found != m_documents.end() ? found->get() : nullptr;
     });
+    // The linter's findings shown in the documents of their files.
+    connect(&m_linters, &lint::Linters::filesLinted, this, [this](const QStringList &files) {
+        for (const Pointer &document : m_documents) {
+            const QString path{pathOf(document.get())};
+            if (!path.isEmpty() && (files.isEmpty() || files.contains(path))) {
+                showFindings(document.get());
+            }
+        }
+    });
+}
+
+QString OpenDocuments::pathOf(const Document *document)
+{
+    return document->fileUrl().isLocalFile() ? QFileInfo{document->fileUrl().toLocalFile()}.canonicalFilePath()
+                                             : QString{};
+}
+
+void OpenDocuments::showFindings(Document *document) const
+{
+    const QString path{pathOf(document)};
+    if (path.isEmpty() || document->loading()) {
+        return;
+    }
+    TextDocument *const text{document->textDocument()};
+    if (auto diagnostics{m_linters.diagnosticsFor(path, *text)}) {
+        text->setLintDiagnostics(std::move(*diagnostics));
+    }
+}
+
+void OpenDocuments::lintOpened(Document *document)
+{
+    if (document->loading()) {
+        return;
+    }
+    showFindings(document);
+    m_linters.lintFile(pathOf(document));
 }
 
 qint32 OpenDocuments::requestCodeActions(Document *document, qint64 start, qint64 end)
@@ -260,6 +297,10 @@ Document *OpenDocuments::adopt(Pointer document)
         numberUntitled();
         emit documentsChanged();
     });
+    // Linted as it opens (once read) and as it is saved.
+    connect(adopted, &Document::loadingChanged, this, [this, adopted] { lintOpened(adopted); });
+    QTimer::singleShot(0, adopted, [this, adopted] { lintOpened(adopted); });
+    connect(adopted, &Document::saved, this, [this, adopted] { m_linters.lintFile(pathOf(adopted)); });
     m_documents.insert(m_documents.begin(), std::move(document));
     m_languageServers.add(adopted);
     numberUntitled();

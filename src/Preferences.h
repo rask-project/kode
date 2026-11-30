@@ -62,6 +62,8 @@ class Preferences : public QObject
     Q_PROPERTY(QVariantList customFormatters READ customFormatters NOTIFY changed)
     // The user's linters: each {syntax, command}, replacing the table's for that syntax.
     Q_PROPERTY(QVariantList customLinters READ customLinters NOTIFY changed)
+    // Each file linted by its project's linter as it opens and is saved.
+    Q_PROPERTY(bool lintFiles READ lintFiles WRITE setLintFiles NOTIFY changed)
     // The hosts of Settings > Remote, as ssh names them, and each one's
     // folders searched for language servers before its PATH ({destination: [folder…]}).
     Q_PROPERTY(QStringList remoteHosts READ remoteHosts NOTIFY changed)
@@ -126,6 +128,8 @@ public:
     Q_INVOKABLE bool addCustomFormatter(const QString &syntax, const QString &command);
     Q_INVOKABLE void removeCustomFormatter(qint32 index);
     [[nodiscard]] static QVariantList customLinters();
+    [[nodiscard]] static bool lintFiles();
+    void setLintFiles(bool lint);
     // Replaces any for `syntax`; false when either is empty.
     Q_INVOKABLE bool addCustomLinter(const QString &syntax, const QString &command);
     Q_INVOKABLE void removeCustomLinter(qint32 index);

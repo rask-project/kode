@@ -226,14 +226,6 @@ QString applied(QString text, QList<FileEdit> edits)
 
 // The files to lint under `root`: the compilation database's for plan
 // `database` (-1: none), the rest by each plan's patterns.
-// qmllint's options for each QML file of the build's modules (as
-// `all_qmllint` runs them); for any other, `-I` the build and every module's
-// import paths.
-struct QmllintOptions {
-    QHash<QString, QStringList> byFile;
-    QStringList others;
-};
-
 QmllintOptions qmllintOptions(const QString &build)
 {
     QmllintOptions options;
@@ -328,9 +320,13 @@ qsizetype movedThrough(const QList<FileEdit> &edits, qsizetype at)
     return at + shift;
 }
 
-Parsed parse(Output output, const QByteArray &bytes, const QString &folder, const QString &name)
+// `file`'s linter's output read; `file` itself read too, so it has a hash
+// even without findings.
+Parsed parse(Output output, const QByteArray &bytes, const QString &file, const QString &name)
 {
+    const QString folder{QFileInfo{file}.path()};
     Sources sources;
+    static_cast<void>(sources.text(file));
     QList<Finding> findings;
     switch (output) {
     case Output::ClangTidy:
@@ -375,6 +371,25 @@ Parsed parse(Output output, const QByteArray &bytes, const QString &folder, cons
     return {.findings = std::move(findings), .hashes = std::move(hashes)};
 }
 
+// What a project's context reads on a worker.
+constexpr quint64 ReadQml{1U << 0U};
+constexpr quint64 ReadDatabase{1U << 1U};
+
+// The project a file is in: the nearest folder with a .git, else its own.
+QString projectOf(const QString &file)
+{
+    QDir folder{QFileInfo{file}.path()};
+    const QString own{folder.path()};
+    while (true) {
+        if (QFileInfo::exists(folder.filePath(u".git"_s))) {
+            return folder.path();
+        }
+        if (!folder.cdUp()) {
+            return own;
+        }
+    }
+}
+
 } // namespace
 
 Linters::Linters(lsp::LanguageServers &servers, QObject *parent) : QObject(parent), m_servers{&servers}
@@ -388,10 +403,12 @@ Linters::Linters(lsp::LanguageServers &servers, QObject *parent) : QObject(paren
 
 Linters::~Linters()
 {
-    for (const std::unique_ptr<Run> &run : m_running) {
-        run->process->disconnect(this);
-        run->process->kill();
-        run->process->waitForFinished(100);
+    for (const auto *const runs : {&m_running, &m_files}) {
+        for (const std::unique_ptr<Run> &run : *runs) {
+            run->process->disconnect(this);
+            run->process->kill();
+            run->process->waitForFinished(100);
+        }
     }
 }
 
@@ -420,6 +437,8 @@ void Linters::detect()
             {u"note"_s, QString{tool.note}},
         });
     }
+    // Each project's linters again.
+    m_contexts.clear();
     m_customFound.clear();
     for (const QVariant &item : std::as_const(m_customLinters)) {
         QVariantMap custom{item.toMap()};
@@ -455,7 +474,7 @@ void Linters::copyInstallCommand(qint32 index)
     }
 }
 
-QList<Linters::Plan> Linters::plans(QString &compileDatabase)
+QList<Linters::Plan> Linters::plans(const QString &compileDatabase, QStringList &notes) const
 {
     QList<Plan> plans;
     QStringList customSyntaxes;
@@ -464,7 +483,7 @@ QList<Linters::Plan> Linters::plans(QString &compileDatabase)
         const QString syntax{custom.value(u"syntax"_s).toString()};
         QStringList line{QProcess::splitCommand(custom.value(u"command"_s).toString())};
         if (custom.value(u"path"_s).toString().isEmpty() || line.isEmpty()) {
-            m_notes.append(tr("%1: “%2” was not found").arg(syntax, line.value(0)));
+            notes.append(tr("%1: “%2” was not found").arg(syntax, line.value(0)));
             continue;
         }
         customSyntaxes.append(syntax);
@@ -488,7 +507,7 @@ QList<Linters::Plan> Linters::plans(QString &compileDatabase)
             continue;
         }
         if (outputOf(index) == Output::ClangTidy && compileDatabase.isEmpty()) {
-            m_notes.append(tr("clang-tidy: no compile_commands.json in the project or its build folders"));
+            notes.append(tr("clang-tidy: no compile_commands.json in the project or its build folders"));
             continue;
         }
         plans.append({
@@ -518,8 +537,9 @@ bool Linters::analyze(const QUrl &folder)
     m_total = 0;
     m_build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
     m_compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
-    m_plans = plans(m_compileDatabase);
+    m_plans = plans(m_compileDatabase, m_notes);
     emit findingsChanged();
+    emit filesLinted({});
     if (m_plans.isEmpty()) {
         m_notes.append(tr("No linter found for this project's languages (Settings > Linters)"));
         emit progressChanged();
@@ -594,7 +614,8 @@ void Linters::listed(quint64 generation, QList<Job> jobs)
     startNext();
 }
 
-QStringList Linters::argumentsFor(const Plan &plan, const Job &job, const QString &temp) const
+QStringList
+Linters::argumentsFor(const Plan &plan, const Job &job, const QString &compileDatabase, const QString &temp) const
 {
     QStringList arguments;
     for (const QString &argument : plan.arguments) {
@@ -607,7 +628,7 @@ QStringList Linters::argumentsFor(const Plan &plan, const Job &job, const QStrin
         } else {
             QString resolved{argument};
             resolved.replace(u"{file}"_s, job.file);
-            resolved.replace(u"{build}"_s, m_compileDatabase);
+            resolved.replace(u"{build}"_s, compileDatabase);
             resolved.replace(u"{temp}"_s, temp);
             arguments.append(resolved);
         }
@@ -615,25 +636,38 @@ QStringList Linters::argumentsFor(const Plan &plan, const Job &job, const QStrin
     return arguments;
 }
 
+std::unique_ptr<Linters::Run> Linters::launch(Job job, Plan plan, const QString &compileDatabase)
+{
+    auto run{std::make_unique<Run>()};
+    QString temp;
+    if (outputOf(plan.tool) == Output::ClangTidy) {
+        run->temp = std::make_unique<QTemporaryDir>();
+        temp = run->temp->filePath(u"fixes.yaml"_s);
+    }
+    const QStringList arguments{argumentsFor(plan, job, compileDatabase, temp)};
+    run->process = std::make_unique<QProcess>();
+    QProcess &process{*run->process};
+    process.setWorkingDirectory(QFileInfo{job.file}.path());
+    QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
+    environment.insert(u"PATH"_s, folders().join(u':') + u":/usr/bin:/bin:/usr/sbin:/sbin"_s);
+    process.setProcessEnvironment(environment);
+    process.setProcessChannelMode(QProcess::SeparateChannels);
+    process.setProgram(plan.program);
+    process.setArguments(arguments);
+    QTimer::singleShot(fileTimeoutMs, &process, [&process] { process.kill(); });
+    run->job = std::move(job);
+    run->plan = std::move(plan);
+    return run;
+}
+
 void Linters::startNext()
 {
     const auto most{static_cast<std::size_t>(std::max(1, QThread::idealThreadCount()))};
     while (m_running.size() < most && !m_queue.isEmpty()) {
-        auto run{std::make_unique<Run>()};
-        run->job = m_queue.takeFirst();
-        const Plan &plan{m_plans.at(run->job.plan)};
-        QString temp;
-        if (outputOf(plan.tool) == Output::ClangTidy) {
-            run->temp = std::make_unique<QTemporaryDir>();
-            temp = run->temp->filePath(u"fixes.yaml"_s);
-        }
-        run->process = std::make_unique<QProcess>();
+        Job job{m_queue.takeFirst()};
+        const Plan plan{m_plans.at(job.plan)};
+        std::unique_ptr<Run> run{launch(std::move(job), plan, m_compileDatabase)};
         QProcess &process{*run->process};
-        process.setWorkingDirectory(QFileInfo{run->job.file}.path());
-        QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
-        environment.insert(u"PATH"_s, folders().join(u':') + u":/usr/bin:/bin:/usr/sbin:/sbin"_s);
-        process.setProcessEnvironment(environment);
-        process.setProcessChannelMode(QProcess::SeparateChannels);
         Run *const started{run.get()};
         const quint64 generation{m_generation};
         connect(&process, &QProcess::finished, this, [this, started, generation] { finished(started, generation); });
@@ -642,11 +676,38 @@ void Linters::startNext()
                 finished(started, generation);
             }
         });
-        QTimer::singleShot(fileTimeoutMs, &process, [&process] { process.kill(); });
-        process.start(plan.program, argumentsFor(plan, run->job, temp));
+        process.start();
         process.closeWriteChannel();
         m_running.push_back(std::move(run));
     }
+}
+
+QFuture<Parsed> Linters::parseOutput(std::unique_ptr<Run> done, QStringList *notes)
+{
+    const Output output{outputOf(done->plan.tool)};
+    QByteArray bytes{done->process->readAllStandardOutput()};
+    if (output == Output::ClangTidy && done->temp != nullptr) {
+        QFile fixes{done->temp->filePath(u"fixes.yaml"_s)};
+        bytes = fixes.open(QIODevice::ReadOnly) ? fixes.readAll() : QByteArray{};
+    }
+    if (done->process->error() == QProcess::FailedToStart && notes != nullptr) {
+        notes->append(tr("%1 did not start: %2").arg(done->plan.name, done->process->errorString()));
+    }
+    done->process->disconnect(this);
+    done->process.release()->deleteLater();
+    // Parsed on a worker: the files it points into are read there.
+    QPromise<Parsed> promise;
+    QFuture<Parsed> future{promise.future()};
+    QThreadPool::globalInstance()->start([promise = std::move(promise),
+                                          bytes = std::move(bytes),
+                                          file = done->job.file,
+                                          name = done->plan.name,
+                                          kind = static_cast<qint64>(output)]() mutable {
+        promise.start();
+        promise.addResult(parse(static_cast<Output>(kind), bytes, file, name));
+        promise.finish();
+    });
+    return future;
 }
 
 void Linters::finished(Run *run, quint64 generation)
@@ -662,30 +723,7 @@ void Linters::finished(Run *run, quint64 generation)
     }
     std::unique_ptr<Run> done{std::move(*found)};
     m_running.erase(found);
-    const Plan &plan{m_plans.at(done->job.plan)};
-    const Output output{outputOf(plan.tool)};
-    QByteArray bytes{done->process->readAllStandardOutput()};
-    if (output == Output::ClangTidy && done->temp != nullptr) {
-        QFile fixes{done->temp->filePath(u"fixes.yaml"_s)};
-        bytes = fixes.open(QIODevice::ReadOnly) ? fixes.readAll() : QByteArray{};
-    }
-    if (done->process->error() == QProcess::FailedToStart) {
-        m_notes.append(tr("%1 did not start: %2").arg(plan.name, done->process->errorString()));
-    }
-    done->process->disconnect(this);
-    done->process.release()->deleteLater();
-    // Parsed on a worker: the files it points into are read there.
-    QPromise<Parsed> promise;
-    QFuture<Parsed> future{promise.future()};
-    QThreadPool::globalInstance()->start([promise = std::move(promise),
-                                          bytes = std::move(bytes),
-                                          folder = QFileInfo{done->job.file}.path(),
-                                          name = plan.name,
-                                          kind = static_cast<qint64>(output)]() mutable {
-        promise.start();
-        promise.addResult(parse(static_cast<Output>(kind), bytes, folder, name));
-        promise.finish();
-    });
+    QFuture<Parsed> future{parseOutput(std::move(done), &m_notes)};
     ++m_parsing;
     future.then(this, [this, generation](Parsed result) { parsed(generation, std::move(result)); });
     startNext();
@@ -713,6 +751,7 @@ void Linters::parsed(quint64 generation, Parsed parsed)
     for (auto hash{parsed.hashes.cbegin()}; hash != parsed.hashes.cend(); ++hash) {
         m_hashes.insert(hash.key(), hash.value());
     }
+    emit filesLinted(parsed.hashes.keys());
     fileDone();
 }
 
@@ -751,9 +790,13 @@ Linters::Applied Linters::apply(QList<qsizetype> indices)
     Applied applied;
     QSet<qsizetype> made;
     QSet<qsizetype> failed;
+    QStringList changed;
     for (auto file{byFile.begin()}; file != byFile.end(); ++file) {
         std::ranges::sort(*file, {}, &FileEdit::start);
         const bool ok{applyToFile(file.key(), *file)};
+        if (ok) {
+            changed.append(file.key());
+        }
         for (const qsizetype index : findingsOf.value(file.key())) {
             (ok ? made : failed).insert(index);
         }
@@ -772,7 +815,219 @@ Linters::Applied Linters::apply(QList<qsizetype> indices)
         m_findings.removeAt(index);
     }
     emit findingsChanged();
+    emit filesLinted(changed);
     return applied;
+}
+
+void Linters::setLintFiles(bool lint)
+{
+    if (lint == lintFiles()) {
+        return;
+    }
+    m_flags = lint ? (m_flags | LintFiles) : (m_flags & ~LintFiles);
+    emit lintFilesChanged();
+}
+
+void Linters::lintFile(const QString &file)
+{
+    const QString path{QFileInfo{file}.canonicalFilePath()};
+    if (!lintFiles() || path.isEmpty()) {
+        return;
+    }
+    const QString root{projectOf(path)};
+    auto context{m_contexts.find(root)};
+    if (context == m_contexts.end()) {
+        Context made;
+        made.build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
+        made.compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
+        QStringList notes;
+        made.plans = plans(made.compileDatabase, notes);
+        made.skipped = submodules(root);
+        if (!made.build.isEmpty()) {
+            made.skipped.append(made.build);
+        }
+        context = m_contexts.insert(root, std::move(made));
+    }
+    if ((context->flags & ContextRead) != 0U) {
+        startFile(root, path);
+        return;
+    }
+    if (!context->waiting.contains(path)) {
+        context->waiting.append(path);
+    }
+    if ((context->flags & ContextReading) != 0U) {
+        return;
+    }
+    context->flags |= ContextReading;
+    if (m_sysroot.isEmpty()) {
+        m_sysroot = sdkPath();
+    }
+    // What to read: qmllint's options, the compilation database's files.
+    const auto reads{[&context](Output output) {
+        return std::ranges::any_of(context->plans, [output](const Plan &plan) {
+            return outputOf(plan.tool) == output;
+        });
+    }};
+    const quint64 wanted{(reads(Output::Qmllint) ? ReadQml : 0U) | (reads(Output::ClangTidy) ? ReadDatabase : 0U)};
+    // Its compilation database and qmllint's options are read on a worker.
+    QPromise<std::pair<QmllintOptions, QSet<QString>>> promise;
+    auto future{promise.future()};
+    QThreadPool::globalInstance()->start([promise = std::move(promise),
+                                          root,
+                                          build = context->build,
+                                          database = context->compileDatabase,
+                                          skipped = context->skipped,
+                                          wanted]() mutable {
+        promise.start();
+        const QStringList files{(wanted & ReadDatabase) != 0U ? databaseFiles(database, root, skipped) : QStringList{}};
+        promise.addResult(std::pair{
+            (wanted & ReadQml) != 0U ? qmllintOptions(build) : QmllintOptions{},
+            QSet<QString>{files.cbegin(), files.cend()},
+        });
+        promise.finish();
+    });
+    future.then(this, [this, root](std::pair<QmllintOptions, QSet<QString>> read) {
+        contextRead(root, std::move(read.first), std::move(read.second));
+    });
+}
+
+void Linters::contextRead(const QString &root, QmllintOptions qml, QSet<QString> database)
+{
+    const auto context{m_contexts.find(root)};
+    // Read again since (another linter installed): asked for again as it opens or saves.
+    if (context == m_contexts.end() || (context->flags & ContextReading) == 0U) {
+        return;
+    }
+    context->qml = std::move(qml);
+    context->database = std::move(database);
+    context->flags = ContextRead;
+    const QStringList waiting{std::exchange(context->waiting, {})};
+    for (const QString &file : waiting) {
+        startFile(root, file);
+    }
+}
+
+void Linters::startFile(const QString &root, const QString &file)
+{
+    const Context &context{m_contexts.value(root)};
+    if (std::ranges::any_of(context.skipped, [&file](const QString &folder) { return under(file, folder); })) {
+        return;
+    }
+    const QString name{QFileInfo{file}.fileName()};
+    const auto plan{std::ranges::find_if(context.plans, [&context, &file, &name](const Plan &each) {
+        return outputOf(each.tool) == Output::ClangTidy ? context.database.contains(file)
+                                                        : matches(name, each.patterns);
+    })};
+    if (plan == context.plans.cend()) {
+        return;
+    }
+    // A run on its older text gives way.
+    const auto older{std::ranges::find_if(m_files, [&file](const std::unique_ptr<Run> &run) {
+        return run->job.file == file;
+    })};
+    if (older != m_files.end()) {
+        (*older)->process->disconnect(this);
+        (*older)->process->kill();
+        (*older)->process.release()->deleteLater();
+        m_files.erase(older);
+    }
+    Job job{
+        .file = file,
+        .options = outputOf(plan->tool) == Output::Qmllint ? context.qml.byFile.value(file, context.qml.others)
+                                                           : QStringList{},
+        .plan = 0,
+    };
+    std::unique_ptr<Run> run{launch(std::move(job), *plan, context.compileDatabase)};
+    run->root = root;
+    Run *const started{run.get()};
+    QProcess &process{*run->process};
+    connect(&process, &QProcess::finished, this, [this, started] { runFinished(started); });
+    connect(&process, &QProcess::errorOccurred, this, [this, started](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            runFinished(started);
+        }
+    });
+    process.start();
+    process.closeWriteChannel();
+    m_files.push_back(std::move(run));
+}
+
+void Linters::runFinished(Run *run)
+{
+    const auto found{std::ranges::find_if(m_files, [run](const std::unique_ptr<Run> &each) {
+        return each.get() == run;
+    })};
+    if (found == m_files.end()) {
+        return;
+    }
+    std::unique_ptr<Run> done{std::move(*found)};
+    m_files.erase(found);
+    const QString file{done->job.file};
+    QFuture<Parsed> future{parseOutput(std::move(done), nullptr)};
+    future.then(this, [this, file](Parsed result) { fileParsed(file, std::move(result)); });
+}
+
+void Linters::fileParsed(const QString &file, Parsed parsed)
+{
+    // Its findings replace those it had (another file's, as a header's, stay theirs).
+    const auto key{[](const Finding &finding) {
+        return u"%1:%2:%3:%4"_s.arg(finding.file).arg(finding.start).arg(finding.code, finding.message);
+    }};
+    for (const Finding &finding : std::as_const(m_findings)) {
+        if (finding.file == file) {
+            m_seen.remove(key(finding));
+        }
+    }
+    m_findings.removeIf([&file](const Finding &finding) { return finding.file == file; });
+    for (Finding &finding : parsed.findings) {
+        if (finding.file != file || m_seen.contains(key(finding))) {
+            continue;
+        }
+        m_seen.insert(key(finding));
+        m_findings.append(std::move(finding));
+    }
+    m_hashes.insert(file, parsed.hashes.value(file));
+    emit findingsChanged();
+    emit filesLinted({file});
+}
+
+std::optional<QList<TextDocument::Diagnostic>>
+Linters::diagnosticsFor(const QString &file, const TextDocument &text) const
+{
+    const auto hash{m_hashes.constFind(file)};
+    if (hash == m_hashes.cend()) {
+        return QList<TextDocument::Diagnostic>{};
+    }
+    if (qHash(text.text().toUtf8()) != *hash) {
+        return std::nullopt;
+    }
+    QList<TextDocument::Diagnostic> diagnostics;
+    for (const Finding &finding : m_findings) {
+        if (finding.file != file) {
+            continue;
+        }
+        TextDocument::Diagnostic diagnostic{
+            .message = finding.message,
+            .source = finding.source,
+            .code = finding.code,
+            .link = finding.link,
+            .fixes = {},
+            .start = finding.start,
+            .end = std::max(finding.end, finding.start),
+            .severity = finding.severity,
+        };
+        // Its fix where it changes only this file (Quick Fix, the tip's Fix).
+        const bool here{std::ranges::all_of(finding.fix, [&file](const FileEdit &edit) { return edit.file == file; })};
+        if (!finding.fix.isEmpty() && here) {
+            TextDocument::Fix fix{.title = tr("Fix: %1").arg(finding.message.section(u'\n', 0, 0)), .changes = {}};
+            std::ranges::transform(finding.fix, std::back_inserter(fix.changes), [](const FileEdit &edit) {
+                return TextDocument::Change{.range = {.position = edit.start, .count = edit.count}, .text = edit.text};
+            });
+            diagnostic.fixes.append(std::move(fix));
+        }
+        diagnostics.append(std::move(diagnostic));
+    }
+    return diagnostics;
 }
 
 void Linters::moveFindings(const QString &file, const QList<FileEdit> &edits)

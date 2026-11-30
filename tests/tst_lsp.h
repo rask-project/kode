@@ -42,6 +42,11 @@ private slots:
     void checkTurnedOffStaysOff();
     // A check's fixes hidden and shown; still applied while hidden.
     void groupsCollapse();
+    // The linter's diagnostics beside the server's: one where both report it,
+    // each list kept by its own setter, all moved by edits.
+    void lintDiagnosticsMerge();
+    // Quick Fix offers the linter's fix, even without a server.
+    void quickFixOffersTheLintersFix();
     // A server that does not send its fixes along: asked over the whole
     // document, its quick fix and its "fix all" listed and made.
     void fixesAskedOfAServer();
