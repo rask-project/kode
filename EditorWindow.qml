@@ -35,6 +35,9 @@ ApplicationWindow {
     property url folder
     property bool sidebarVisible: false
     property real sidebarWidth: 240
+    // The panel at the right (Apply Fixes, for now).
+    property bool panelVisible: false
+    property real panelWidth: 340
 
     readonly property Splits splits: windowSplits
     readonly property EditorPane activeView: windowSplits.activeView as EditorPane
@@ -61,6 +64,15 @@ ApplicationWindow {
     function sheet(loader: Loader): var {
         loader.active = true;
         return loader.item;
+    }
+
+    // Edit > Analyze Project: the panel on the project's findings; analyzed unless this folder has been (its Analyze runs it again).
+    function analyzeProject() {
+        windowFixes.project = true;
+        root.panelVisible = true;
+        const linters = OpenDocuments.linters;
+        if (linters.folder.toString() !== root.folder.toString() && !linters.analyzing)
+            linters.analyze(root.folder);
     }
 
     function newDocument() {
@@ -157,7 +169,9 @@ ApplicationWindow {
             splits: windowSplits.state(),
             folder: root.folder.toString(),
             sidebar: root.sidebarVisible,
-            sidebarWidth: sidebar.SplitView.preferredWidth
+            sidebarWidth: sidebar.SplitView.preferredWidth,
+            panel: root.panelVisible,
+            panelWidth: sidePanel.SplitView.preferredWidth
         };
     }
 
@@ -292,7 +306,7 @@ ApplicationWindow {
         }
     }
 
-    // Apply Fixes' list, kept by the window: its scope and what was chosen outlive the sheet.
+    // Apply Fixes' list, kept by the window: its scope and what was chosen outlive the panel's page.
     Fixes {
         id: windowFixes
 
@@ -300,31 +314,7 @@ ApplicationWindow {
         servers: OpenDocuments.languageServers
         linters: OpenDocuments.linters
         folder: root.folder
-        active: (applyFixes.item as ApplyFixes)?.visible ?? false
-    }
-
-    // ⌥⇧↩: the active document's fixes, chosen and made at once.
-    Loader {
-        id: applyFixes
-
-        active: false
-        sourceComponent: ApplyFixes {
-            fixes: windowFixes
-            document: root.activeDocument
-            folder: root.folder
-            behind: content
-            onClosed: Qt.callLater(() => applyFixes.active = false)
-            onPlaceChosen: (file, line, column, position) => {
-                if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
-                    root.activeView.showPosition(position);
-                else
-                    root.activeView.goToLocation({
-                        file: file,
-                        line: line,
-                        column: column
-                    });
-            }
-        }
+        active: root.panelVisible
     }
 
     // ⌘K: a file of the window's folder, found by name.
@@ -783,7 +773,10 @@ ApplicationWindow {
                     text: qsTr("Apply Fixes…")
                     enabled: (root.editor?.document?.languageServer ?? "") !== ""
                     shortcut: "Alt+Shift+Return"
-                    onTriggered: (root.sheet(applyFixes) as ApplyFixes).showDocument()
+                    onTriggered: {
+                        windowFixes.project = false;
+                        root.panelVisible = true;
+                    }
                 }
             }
             MenuItem {
@@ -793,7 +786,7 @@ ApplicationWindow {
                     enabled: root.folder.toString() !== ""
                     // ⇧⌘B, as Xcode's Analyze.
                     shortcut: "Ctrl+Shift+B"
-                    onTriggered: (root.sheet(applyFixes) as ApplyFixes).analyze()
+                    onTriggered: root.analyzeProject()
                 }
             }
             MenuSeparator {}
@@ -861,6 +854,14 @@ ApplicationWindow {
                     text: root.sidebarVisible ? qsTr("Hide Sidebar") : qsTr("Show Sidebar")
                     shortcut: "Ctrl+Meta+S"
                     onTriggered: root.sidebarVisible = !root.sidebarVisible
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: root.panelVisible ? qsTr("Hide Panel") : qsTr("Show Panel")
+                    // ⌥⌘0, as Xcode's inspectors.
+                    shortcut: "Ctrl+Alt+0"
+                    onTriggered: root.panelVisible = !root.panelVisible
                 }
             }
             MenuItem {
@@ -1234,6 +1235,8 @@ ApplicationWindow {
             // Those at the top fill the title bar; at its left, after the sidebar button.
             topInset: content.titleBarHeight
             leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
+            // Before the panel button, while the panel is hidden.
+            trailingInset: root.panelVisible ? 0 : root.width - panelButton.x - 6
             nativeWindow: windowStyle
             onDocumentChosen: (view, document) => root.showDocument(document, view)
             onReviewRequested: (document, action) => root.review([document], action)
@@ -1245,6 +1248,30 @@ ApplicationWindow {
             onRecentFolderChosen: folder => root.app.openFolder(folder, root)
             onContextMenuRequested: editorMenu.popup()
             onApplyFixesRequested: applyFixesAction.trigger()
+        }
+
+        SidePanel {
+            id: sidePanel
+
+            visible: root.panelVisible
+            SplitView.preferredWidth: root.panelWidth
+            SplitView.minimumWidth: 260
+            SplitView.maximumWidth: 640
+            fixes: windowFixes
+            document: root.activeDocument
+            folder: root.folder
+            topInset: content.titleBarHeight
+            nativeWindow: windowStyle
+            onPlaceChosen: (file, line, column, position) => {
+                if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
+                    root.activeView.showPosition(position);
+                else
+                    root.activeView.goToLocation({
+                        file: file,
+                        line: line,
+                        column: column
+                    });
+            }
         }
     }
 
@@ -1258,6 +1285,18 @@ ApplicationWindow {
         Accessible.name: root.sidebarVisible ? qsTr("Hide sidebar") : qsTr("Show sidebar")
         toolTip: root.sidebarVisible ? qsTr("Hide Sidebar") : qsTr("Show Sidebar")
         onClicked: root.sidebarVisible = !root.sidebarVisible
+    }
+
+    // At the title bar's right, as Xcode's inspectors' button: it stays there with the panel hidden.
+    BarButton {
+        id: panelButton
+
+        x: root.width - width - 8
+        y: (content.titleBarHeight - height) / 2
+        icon.name: "sidebar.right"
+        Accessible.name: root.panelVisible ? qsTr("Hide panel") : qsTr("Show panel")
+        toolTip: root.panelVisible ? qsTr("Hide Panel") : qsTr("Show Panel")
+        onClicked: root.panelVisible = !root.panelVisible
     }
 
     // Ctrl+Tab, Ctrl+Shift+Tab: the active split's switcher (Meta is Control on macOS).

@@ -10,15 +10,15 @@ import Rask.Platform
 
 import Kode
 
-// Edit > Apply Fixes… (⌥⇧↩): the document's problems that have a fix, by
-// check, each chosen or not; Apply makes them at once (one undo step). Its
-// Project scope (Edit > Analyze Project): every file's findings by the
-// project's linters, those with a fix chosen and made across files. A click
-// on a finding shows its place.
-Sheet {
+// The side panel's Apply Fixes (Edit > Apply Fixes…, ⌥⇧↩): the document's
+// problems that have a fix, by check, each chosen or not; Apply makes them at
+// once (one undo step). Its Project scope (Edit > Analyze Project): every
+// file's findings by the project's linters, those with a fix chosen and made
+// across files. A click on a finding shows its place.
+Item {
     id: root
 
-    // The window's: what was chosen stays while the sheet is made again.
+    // The window's: what was chosen stays while the panel is made again.
     required property Fixes fixes
     property Document document: null
     // The window's folder: the project analyzed.
@@ -28,82 +28,63 @@ Sheet {
 
     signal placeChosen(url file, int line, int column, int position)
 
-    // Edit > Analyze Project: the Project scope; the analysis started unless this folder has one (Analyze runs it again).
-    function analyze() {
-        root.fixes.project = true;
-        root.open();
-        if (!root.analyzed && !root.linters.analyzing)
-            root.linters.analyze(root.folder);
-    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        anchors.topMargin: 4
+        spacing: 10
 
-    // Apply Fixes…: the document's.
-    function showDocument() {
-        root.fixes.project = false;
-        root.open();
-    }
+        Label {
+            text: qsTr("Apply Fixes")
+            font.weight: Font.DemiBold
+            color: SystemColors.secondaryLabel
+        }
 
-    contentItem: ColumnLayout {
-        spacing: 12
+        // The scope: this document's problems, or the project's analysis.
+        SegmentedControl {
+            visible: root.folder.toString() !== ""
+            segments: [qsTr("This File"), qsTr("Project")]
+            currentIndex: root.fixes.project ? 1 : 0
+            onActivated: index => root.fixes.project = index === 1
+        }
 
-        Keys.onReturnPressed: applyButton.clicked()
-        Keys.onEnterPressed: applyButton.clicked()
-
-        RowLayout {
+        Label {
             Layout.fillWidth: true
-
-            spacing: 12
-
-            Label {
-                text: qsTr("Apply Fixes")
-                font.bold: true
-                color: SystemColors.label
-            }
-
-            // The scope: this document's problems, or the project's analysis.
-            SegmentedControl {
-                visible: root.folder.toString() !== ""
-                segments: [qsTr("This File"), qsTr("Project")]
-                currentIndex: root.fixes.project ? 1 : 0
-                onActivated: index => root.fixes.project = index === 1
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-            Label {
-                elide: Text.ElideMiddle
-                Layout.maximumWidth: 300
-                text: root.fixes.project ? decodeURIComponent(root.folder.toString().replace(/\/$/, "").split("/").pop()) : (root.document?.fileName ?? "")
-                color: SystemColors.secondaryLabel
-            }
+            elide: Text.ElideMiddle
+            text: root.fixes.project ? decodeURIComponent(root.folder.toString().replace(/\/$/, "").split("/").pop()) : (root.document?.fileName ?? "")
+            color: SystemColors.secondaryLabel
         }
 
         // The analysis: where it is, what it could not do; Analyze or Stop.
+        Label {
+            Layout.fillWidth: true
+            visible: root.fixes.project
+            wrapMode: Text.Wrap
+            color: SystemColors.secondaryLabel
+            text: {
+                const linters = root.linters;
+                const notes = linters.notes.join("\n");
+                if (linters.analyzing)
+                    return linters.filesTotal === 0 ? qsTr("Listing the project's files…") : qsTr("Analyzing %1 of %2 files…").arg(linters.filesDone).arg(linters.filesTotal);
+                if (!root.analyzed)
+                    return qsTr("Analyze the project to list the problems its linters find in every file (Settings > Linters).");
+                const done = linters.filesDone === 1 ? qsTr("1 file analyzed") : qsTr("%1 files analyzed").arg(linters.filesDone);
+                return notes === "" ? done : done + "\n" + notes;
+            }
+        }
         RowLayout {
             Layout.fillWidth: true
             visible: root.fixes.project
             spacing: 8
 
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: SystemColors.secondaryLabel
-                text: {
-                    const linters = root.linters;
-                    const notes = linters.notes.join("\n");
-                    if (linters.analyzing)
-                        return linters.filesTotal === 0 ? qsTr("Listing the project's files…") : qsTr("Analyzing %1 of %2 files…").arg(linters.filesDone).arg(linters.filesTotal);
-                    if (!root.analyzed)
-                        return qsTr("Analyze the project to list the problems its linters find in every file (Settings > Linters).");
-                    const done = linters.filesDone === 1 ? qsTr("1 file analyzed") : qsTr("%1 files analyzed").arg(linters.filesDone);
-                    return notes === "" ? done : done + "\n" + notes;
-                }
-            }
             BusyIndicator {
                 visible: root.linters.analyzing
                 running: visible
                 Layout.preferredWidth: 18
                 Layout.preferredHeight: 18
+            }
+            Item {
+                Layout.fillWidth: true
             }
             // Its findings dropped: memory back until the next analysis.
             Button {
@@ -132,8 +113,7 @@ Sheet {
             id: list
 
             Layout.fillWidth: true
-            // Its fixes' height, up to what leaves the header and buttons in 70% of the window.
-            Layout.preferredHeight: Math.min(contentHeight, Math.max(120, root.roomHeight - 150))
+            Layout.fillHeight: true
             clip: true
             model: root.fixes
             boundsBehavior: Flickable.StopAtBounds
@@ -282,7 +262,6 @@ Sheet {
             }
         }
 
-        // As macOS orders them: Cancel, then the default button last.
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -296,25 +275,12 @@ Sheet {
                 Layout.fillWidth: true
             }
             Button {
-                text: qsTr("Close")
-                onClicked: root.close()
-            }
-            Button {
-                id: applyButton
-
                 readonly property int made: root.fixes.selectedCount - root.fixes.overlapping
 
                 enabled: made > 0
                 highlighted: true
                 text: made === 1 ? qsTr("Apply 1 Fix") : qsTr("Apply %1 Fixes").arg(made)
-                onClicked: {
-                    if (!enabled)
-                        return;
-                    root.fixes.apply();
-                    // The project's: what is left stays listed.
-                    if (!root.fixes.project)
-                        root.close();
-                }
+                onClicked: root.fixes.apply()
             }
         }
     }

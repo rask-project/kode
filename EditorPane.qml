@@ -29,6 +29,8 @@ Item {
     // its left too, starts after the window buttons (leadingInset).
     property real topInset: 0
     property real leadingInset: 0
+    // At its right too, ends before the panel button.
+    property real trailingInset: 0
     // For the title bar's double click.
     property NativeWindow nativeWindow: null
 
@@ -483,7 +485,7 @@ Item {
             id: splitButtons
 
             anchors.right: parent.right
-            anchors.rightMargin: 8
+            anchors.rightMargin: 8 + pane.trailingInset
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 

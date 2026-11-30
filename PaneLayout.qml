@@ -18,6 +18,8 @@ Item {
     // splits at the top (and left) put their bar there.
     property real topInset: 0
     property real leadingInset: 0
+    // At its right: the panel button's room.
+    property real trailingInset: 0
     property NativeWindow nativeWindow: null
 
     signal documentChosen(EditorPane view, Document document)
@@ -36,15 +38,17 @@ Item {
         node: layout.splits.root
         atTop: true
         atLeft: true
+        atRight: true
     }
 
-    // Loads the item for `node`; atTop/atLeft: it touches the window's top (left) edge.
+    // Loads the item for `node`; atTop/atLeft/atRight: it touches the window's top (left, right) edge.
     component NodeLoader: Loader {
         id: nodeLoader
 
         property SplitNode node: null
         property bool atTop: false
         property bool atLeft: false
+        property bool atRight: false
 
         sourceComponent: node ? (node.leaf ? leafComponent : splitComponent) : null
         onLoaded: (item as NodeView).node = node
@@ -60,6 +64,7 @@ Item {
         readonly property NodeLoader slot: parent as NodeLoader
         readonly property bool atTop: slot ? slot.atTop : false
         readonly property bool atLeft: slot ? slot.atLeft : false
+        readonly property bool atRight: slot ? slot.atRight : false
     }
 
     Component {
@@ -84,6 +89,7 @@ Item {
                 leafItem.view.removable = Qt.binding(() => layout.splits.count > 1);
                 leafItem.view.topInset = Qt.binding(() => leafItem.atTop ? layout.topInset : 0);
                 leafItem.view.leadingInset = Qt.binding(() => leafItem.atTop && leafItem.atLeft ? layout.leadingInset : 0);
+                leafItem.view.trailingInset = Qt.binding(() => leafItem.atTop && leafItem.atRight ? layout.trailingInset : 0);
                 leafItem.view.nativeWindow = Qt.binding(() => layout.nativeWindow);
             }
 
@@ -169,6 +175,7 @@ Item {
                     node: splitItem.node ? splitItem.node.first : null
                     atTop: splitItem.atTop
                     atLeft: splitItem.atLeft
+                    atRight: splitItem.atRight && splitView.orientation === Qt.Vertical
 
                     SplitView.minimumWidth: 200
                     SplitView.minimumHeight: 120
@@ -181,6 +188,7 @@ Item {
                     node: splitItem.node ? splitItem.node.second : null
                     atTop: splitItem.atTop && splitView.orientation === Qt.Horizontal
                     atLeft: splitItem.atLeft && splitView.orientation === Qt.Vertical
+                    atRight: splitItem.atRight
 
                     SplitView.minimumWidth: 200
                     SplitView.minimumHeight: 120

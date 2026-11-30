@@ -258,11 +258,12 @@ qmllint, bash-language-server shellcheck, rust-analyzer `cargo check`.
 - `source.fixAll` (`source.fixAll.ts`, ruff's, ESLint's) asked for
   separately and offered as one item: "Fix all auto-fixable problems".
 
-### Apply Fixes… (the sheet)
+### Apply Fixes… (the panel)
 
 Edit > Apply Fixes… (⌥⇧↩), and "Apply Fixes…" at the top of the status
-bar's list when any finding has a fix. A sheet on the window (QML: an
-`NSAlert` holds no list):
+bar's list when any finding has a fix. A page of the window's side panel
+(at the right, resizable, shown by its button or ⌥⌘0; first a sheet, which
+covered the code a finding pointed at):
 
 ```
 ┌ Apply Fixes ──────────────────────────────── main.cpp ┐
@@ -337,8 +338,8 @@ the rest) and its output read by a parser of its own. From the survey
 
 ### Running
 
-- Edit > Analyze Project, ⇧⌘B (the folder's analysis shown when it has one; the sheet's **Analyze** button runs it again, **Clear** drops it): every
-  linter found, as many files at a time as the Mac has cores; the sheet
+- Edit > Analyze Project, ⇧⌘B (the folder's analysis shown when it has one; the panel's **Analyze** button runs it again, **Clear** drops it): every
+  linter found, as many files at a time as the Mac has cores; the panel
   shows the files done of all, and **Stop**. Findings arrive as each file
   ends. Nothing runs by itself: a large project takes minutes.
 - A finding: its file, range (characters, from the file as the linter read

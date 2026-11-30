@@ -30,7 +30,7 @@ Guidance for AI agents working in this repository.
 - `external/rask` — the shared `Rask.*` modules, a git submodule
   (`git submodule update --init`). Kode uses `Rask.Window` (`NativeWindow`),
   `Rask.Platform` (`Appearance`, `SystemColors`), `Rask.Controls`
-  (`SearchBar`, `FilledTextField` for ⌘L's field, `HelpTag` for tooltips, `SegmentedControl` for Apply Fixes' scope, `OverlayScrollBar` for the editor's
+  (`SearchBar`, `FilledTextField` for ⌘L's field, `HelpTag` for tooltips, `SegmentedControl` for Apply Fixes' scope, `Sheet` for the dialogs, `OverlayScrollBar` for the editor's
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
   (`Alert`, `TextPrompt` for ssh's prompts, `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
@@ -149,15 +149,22 @@ Guidance for AI agents working in this repository.
   a click opens one in the window, one on a host connecting first (its row
   busy with the host's status) and added to Settings > Remote; × (on hover)
   takes one off the list (`RecentDocuments.remove()`), without asking.
-- `Sheet.qml` — the frame of every dialog drawn in QML (Apply Fixes,
-  Connect to Server; new ones too; each in a `Loader` of its window, made
-  when opened and gone when closed: `EditorWindow.sheet()`; what must outlive
-  it stays outside: Apply Fixes' `Fixes` is the window's, the analysis
-  `Linters`', until its Clear): near the top, centered, as wide as the
-  window allows up to `maximumWidth`, over a blur of the window's content
-  (`behind`) as ⌘K's; its lists as tall as their rows up to `roomHeight`,
-  then scrolled (`OverlayScrollBar`); buttons at the bottom right, Cancel
-  then the default one.
+- `Sheet` (`Rask.Controls`) — the frame of every dialog drawn in QML
+  (Connect to Server; new ones too; each in a `Loader` of its window, made
+  when opened and gone when closed: `EditorWindow.sheet()`): near the top,
+  centered, as wide as the window allows up to `maximumWidth`, over a blur
+  of the window's content (`behind`) as ⌘K's; its lists as tall as their
+  rows up to `roomHeight`, then scrolled (`OverlayScrollBar`); buttons at
+  the bottom right, Cancel then the default one.
+- `SidePanel.qml` — the window's panel at the right, as Xcode's inspectors
+  (the place for more tools later): under the title bar, resizable (its
+  width saved with the session, as whether it shows); shown and hidden by
+  the button at the title bar's right (`EditorWindow`'s `panelButton`; the
+  top-right split's bar ends before it: `trailingInset`) and View > Show
+  Panel (⌥⌘0). Its page, `ApplyFixes.qml` (Apply Fixes…, Analyze
+  Project), is made while it shows and gone when it hides; what must
+  outlive it stays outside: Apply Fixes' `Fixes` is the window's, the
+  analysis `Linters`', until its Clear.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its

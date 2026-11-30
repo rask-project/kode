@@ -32,7 +32,9 @@ Item {
         const window = windowComponent.createObject(app, {
             folder: folder,
             sidebarVisible: folder !== "" && (state.sidebar ?? true),
-            sidebarWidth: state && state.sidebarWidth > 0 ? state.sidebarWidth : 240
+            sidebarWidth: state && state.sidebarWidth > 0 ? state.sidebarWidth : 240,
+            panelVisible: state?.panel ?? false,
+            panelWidth: state && state.panelWidth > 0 ? state.panelWidth : 340
         }) as EditorWindow;
         app.windows.push(window);
         if (state && state.width > 0) {
