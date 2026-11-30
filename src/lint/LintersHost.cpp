@@ -484,10 +484,13 @@ void Linters::listOnHost(quint64 generation, const QString &key)
     m_build = context.build.isEmpty() ? QString{} : remote::ssh::fileUrl(context.destination, context.build).toString();
     m_notes.append(context.notes);
     remote::Connection *const connection{connectionTo(context.destination)};
-    if (m_plans.isEmpty() || connection == nullptr) {
-        if (m_plans.isEmpty()) {
-            m_notes.append(tr("No linter found on the host for this project's languages (Settings > Remote)"));
-        }
+    if (connection == nullptr) {
+        m_notes.append(tr("The host disconnected: analyze again once it is back"));
+        listed(generation, {});
+        return;
+    }
+    if (m_plans.isEmpty()) {
+        m_notes.append(tr("No linter found on the host for this project's languages (Settings > Remote)"));
         listed(generation, {});
         return;
     }
@@ -734,7 +737,12 @@ void Linters::hostContextDone(const QString &key)
 {
     const auto context{m_contexts.find(key)};
     if (context != m_contexts.end()) {
-        context->flags = ContextRead;
+        // Read without its host (the connection went meanwhile): read again next time.
+        if (connectionTo(context->destination) == nullptr) {
+            m_contexts.erase(context);
+        } else {
+            context->flags = ContextRead;
+        }
     }
     const QList<std::function<void()>> waiting{m_contextWaiting.take(key)};
     for (const std::function<void()> &then : waiting) {
