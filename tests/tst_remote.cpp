@@ -5,6 +5,7 @@
 #include "Document.h"
 #include "FileSearch.h"
 #include "FileTree.h"
+#include "Fixes.h"
 #include "Formatters.h"
 #include "LanguageServers.h"
 #include "Linters.h"
@@ -1367,6 +1368,89 @@ void TestRemote::remoteClangdReportsAnError()
     );
     document.textDocument()->replace(error.start, error.end - error.start, QStringLiteral("0"), false, {});
     QTRY_VERIFY_WITH_TIMEOUT(document.textDocument()->errorCount() == 0, 30000);
+    servers.remove(&document);
+}
+
+void TestRemote::fixesARemoteDocumentsProblems()
+{
+    const QString python{QStandardPaths::findExecutable(QStringLiteral("python3"))};
+    if (python.isEmpty()) {
+        QSKIP("python3 is not installed");
+    }
+    // A stand-in Markdown server on the host: two problems on open; for
+    // codeAction, a fix here and in another file of the host (file:// URIs there).
+    const QTemporaryDir bin;
+    const QString server{bin.filePath(QStringLiteral("marksman"))};
+    QFile script{server};
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(u"#!"_s.toUtf8() + python.toUtf8() + R"(
+import json, sys
+def read():
+    length = 0
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            sys.exit(0)
+        if line in (b"\r\n", b"\n"):
+            break
+        if line.lower().startswith(b"content-length:"):
+            length = int(line.split(b":")[1])
+    return json.loads(sys.stdin.buffer.read(length))
+def send(message):
+    body = json.dumps(message).encode()
+    sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+    sys.stdout.buffer.flush()
+def span(line, start, end):
+    return {"start": {"line": line, "character": start}, "end": {"line": line, "character": end}}
+problem = {"range": span(0, 0, 4), "severity": 2, "source": "lint", "code": "rule-a", "message": "Say done"}
+while True:
+    message = read()
+    method = message.get("method")
+    if method is None:
+        continue
+    if method == "initialize":
+        send({"jsonrpc": "2.0", "id": message["id"], "result": {"capabilities": {"textDocumentSync": 1, "codeActionProvider": True}}})
+    elif method == "textDocument/didOpen":
+        document = message["params"]["textDocument"]
+        send({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": document["uri"], "version": document["version"], "diagnostics": [problem]}})
+    elif method == "textDocument/codeAction":
+        uri = message["params"]["textDocument"]["uri"]
+        assert uri.startswith("file:///")
+        send({"jsonrpc": "2.0", "id": message["id"], "result": [
+            {"title": "Say done", "kind": "quickfix", "diagnostics": [problem], "edit": {"changes": {uri: [{"range": span(0, 0, 4), "newText": "done"}], uri.rsplit("/", 1)[0] + "/other.md": [{"range": span(0, 0, 0), "newText": "done\n"}]}}},
+        ]})
+    elif method == "exit":
+        sys.exit(0)
+    elif "id" in message:
+        send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+)");
+    script.close();
+    QVERIFY(script.setPermissions(script.permissions() | QFileDevice::ExeOwner));
+
+    const RemoteHost host{bin.path() + QStringLiteral(":/usr/bin:/bin")};
+    host.write(QStringLiteral("project/notes.md"), "todo one\n");
+    host.write(QStringLiteral("project/other.md"), "text\n");
+    QDir{}.mkpath(host.path(QStringLiteral("project/.git")));
+    kode::Document document;
+    QVERIFY(document.load(host.url(QStringLiteral("project/notes.md"))));
+    QTRY_VERIFY_WITH_TIMEOUT(!document.loading(), 10000);
+    // The other file the fix changes, not open: opened (by its ssh:// URL) to be edited.
+    kode::Document other;
+    kode::lsp::LanguageServers servers;
+    servers.setOpener([&other, &host](const QUrl &url) {
+        return url == host.url(QStringLiteral("project/other.md")) && other.load(url) ? &other : nullptr;
+    });
+    servers.add(&document);
+    QTRY_VERIFY_WITH_TIMEOUT(document.textDocument()->diagnostics().size() == 1, 60000);
+
+    kode::lsp::Fixes fixes;
+    fixes.setServers(&servers);
+    fixes.setDocument(&document);
+    fixes.setActive(true);
+    QTRY_VERIFY_WITH_TIMEOUT(!fixes.loading() && fixes.fixCount() == 1, 30000);
+    fixes.apply();
+    QCOMPARE(document.textDocument()->text(), QStringLiteral("done one\n"));
+    QTRY_COMPARE_WITH_TIMEOUT(other.textDocument()->text(), QStringLiteral("done\ntext\n"), 10000);
     servers.remove(&document);
 }
 

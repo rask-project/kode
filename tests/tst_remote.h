@@ -93,6 +93,7 @@ private slots:
     // on the host (found on the login shell's PATH).
     void remoteClangdReportsAnError();
     // Format Document on a host: its stderr kept, the table's formatters there, the project's configuration there.
+    void fixesARemoteDocumentsProblems();
     void keepsAProgramsErrors();
     void formatsARemoteDocument();
     void choosesTheHostsProjectFormatter();

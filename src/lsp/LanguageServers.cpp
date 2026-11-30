@@ -1148,9 +1148,21 @@ void LanguageServers::applyEdit(const QJsonObject &edit, const QString &destinat
             : m_opener                                           ? m_opener(kodeUrl(destination, uri))
                                                                  : nullptr
         };
-        if (document != nullptr && !document->loading()) {
-            applyTextEdits(*document, edits);
+        if (document == nullptr) {
+            continue;
         }
+        if (!document->loading()) {
+            applyTextEdits(*document, edits);
+            continue;
+        }
+        // Opened for it and still being read (a host's file always is): made once its text is there.
+        connect(
+            document,
+            &Document::formatChanged,
+            document,
+            [document, edits] { applyTextEdits(*document, edits); },
+            Qt::SingleShotConnection
+        );
     }
 }
 

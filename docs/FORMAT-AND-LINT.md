@@ -445,8 +445,12 @@ done as planned (see its section). And what the done ones left:
   (at the right and at the bottom; its QML has no automated test).
 - [x] F6: a fix in another file, not open: opened and edited through
   `applyEdit()` (`fixesAskedOfAServer`).
-- [ ] F6: a host's document's server fixes through the stand-in host (its
-  linter's are: `lintsAHostsProject`).
+- [x] F6: a host's document's server fixes through the stand-in host
+  (`tst_remote`'s `fixesARemoteDocumentsProblems`: the server's file://
+  URIs back as ssh://, a fix in another file of the host). It found that
+  an edit to a file opened for it was dropped while the file was read (a
+  host's always is, a large local one too): now made once its text is
+  there.
 - [x] F6: a quick fix that is a server `command` is listed; it runs alone
   (its arguments are for the text as it is: with other fixes chosen it
   waits for the next pass), its edit coming back as `workspace/applyEdit`.
