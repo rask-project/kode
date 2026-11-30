@@ -389,8 +389,9 @@ void Fixes::serverFixes(const QUrl &uri, const QJsonArray &actions)
     for (const auto &action : actions) {
         const QString kind{action[u"kind"_s].toString()};
         const bool fixAll{kind.startsWith(u"source.fixAll"_s)};
-        // A bare command, or an action without an edit, is Quick Fix's: made alone.
-        if (!action[u"edit"_s].isObject() || action[u"command"_s].isObject() || (!fixAll && kind != u"quickfix"_s)) {
+        const QJsonObject command{action[u"command"_s].toObject()};
+        // A bare Command (no kind) or a refactoring is Quick Fix's.
+        if ((!action[u"edit"_s].isObject() && command.isEmpty()) || (!fixAll && kind != u"quickfix"_s)) {
             continue;
         }
         QHash<QUrl, QJsonArray> files{editsByFile(action[u"edit"_s].toObject())};
@@ -399,7 +400,7 @@ void Fixes::serverFixes(const QUrl &uri, const QJsonArray &actions)
         for (auto file{files.cbegin()}; file != files.cend(); ++file) {
             elsewhere.insert(file.key().toString(), file.value());
         }
-        if (changes.isEmpty() && elsewhere.isEmpty()) {
+        if (changes.isEmpty() && elsewhere.isEmpty() && command.isEmpty()) {
             continue;
         }
         const QJsonValue diagnostic{action[u"diagnostics"_s][0]};
@@ -413,7 +414,9 @@ void Fixes::serverFixes(const QUrl &uri, const QJsonArray &actions)
             .changes = changes,
             .edits = {},
             .elsewhere = elsewhere.isEmpty() ? QJsonObject{} : QJsonObject{{u"changes"_s, elsewhere}},
-            .position = changes.isEmpty() ? 0 : changes.first().range.position,
+            .command = command,
+            .position = changes.isEmpty() ? positionIn(buffer, diagnostic[u"range"_s][u"start"_s])
+                                          : changes.first().range.position,
             .line = 0,
             .column = 0,
             .finding = -1,
@@ -597,8 +600,13 @@ Fixes::Taken Fixes::taken() const
     Taken taken;
     // By file (the document's: ""), disjoint and sorted by start: so are their ends.
     QHash<QString, QList<std::pair<qsizetype, qsizetype>>> spans;
+    QList<qint32> commands;
     for (qint32 index{0}; index < m_items.size(); ++index) {
         if (!m_checked.at(index)) {
+            continue;
+        }
+        if (!m_items.at(index).command.isEmpty()) {
+            commands.append(index);
             continue;
         }
         const QList<Span> mine{spansOf(m_items.at(index))};
@@ -621,6 +629,11 @@ Fixes::Taken Fixes::taken() const
             file.insert(std::ranges::lower_bound(file, range), range);
         }
     }
+    // A command's arguments are for the text as it is: one alone, the rest at the next pass.
+    if (taken.items.isEmpty() && !commands.isEmpty()) {
+        taken.items.append(commands.takeFirst());
+    }
+    taken.left += commands.size();
     return taken;
 }
 
@@ -647,10 +660,17 @@ void Fixes::apply()
     if (!changes.isEmpty()) {
         text->replaceEach(changes, text->place().caret);
     }
+    // A command alone (taken()): run once its edit is made; its own edit comes as workspace/applyEdit.
+    const auto command{std::ranges::find_if(chosen.items, [this](qint32 index) {
+        return !m_items.at(index).command.isEmpty();
+    })};
+    if (command != chosen.items.cend() && m_servers != nullptr) {
+        m_servers->executeCommandFor(m_document, m_items.at(*command).command);
+    }
     // The fixes made are stale until the server publishes again.
     ++m_request;
     setItems({});
-    setLoading(!changes.isEmpty() && active());
+    setLoading((!changes.isEmpty() || command != chosen.items.cend()) && active());
 }
 
 void Fixes::applyProject()

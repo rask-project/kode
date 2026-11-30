@@ -141,13 +141,18 @@ private:
         QList<TextDocument::Change> changes;
         QList<lint::FileEdit> edits;
         QJsonObject elsewhere;
+        // The server's command, run after its edit: alone, its arguments meant for the text as it is.
+        QJsonObject command;
         qsizetype position{0};
         qsizetype line{0};
         qsizetype column{0};
         // Its index in the analysis' findings (-1: a document's).
         qsizetype finding{-1};
 
-        [[nodiscard]] bool fixable() const { return !changes.isEmpty() || !edits.isEmpty() || !elsewhere.isEmpty(); }
+        [[nodiscard]] bool fixable() const
+        {
+            return !changes.isEmpty() || !edits.isEmpty() || !elsewhere.isEmpty() || !command.isEmpty();
+        }
     };
     // A row: a group's header (`item` -1) or one of its fixes.
     struct Row {

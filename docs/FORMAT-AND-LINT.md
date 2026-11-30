@@ -434,8 +434,9 @@ linting). And what the done ones left:
   automated test).
 - [ ] F6: a fix in another file (a header) — made through `applyEdit()`,
   not tested — and a host's document through the stand-in host.
-- [ ] F6: a fix that is only a server `command` is not listed (Quick Fix,
-  ⌥↩, makes it alone).
+- [x] F6: a quick fix that is a server `command` is listed; it runs alone
+  (its arguments are for the text as it is: with other fixes chosen it
+  waits for the next pass), its edit coming back as `workspace/applyEdit`.
 - [ ] F10: Analyze Project tried by hand in the app (the sheet's Project
   scope has no automated test).
 - [x] F10: a file with CRLF line endings or a byte order mark is read as

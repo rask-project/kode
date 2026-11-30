@@ -138,6 +138,9 @@ public:
     // A WorkspaceEdit from `document`'s server: each file opened if needed,
     // one undo step per file.
     void applyEditFor(const Document *document, const QJsonObject &edit);
+    // A Command (`command`, `arguments`) run by `document`'s server; the edit it
+    // asks for comes back as workspace/applyEdit.
+    void executeCommandFor(const Document *document, const QJsonObject &command);
     // Formats `document` by its server: characters [start, end) where it
     // formats a range, else all of it; `done` with an error (empty: made, or
     // dropped: after an edit, or no longer `wanted`). false: no server that formats it.

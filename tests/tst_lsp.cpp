@@ -678,8 +678,9 @@ void TestLsp::fixesAskedOfAServer()
         QSKIP("python3 is not installed");
     }
     const QTemporaryDir folder;
-    // A stand-in server: one problem on open; for codeAction, a quick fix,
-    // a "fix all" and a bare command (left to Quick Fix).
+    // A stand-in server: two problems on open; for codeAction, a quick fix, a
+    // quick fix that is a command (its edit sent as workspace/applyEdit), a
+    // "fix all" and a bare command (left to Quick Fix).
     const QString server{folder.filePath(u"server.py"_s)};
     QFile script{server};
     QVERIFY(script.open(QIODevice::WriteOnly));
@@ -702,21 +703,30 @@ def send(message):
 def span(line, start, end):
     return {"start": {"line": line, "character": start}, "end": {"line": line, "character": end}}
 problem = {"range": span(0, 0, 4), "severity": 2, "source": "lint", "code": "rule-a", "message": "Say done"}
+other = {"range": span(0, 5, 8), "severity": 2, "source": "lint", "code": "rule-b", "message": "Say two"}
+uri = None
 while True:
     message = read()
     method = message.get("method")
+    if method is None:
+        continue
     if method == "initialize":
         send({"jsonrpc": "2.0", "id": message["id"], "result": {"capabilities": {"textDocumentSync": 1, "codeActionProvider": True}}})
     elif method == "textDocument/didOpen":
         document = message["params"]["textDocument"]
-        send({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": document["uri"], "version": document["version"], "diagnostics": [problem]}})
+        uri = document["uri"]
+        send({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": uri, "version": document["version"], "diagnostics": [problem, other]}})
     elif method == "textDocument/codeAction":
         uri = message["params"]["textDocument"]["uri"]
         send({"jsonrpc": "2.0", "id": message["id"], "result": [
             {"title": "Say done", "kind": "quickfix", "diagnostics": [problem], "edit": {"changes": {uri: [{"range": span(0, 0, 4), "newText": "done"}]}}},
+            {"title": "Say two", "kind": "quickfix", "diagnostics": [other], "command": {"title": "Say two", "command": "sayTwo", "arguments": [uri]}},
             {"title": "Fix all", "kind": "source.fixAll", "edit": {"changes": {uri: [{"range": span(1, 0, 5), "newText": "now"}]}}},
             {"title": "Run it", "command": "run"},
         ]})
+    elif method == "workspace/executeCommand":
+        send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+        send({"jsonrpc": "2.0", "id": 900, "method": "workspace/applyEdit", "params": {"edit": {"changes": {uri: [{"range": span(0, 5, 8), "newText": "two"}]}}}})
     elif method == "exit":
         sys.exit(0)
     elif "id" in message:
@@ -740,7 +750,7 @@ while True:
     document.textDocument()->setSyntax(u"Dockerfile"_s);
     servers.add(&document);
     TextDocument *const text{document.textDocument()};
-    QTRY_VERIFY_WITH_TIMEOUT(text->diagnostics().size() == 1, 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(text->diagnostics().size() == 2, 30000);
     QVERIFY(text->diagnostics().first().fixes.isEmpty());
 
     kode::lsp::Fixes fixes;
@@ -749,15 +759,29 @@ while True:
     fixes.setActive(true);
     QVERIFY(fixes.loading());
     QTRY_VERIFY_WITH_TIMEOUT(!fixes.loading(), 30000);
-    // Two groups of one: the problem's check, then "fix all".
-    QCOMPARE(fixes.rowCount(), 4);
+    // Three groups of one: each problem's check, then "fix all".
+    QCOMPARE(fixes.rowCount(), 6);
     QCOMPARE(fixes.data(fixes.index(0), kode::lsp::Fixes::TitleRole).toString(), u"rule-a"_s);
     QCOMPARE(fixes.data(fixes.index(1), kode::lsp::Fixes::TitleRole).toString(), u"Say done"_s);
-    QCOMPARE(fixes.data(fixes.index(2), kode::lsp::Fixes::TitleRole).toString(), u"Fix all auto-fixable problems"_s);
+    QCOMPARE(fixes.data(fixes.index(2), kode::lsp::Fixes::TitleRole).toString(), u"rule-b"_s);
+    QCOMPARE(fixes.data(fixes.index(3), kode::lsp::Fixes::TitleRole).toString(), u"Say two"_s);
+    QCOMPARE(fixes.data(fixes.index(4), kode::lsp::Fixes::TitleRole).toString(), u"Fix all auto-fixable problems"_s);
+    // The command waits for a pass of its own.
+    QCOMPARE(fixes.overlapping(), 1);
     fixes.apply();
     QCOMPARE(text->text(), u"done one\nnow\n"_s);
     QVERIFY(text->undo().has_value());
     QCOMPARE(text->text(), u"todo one\nlater\n"_s);
+
+    // Alone: the server runs it and sends its edit.
+    fixes.reload();
+    QTRY_VERIFY_WITH_TIMEOUT(!fixes.loading() && fixes.rowCount() == 6, 30000);
+    fixes.toggle(0);
+    fixes.toggle(4);
+    QCOMPARE(fixes.selectedCount(), 1);
+    QCOMPARE(fixes.overlapping(), 0);
+    fixes.apply();
+    QTRY_COMPARE_WITH_TIMEOUT(text->text(), u"todo two\nlater\n"_s, 30000);
     servers.remove(&document);
 }
 

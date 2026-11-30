@@ -1106,6 +1106,20 @@ bool LanguageServers::requestFixes(const Document *document, std::function<void(
     return true;
 }
 
+void LanguageServers::executeCommandFor(const Document *document, const QJsonObject &command)
+{
+    const auto found{m_entries.constFind(document)};
+    LanguageServer *const server{found != m_entries.cend() ? find(found->server) : nullptr};
+    if (server == nullptr || !command[u"command"_s].isString()) {
+        return;
+    }
+    server->request(
+        u"workspace/executeCommand"_s,
+        QJsonObject{{u"command"_s, command[u"command"_s]}, {u"arguments"_s, command[u"arguments"_s].toArray()}},
+        [](const QJsonValue &) {}
+    );
+}
+
 void LanguageServers::applyEditFor(const Document *document, const QJsonObject &edit)
 {
     const auto found{m_entries.constFind(document)};
