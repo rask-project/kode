@@ -35,6 +35,8 @@ TextBuffer::Buffer TextBuffer::indexed(QString text)
 {
     Buffer buffer{.text = std::move(text), .newlines = {}};
     indexNewlines(buffer.newlines, buffer.text, 0);
+    // Grown by doubling: up to half of it unused, for good (the original text never grows).
+    buffer.newlines.squeeze();
     return buffer;
 }
 
