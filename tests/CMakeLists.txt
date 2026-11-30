@@ -64,6 +64,8 @@ set(format_sources
 set(lint_sources
     ../src/lint/LintOutput.h
     ../src/lint/LintOutput.cpp
+    ../src/lint/LintProject.h
+    ../src/lint/LintProject.cpp
     ../src/lint/Linters.h
     ../src/lint/Linters.cpp
 )

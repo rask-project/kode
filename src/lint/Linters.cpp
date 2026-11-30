@@ -1,5 +1,7 @@
 #include "Linters.h"
 
+#include "LintProject.h"
+
 #include "Document.h"
 #include "LanguageServers.h"
 #include "SyntaxHighlighter.h"
@@ -34,59 +36,6 @@ namespace kode::lint
 namespace
 {
 
-// A linter of the table: what it lints (KSyntaxHighlighting's names and
-// file patterns), its arguments ({file}, {build}, {temp}, {sysroot}), how
-// its output reads, how to install it.
-struct Tool {
-    QLatin1StringView name;
-    QLatin1StringView languages;
-    QLatin1StringView syntaxes;
-    QLatin1StringView patterns;
-    QLatin1StringView arguments;
-    QLatin1StringView install;
-    QLatin1StringView note;
-};
-
-constexpr std::array toolTable{
-    // The files of compile_commands.json, not patterns.
-    Tool{
-        .name = "clang-tidy"_L1,
-        .languages = "C, C++, Objective-C"_L1,
-        .syntaxes = "C;C++;Objective-C;Objective-C++"_L1,
-        .patterns = {},
-        .arguments = "-p {build} --quiet --export-fixes={temp} {sysroot} {file}"_L1,
-        .install = "brew install llvm"_L1,
-        .note = "Needs the project's compile_commands.json (CMake: CMAKE_EXPORT_COMPILE_COMMANDS)"_L1,
-    },
-    Tool{
-        .name = "qmllint"_L1,
-        .languages = "QML"_L1,
-        .syntaxes = "QML"_L1,
-        .patterns = "*.qml"_L1,
-        .arguments = "--json - {imports} {file}"_L1,
-        .install = {},
-        .note = "Comes with Qt: add Qt's bin folder to the search folders in Language Servers"_L1,
-    },
-    Tool{
-        .name = "ruff"_L1,
-        .languages = "Python"_L1,
-        .syntaxes = "Python"_L1,
-        .patterns = "*.py *.pyi"_L1,
-        .arguments = "check --output-format=json --no-cache {file}"_L1,
-        .install = "brew install ruff"_L1,
-        .note = {},
-    },
-    Tool{
-        .name = "shellcheck"_L1,
-        .languages = "Bash, sh"_L1,
-        .syntaxes = "Bash"_L1,
-        .patterns = "*.sh *.bash"_L1,
-        .arguments = "-f json1 {file}"_L1,
-        .install = "brew install shellcheck"_L1,
-        .note = {},
-    },
-};
-
 // A linter stopped after this long on one file.
 constexpr qint32 fileTimeoutMs{300000};
 // Findings told to the list at most this often while they arrive.
@@ -100,18 +49,6 @@ constexpr std::array extraFolders{
     "/usr/local/opt/llvm/bin"_L1,
     "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin"_L1,
 };
-
-Output outputOf(qsizetype tool)
-{
-    static constexpr std::array outputs{Output::ClangTidy, Output::Qmllint, Output::Ruff, Output::Shellcheck};
-    return tool >= 0 && tool < qsizetype{outputs.size()} ? outputs.at(static_cast<std::size_t>(tool))
-                                                         : Output::Compiler;
-}
-
-QStringList words(QLatin1StringView text, char separator)
-{
-    return QString{text}.split(QLatin1Char{separator}, Qt::SkipEmptyParts);
-}
 
 // The newest folder under `root` or `root`/build holding `name`, `root`'s
 // own first.
@@ -134,57 +71,21 @@ QString buildFolderWith(const QString &root, const QString &name)
     return newest != found.cend() ? newest->absolutePath() : QString{};
 }
 
-bool under(const QString &file, const QString &folder)
-{
-    return !folder.isEmpty() && file.startsWith(folder + u'/');
-}
-
+// Folders of what is built or fetched, not written (as ⌘K's).
 // The project's git submodules (its .gitmodules' paths): others' code, not linted.
 QStringList submodules(const QString &root)
 {
     QFile file{root + u"/.gitmodules"_s};
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        return {};
-    }
-    QStringList folders;
-    const QStringList lines{QString::fromUtf8(file.readAll()).split(u'\n')};
-    for (const QString &line : lines) {
-        const QString trimmed{line.trimmed()};
-        if (!trimmed.startsWith(u"path"_s)) {
-            continue;
-        }
-        const qsizetype equals{trimmed.indexOf(u'=')};
-        if (equals < 0 || trimmed.first(equals).trimmed() != u"path"_s) {
-            continue;
-        }
-        folders.append(QDir::cleanPath(root + u'/' + trimmed.sliced(equals + 1).trimmed()));
-    }
-    return folders;
+    return file.open(QIODevice::ReadOnly) ? submodulesIn(file.readAll(), root) : QStringList{};
 }
 
-// The sources of a compilation database under `root` (not in `skipped`), once each.
+// The sources of the compilation database in `database` under `root` (not in `skipped`).
 QStringList databaseFiles(const QString &database, const QString &root, const QStringList &skipped)
 {
     QFile file{database + u"/compile_commands.json"_s};
-    if (!file.open(QIODevice::ReadOnly)) {
-        return {};
-    }
-    QStringList files;
-    const QJsonArray entries = QJsonDocument::fromJson(file.readAll()).array();
-    for (const auto &entry : entries) {
-        const QString path{QFileInfo{QDir{entry[u"directory"_s].toString()}.absoluteFilePath(entry[u"file"_s].toString()
-                                     )}
-                               .canonicalFilePath()};
-        const bool skip{std::ranges::any_of(skipped, [&path](const QString &folder) { return under(path, folder); })};
-        if (under(path, root) && !skip) {
-            files.append(path);
-        }
-    }
-    files.removeDuplicates();
-    return files;
+    return file.open(QIODevice::ReadOnly) ? databaseFilesIn(file.readAll(), root, skipped, true) : QStringList{};
 }
 
-// Folders of what is built or fetched, not written (as ⌘K's).
 bool leftOut(const QString &name)
 {
     static constexpr std::array names{u".git", u"node_modules", u"build"};
@@ -207,21 +108,6 @@ QStringList projectFiles(const QString &root, const QStringList &skipped)
         }
     }
     return files;
-}
-
-bool matches(const QString &name, const QStringList &patterns)
-{
-    return std::ranges::any_of(patterns, [&name](const QString &pattern) { return QDir::match(pattern, name); });
-}
-
-// The fix's edits to one file, from the last: each applied to the text before it.
-QString applied(QString text, QList<FileEdit> edits)
-{
-    std::ranges::sort(edits, std::ranges::greater{}, &FileEdit::start);
-    for (const FileEdit &edit : std::as_const(edits)) {
-        text.replace(edit.start, edit.count, edit.text);
-    }
-    return text;
 }
 
 // The files to lint under `root`: the compilation database's for plan
@@ -304,71 +190,6 @@ QString sdkPath()
     QProcess xcrun;
     xcrun.start(u"/usr/bin/xcrun"_s, {u"--show-sdk-path"_s});
     return xcrun.waitForFinished(5000) ? QString::fromUtf8(xcrun.readAllStandardOutput()).trimmed() : QString{};
-}
-
-// Where `at` goes after `edits` (sorted, apart) are made.
-qsizetype movedThrough(const QList<FileEdit> &edits, qsizetype at)
-{
-    qsizetype shift{0};
-    for (const FileEdit &edit : edits) {
-        if (edit.start + edit.count <= at) {
-            shift += edit.text.size() - edit.count;
-        } else if (edit.start < at) {
-            return edit.start + edit.text.size() + shift;
-        }
-    }
-    return at + shift;
-}
-
-// `file`'s linter's output read; `file` itself read too, so it has a hash
-// even without findings.
-Parsed parse(Output output, const QByteArray &bytes, const QString &file, const QString &name)
-{
-    const QString folder{QFileInfo{file}.path()};
-    Sources sources;
-    static_cast<void>(sources.text(file));
-    QList<Finding> findings;
-    switch (output) {
-    case Output::ClangTidy:
-        findings = clangTidyFindings(bytes, sources);
-        break;
-    case Output::Qmllint:
-        findings = qmllintFindings(bytes, sources);
-        break;
-    case Output::Ruff:
-        findings = ruffFindings(bytes, sources);
-        break;
-    case Output::Shellcheck:
-        findings = shellcheckFindings(bytes, folder, sources);
-        break;
-    case Output::Compiler:
-        findings = compilerFindings(bytes, folder, name, sources);
-        break;
-    }
-    // Paths as the file system has them (/var is /private/var): a linter may
-    // resolve links (clang-tidy's BuildDirectory), the project's root is.
-    QHash<QString, QString> canonical;
-    const auto real{[&canonical](const QString &path) {
-        auto found{canonical.find(path)};
-        if (found == canonical.end()) {
-            const QString resolved{QFileInfo{path}.canonicalFilePath()};
-            found = canonical.insert(path, resolved.isEmpty() ? path : resolved);
-        }
-        return *found;
-    }};
-    for (Finding &finding : findings) {
-        describe(finding, sources);
-        finding.file = real(finding.file);
-        for (FileEdit &edit : finding.fix) {
-            edit.file = real(edit.file);
-        }
-    }
-    QHash<QString, size_t> hashes;
-    const QHash<QString, size_t> read{sources.hashes()};
-    for (auto hash{read.cbegin()}; hash != read.cend(); ++hash) {
-        hashes.insert(real(hash.key()), hash.value());
-    }
-    return {.findings = std::move(findings), .hashes = std::move(hashes)};
 }
 
 // What a project's context reads on a worker.

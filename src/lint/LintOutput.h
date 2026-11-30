@@ -64,6 +64,8 @@ public:
     // Each file read so far and a hash of its bytes: a fix is made only on a
     // file still as it was.
     [[nodiscard]] QHash<QString, size_t> hashes() const;
+    // Only the files set: none read from this Mac's disk (a host's).
+    void closeToDisk() noexcept { m_flags |= Closed; }
 
 private:
     struct File {
@@ -75,7 +77,10 @@ private:
     };
     File &file(const QString &path);
 
+    static constexpr quint64 Closed{1U << 0U};
+
     QHash<QString, File> m_files;
+    quint64 m_flags{0U};
 };
 
 // clang-tidy's --export-fixes YAML.

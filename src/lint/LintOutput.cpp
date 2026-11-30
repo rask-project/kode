@@ -240,7 +240,7 @@ Sources::File &Sources::file(const QString &path)
     }
     QFile file{path};
     QByteArray bytes;
-    if (file.size() <= maxFileSize && file.open(QIODevice::ReadOnly)) {
+    if ((m_flags & Closed) == 0U && file.size() <= maxFileSize && file.open(QIODevice::ReadOnly)) {
         bytes = file.readAll();
     }
     set(path, std::move(bytes));

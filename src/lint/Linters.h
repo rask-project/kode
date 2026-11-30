@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LintOutput.h"
+#include "LintProject.h"
 #include "TextDocument.h"
 
 #include <QFuture>
@@ -34,16 +35,6 @@ class LanguageServers;
 
 namespace lint
 {
-
-// How a linter's output is read.
-enum class Output : quint8 {
-    ClangTidy,
-    Qmllint,
-    Ruff,
-    Shellcheck,
-    // Lines as compilers write them (a custom linter's).
-    Compiler,
-};
 
 // qmllint's options for each QML file of the build's modules (as
 // `all_qmllint` runs them); for any other, the build's and every module's
