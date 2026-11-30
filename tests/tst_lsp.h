@@ -32,4 +32,7 @@ private slots:
     void clangdStylesAType();
     // With clangd installed: a missing ';' fixed by its quick fix.
     void clangdFixesAnError();
+    // With clangd installed: a .clang-tidy check's finding comes as clang-tidy's,
+    // with its code, page and fix (moved by an edit); with the check off, none.
+    void clangdReportsAClangTidyCheck();
 };

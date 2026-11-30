@@ -498,6 +498,55 @@ QJsonObject serverOptions(const Program &program, const QUrl &root)
     return options;
 }
 
+// A code action's changes, when they are all to `uri`'s text; else none.
+std::optional<TextDocument::Fix> fixIn(const TextBuffer &buffer, const QUrl &uri, const QJsonValue &action)
+{
+    const QJsonObject changes{action[u"edit"_s][u"changes"_s].toObject()};
+    if (changes.size() != 1 || QUrl{changes.begin().key()} != uri) {
+        return std::nullopt;
+    }
+    // Not braces: they would make an array holding the array.
+    const QJsonArray edits = changes.begin().value().toArray();
+    TextDocument::Fix fix{.title = action[u"title"_s].toString(), .changes = {}};
+    fix.changes.reserve(edits.size());
+    std::ranges::transform(edits, std::back_inserter(fix.changes), [&buffer](const QJsonValue &edit) {
+        const qsizetype from{positionIn(buffer, edit[u"range"_s][u"start"_s])};
+        const qsizetype to{positionIn(buffer, edit[u"range"_s][u"end"_s])};
+        return TextDocument::Change{
+            .range = {.position = from, .count = std::max(qsizetype{0}, to - from)},
+            .text = edit[u"newText"_s].toString(),
+        };
+    });
+    return fix;
+}
+
+TextDocument::Diagnostic diagnosticOf(const TextBuffer &buffer, const QUrl &uri, const QJsonValue &item)
+{
+    const QJsonValue range{item[u"range"_s]};
+    // clangd says a fix exists: how to make it.
+    QString message{item[u"message"_s].toString()};
+    if (message.endsWith(u" (fix available)"_s)) {
+        message.insert(message.size() - 1, u": ⌥↩"_s);
+    }
+    TextDocument::Diagnostic diagnostic{
+        .message = message,
+        .source = item[u"source"_s].toString(),
+        // A string or a number.
+        .code = item[u"code"_s].toVariant().toString(),
+        .link = item[u"codeDescription"_s][u"href"_s].toString(),
+        .fixes = {},
+        .start = positionIn(buffer, range[u"start"_s]),
+        .end = positionIn(buffer, range[u"end"_s]),
+        .severity = item[u"severity"_s].toInteger(TextDocument::Diagnostic::Error),
+    };
+    for (const auto &action : item[u"codeActions"_s].toArray()) {
+        if (std::optional<TextDocument::Fix> fix{fixIn(buffer, uri, action)}) {
+            diagnostic.fixes.append(*std::move(fix));
+        }
+    }
+    return diagnostic;
+}
+
 QJsonObject protocolPosition(qsizetype line, qsizetype character)
 {
     return {{u"line"_s, line}, {u"character"_s, character}};
@@ -1645,24 +1694,20 @@ void LanguageServers::diagnosticsPublished(
     if (found == m_entries.end() || found->document == nullptr || (version >= 0 && version != found->version)) {
         return;
     }
-    found->diagnostics = list;
     TextDocument *const text{found->document->textDocument()};
     const TextBuffer &buffer{text->buffer()};
+    const QUrl &documentUri{found->uri};
     QList<TextDocument::Diagnostic> diagnostics;
     diagnostics.reserve(list.size());
-    std::ranges::transform(list, std::back_inserter(diagnostics), [&buffer](const QJsonValue &item) {
-        const QJsonValue range{item[u"range"_s]};
-        // clangd says a fix exists: how to make it.
-        QString message{item[u"message"_s].toString()};
-        if (message.endsWith(u" (fix available)"_s)) {
-            message.insert(message.size() - 1, u": ⌥↩"_s);
-        }
-        return TextDocument::Diagnostic{
-            .message = message,
-            .start = positionIn(buffer, range[u"start"_s]),
-            .end = positionIn(buffer, range[u"end"_s]),
-            .severity = item[u"severity"_s].toInteger(TextDocument::Diagnostic::Error),
-        };
+    std::ranges::transform(list, std::back_inserter(diagnostics), [&buffer, &documentUri](const QJsonValue &item) {
+        return diagnosticOf(buffer, documentUri, item);
+    });
+    // Kept to send back with a code action request, without their fixes.
+    found->diagnostics = {};
+    std::ranges::transform(list, std::back_inserter(found->diagnostics), [](const QJsonValue &item) {
+        QJsonObject diagnostic{item.toObject()};
+        diagnostic.remove(u"codeActions"_s);
+        return diagnostic;
     });
     text->setDiagnostics(std::move(diagnostics));
 }

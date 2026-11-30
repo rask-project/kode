@@ -14,6 +14,9 @@ Item {
 
     // The message under the pointer; empty: none.
     property string message
+    // Its linter and check ("clang-tidy: readability-…"), and the check's page.
+    property string check
+    property string link
     // Where the pointer is, in global coordinates, for placing it.
     property point point
     // Problems under the pointer: leaving one may come after entering the next.
@@ -23,9 +26,11 @@ Item {
 
     readonly property bool dark: Application.styleHints.colorScheme === Qt.ColorScheme.Dark
 
-    // The pointer rests on a problem with `text` at `globalPoint`.
-    function enter(text: string, globalPoint: point) {
-        tip.message = text;
+    // The pointer rests on `problem` (a diagnostic area) at `globalPoint`.
+    function enter(problem: var, globalPoint: point) {
+        tip.message = problem.message;
+        tip.check = [problem.source, problem.code].filter(part => part !== "").join(": ");
+        tip.link = problem.link;
         tip.point = globalPoint;
         tip.hovered += 1;
         hideTimer.stop();
@@ -104,15 +109,15 @@ Item {
         Rectangle {
             id: bubble
 
-            width: text.width + copyButton.width + 22
-            height: Math.max(text.implicitHeight, copyButton.height) + 10
+            width: Math.max(messageText.width, checkLabel.visible ? checkLabel.implicitWidth : 0) + copyButton.width + 22
+            height: Math.max(messageText.implicitHeight + (checkLabel.visible ? checkLabel.implicitHeight + 3 : 0), copyButton.height) + 10
             radius: 6
             color: tip.dark ? "#2c2c2e" : "#f6f6f6"
             border.width: 1
             border.color: tip.dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.12)
 
             TextEdit {
-                id: text
+                id: messageText
 
                 x: 8
                 y: 5
@@ -126,6 +131,39 @@ Item {
                 color: tip.dark ? Qt.rgba(1, 1, 1, 0.9) : Qt.rgba(0, 0, 0, 0.85)
                 selectionColor: Qt.alpha(SystemColors.controlAccent, 0.4)
                 selectedTextColor: color
+            }
+
+            // The check, a link to its page where the server gives one.
+            Text {
+                id: checkLabel
+
+                x: 8
+                y: messageText.y + messageText.implicitHeight + 3
+                visible: tip.check !== ""
+                text: tip.check
+                font.pixelSize: 11
+                font.underline: tip.link !== "" && checkHover.hovered
+                color: tip.link !== "" ? SystemColors.controlAccent : (tip.dark ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.5))
+
+                HoverHandler {
+                    id: checkHover
+
+                    enabled: tip.link !== ""
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                TapHandler {
+                    enabled: tip.link !== ""
+                    onTapped: Qt.openUrlExternally(tip.link)
+                }
+            }
+
+            // What the Copy button copies: the message and its check.
+            TextEdit {
+                id: clip
+
+                visible: false
+                text: tip.check === "" ? tip.message : tip.message + "\n" + tip.check
             }
 
             // Copies the whole message (a selection in it copies with ⌘C as usual).
@@ -160,9 +198,8 @@ Item {
                     id: copyTap
 
                     onTapped: {
-                        text.selectAll();
-                        text.copy();
-                        text.deselect();
+                        clip.selectAll();
+                        clip.copy();
                         tip.copied = true;
                         copiedTimer.restart();
                     }

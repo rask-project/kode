@@ -33,7 +33,13 @@ QJsonObject clientCapabilities()
         {QStringLiteral("textDocument"),
          QJsonObject{
              {QStringLiteral("synchronization"), QJsonObject{{QStringLiteral("dynamicRegistration"), false}}},
-             {QStringLiteral("publishDiagnostics"), QJsonObject{{QStringLiteral("versionSupport"), true}}},
+             {QStringLiteral("publishDiagnostics"),
+              QJsonObject{
+                  {QStringLiteral("versionSupport"), true},
+                  {QStringLiteral("codeDescriptionSupport"), true},
+                  // clangd's: each problem's fixes come with it.
+                  {QStringLiteral("codeActionsInline"), true},
+              }},
              {QStringLiteral("semanticTokens"),
               QJsonObject{
                   {QStringLiteral("requests"),

@@ -81,7 +81,13 @@ public:
         quint32 style{0U};
         friend bool operator==(const SemanticToken &, const SemanticToken &) = default;
     };
-    // A problem a language server found in characters [start, end); edits move it.
+    // A way a server offers to fix a problem: its changes to this document.
+    struct Fix {
+        QString title;
+        QList<Change> changes;
+    };
+    // A problem a language server found in characters [start, end); edits
+    // move it and its fixes.
     struct Diagnostic {
         // The protocol's severities.
         static constexpr qint64 Error{1};
@@ -90,6 +96,11 @@ public:
         static constexpr qint64 Hint{4};
 
         QString message;
+        // The linter (clang-tidy, shellcheck), its check and the check's page.
+        QString source;
+        QString code;
+        QString link;
+        QList<Fix> fixes;
         qsizetype start{0};
         qsizetype end{0};
         qint64 severity{Error};

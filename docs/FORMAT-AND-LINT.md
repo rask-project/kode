@@ -243,8 +243,9 @@ qmllint, bash-language-server shellcheck, rust-analyzer `cargo check`.
 
 - A diagnostic keeps its `source`, `code` and `codeDescription.href`
   (`clang-tidy`, `readability-braces-around-statements`; `shellcheck`,
-  `SC2086`). The help tag and the status bar's list show them; ⌥click on a
-  list item opens the check's page.
+  `SC2086`). The problem's tip shows them under the message, the check a
+  link to its page; the status bar's list shows the code. (A native menu
+  does not tell a ⌥click: the page opens from the tip.)
 - A finding with a fix is marked in the list.
 
 ### Its fixes
@@ -335,7 +336,7 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 | F2 — Custom formatters and the server's fallback | ✅ |
 | F3 — Format on save | ✅ |
 | F4 — Formatting on a host | ✅ |
-| F5 — Findings with their linter | ⬜ |
+| F5 — Findings with their linter | ✅ |
 | F6 — Apply Fixes… | ⬜ |
 | F7 — Server settings | ⬜ |
 | F8 — A second server for linting | ⬜ |
@@ -344,7 +345,7 @@ Each ends with something usable and tested; none depends on a later one.
 
 ### Left to do
 
-The stages not started: F5 (findings with their linter), F6 (Apply
+The stages not started: F6 (Apply
 Fixes…), F7 (server settings, only if needed), F8 (a second server for
 linting). And what the done ones left:
 
@@ -504,7 +505,23 @@ timeout, 3 MB through); a remote document formatted on the stand-in host by
 a stand-in formatter found on its PATH; a host without it falls back to the
 server or disables Format.
 
-### F5 — Findings with their linter
+### F5 — Findings with their linter ✅
+
+Done: `TextDocument::Diagnostic` keeps `source`, `code`, `link`
+(`codeDescription.href`) and `fixes` (`TextDocument::Fix`: a title and its
+changes to the document, moved by edits as the diagnostic is); the client
+asks for `codeDescriptionSupport` and clangd's `codeActionsInline`; a fix
+touching another file is not kept (F6 asks the server for those). The
+problem's tip shows "clang-tidy: readability-…" under the message, a link
+to the check's page, and Copy copies both; the status bar's list adds the
+code; `diagnosticList()` tells each one's `code`, `link` and `fixes`. The
+diagnostics kept to send back with a code action request lose their
+inline fixes. Test (`tst_lsp`, clangd): a `.clang-tidy` enabling
+`readability-braces-around-statements`: the finding is clang-tidy's, with
+its code, page and fix, the fix still right after an edit above it; the
+same file under a `.clang-tidy` turning it off has none.
+
+Planned:
 
 `source`, `code`, `codeDescription` kept with each diagnostic
 (`TextDocument`'s diagnostics gain them), shown in the help tag and the

@@ -2369,6 +2369,9 @@ void EditorView::appendDiagnostic(
                 {QStringLiteral("width"), rect.width()},
                 {QStringLiteral("height"), rect.height()},
                 {QStringLiteral("message"), diagnostic.message},
+                {QStringLiteral("source"), diagnostic.source},
+                {QStringLiteral("code"), diagnostic.code},
+                {QStringLiteral("link"), diagnostic.link},
             });
         }
     }

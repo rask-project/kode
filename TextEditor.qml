@@ -154,7 +154,7 @@ Flickable {
 
                 onHoveredChanged: {
                     if (hovered)
-                        diagnosticTip.enter(area.modelData.message, area.mapToGlobal(areaHover.point.position));
+                        diagnosticTip.enter(area.modelData, area.mapToGlobal(areaHover.point.position));
                     else
                         diagnosticTip.leave();
                 }

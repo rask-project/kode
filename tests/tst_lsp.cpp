@@ -412,6 +412,58 @@ void TestLsp::clangdFixesAnError()
     servers.remove(&document);
 }
 
+void TestLsp::clangdReportsAClangTidyCheck()
+{
+    const QStringList folders{
+        qEnvironmentVariable("PATH").split(u':') +
+        QStringList{QStringLiteral("/opt/homebrew/bin"), QStringLiteral("/usr/local/bin")}
+    };
+    if (QStandardPaths::findExecutable(QStringLiteral("clangd"), folders).isEmpty()) {
+        QSKIP("clangd is not installed");
+    }
+    const auto write{[](const QString &path, QByteArrayView bytes) {
+        QFile file{path};
+        return file.open(QIODevice::WriteOnly) && file.write(bytes.data(), bytes.size()) == bytes.size();
+    }};
+    const QByteArray source{"int f(int a)\n{\n    if (a)\n        return 1;\n    return 0;\n}\n"};
+    const QTemporaryDir on;
+    QVERIFY(write(on.filePath(u".clang-tidy"_s), "Checks: \"-*,readability-braces-around-statements\"\n"));
+    QVERIFY(write(on.filePath(u"main.cpp"_s), source));
+    const QTemporaryDir off;
+    QVERIFY(write(off.filePath(u".clang-tidy"_s), "Checks: \"-*\"\n"));
+    QVERIFY(write(off.filePath(u"main.cpp"_s), source));
+
+    kode::Document document;
+    QVERIFY(document.load(QUrl::fromLocalFile(on.filePath(u"main.cpp"_s))));
+    kode::Document unchecked;
+    QVERIFY(unchecked.load(QUrl::fromLocalFile(off.filePath(u"main.cpp"_s))));
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders(folders);
+    const QSignalSpy published{unchecked.textDocument(), &TextDocument::diagnosticsChanged};
+    servers.add(&document);
+    servers.add(&unchecked);
+    TextDocument *const text{document.textDocument()};
+    QTRY_VERIFY_WITH_TIMEOUT(text->warningCount() == 1, 30000);
+    const TextDocument::Diagnostic finding{text->diagnostics().first()};
+    QCOMPARE(finding.source, u"clang-tidy"_s);
+    QCOMPARE(finding.code, u"readability-braces-around-statements"_s);
+    QVERIFY(finding.link.contains(u"braces-around-statements"_s));
+    QCOMPARE(finding.fixes.size(), 1);
+
+    // An edit above it moves the fix with the text.
+    text->replace(0, 0, u"// moved\n"_s, false, {});
+    const QList<TextDocument::Change> changes{text->diagnostics().first().fixes.first().changes};
+    QCOMPARE(changes.size(), 2);
+    text->replaceEach(changes, {});
+    QCOMPARE(text->text(), u"// moved\nint f(int a)\n{\n    if (a) {\n        return 1;\n}\n    return 0;\n}\n"_s);
+
+    // The same file where .clang-tidy turns the check off: nothing to say.
+    QTRY_VERIFY_WITH_TIMEOUT(!published.isEmpty(), 30000);
+    QCOMPARE(unchecked.textDocument()->warningCount(), 0);
+    servers.remove(&document);
+    servers.remove(&unchecked);
+}
+
 // /etc/os-release as distributions ship it: by ID, else by ID_LIKE.
 void TestLsp::tellsAHostsDistribution()
 {

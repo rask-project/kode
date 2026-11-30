@@ -534,8 +534,11 @@ Guidance for AI agents working in this repository.
   - Diagnostics: a wave under each one's range on the rows laid out (one
     vertex-colored geometry node, `errorColor`… by severity), and
     `diagnosticAreas` (content coordinates) for `TextEditor.qml`'s
-    `DiagnosticTip` with the message (as Qt Creator's: it stays while the
-    pointer moves onto it; selectable text and a Copy button).
+    `DiagnosticTip` with the message and its linter's check, a link to the
+    check's page (as Qt Creator's: it stays while the pointer moves onto it;
+    selectable text and a Copy button). A diagnostic keeps its `source`,
+    `code`, `link` and clangd's inline fixes (`TextDocument::Fix`, moved by
+    edits; `codeActionsInline`).
   - Indent guides (`showIndentGuides`, as Neovim's indent-blankline): a
     1 px line per indentation level of each row in view (a blank line takes
     its neighbours' lesser indentation), the one of the indented block at

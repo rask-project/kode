@@ -200,6 +200,9 @@ QVariantList TextDocument::diagnosticList(qint32 limit) const
             {u"column"_s, diagnostic.start - m_buffer.lineStart(line)},
             {u"message"_s, message},
             {u"severity"_s, diagnostic.severity},
+            {u"code"_s, diagnostic.code},
+            {u"link"_s, diagnostic.link},
+            {u"fixes"_s, diagnostic.fixes.size()},
         });
     }
     return list;
@@ -417,6 +420,13 @@ void TextDocument::apply(qsizetype position, const QString &from, const QString 
     for (Diagnostic &diagnostic : m_diagnostics) {
         diagnostic.start = moved(diagnostic.start);
         diagnostic.end = moved(diagnostic.end);
+        for (Fix &fix : diagnostic.fixes) {
+            for (Change &change : fix.changes) {
+                const qsizetype end{moved(change.range.position + change.range.count)};
+                change.range.position = moved(change.range.position);
+                change.range.count = end - change.range.position;
+            }
+        }
     }
     emit replaced(position, from, to);
     emit textChanged();

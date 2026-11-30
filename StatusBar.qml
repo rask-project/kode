@@ -144,7 +144,7 @@ Item {
                 required property var modelData
 
                 // A native menu shows no SF Symbols: the severity in words.
-                text: qsTr("%1, line %2: %3").arg([qsTr("Error"), qsTr("Warning"), qsTr("Note"), qsTr("Hint")][Math.min(Math.max(modelData.severity, 1), 4) - 1]).arg(modelData.line + 1).arg(modelData.message)
+                text: qsTr("%1, line %2: %3").arg([qsTr("Error"), qsTr("Warning"), qsTr("Note"), qsTr("Hint")][Math.min(Math.max(modelData.severity, 1), 4) - 1]).arg(modelData.line + 1).arg(modelData.code === "" ? modelData.message : qsTr("%1 [%2]").arg(modelData.message).arg(modelData.code))
                 onTriggered: root.diagnosticChosen(modelData.position)
             }
 
