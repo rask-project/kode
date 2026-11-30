@@ -1032,6 +1032,37 @@ void TestRemote::listsFilesToFind()
     );
 }
 
+void TestRemote::listsManyFilesToFind()
+{
+    // Over a data frame's most (256 KB) of names: sent in several, none larger.
+    QTemporaryDir folder;
+    const QString name{QString{80, u'n'}};
+    constexpr qint32 count{4000};
+    for (qint32 index{0}; index < count; ++index) {
+        touchFile(folder.filePath(u"d%1/%2%3"_s.arg(index % 40).arg(name).arg(index)), "");
+    }
+    const auto connection{serving()};
+    std::optional<QByteArray> listed;
+    Connection *const link{connection.get()};
+    connection
+        ->request(u"search/files"_s, {{u"path"_s, folder.path()}}, [link, &listed](const Connection::Result &result) {
+            QVERIFY(result.has_value());
+            link->receive(
+                static_cast<quint32>(result->toObject().value(u"channel"_s).toInteger()),
+                [&listed, bytes = QByteArray{}](QByteArrayView piece, kode::remote::ChannelEnd end) mutable {
+                    if (end == kode::remote::ChannelEnd::More) {
+                        bytes.append(piece);
+                    } else {
+                        listed = bytes;
+                    }
+                }
+            );
+        });
+    QTRY_VERIFY_WITH_TIMEOUT(listed.has_value(), 20000);
+    QVERIFY(connection->state() != Connection::State::Closed);
+    QCOMPARE(QString::fromUtf8(*listed).split(u'\n', Qt::SkipEmptyParts).size(), count);
+}
+
 void TestRemote::makesTheSidebarsOperations()
 {
     QTemporaryDir folder;

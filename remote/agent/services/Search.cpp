@@ -45,7 +45,9 @@ public:
 
     std::expected<std::optional<std::string>, std::string> next(std::size_t limit) override
     {
-        std::string out;
+        // What the last call found past its limit first.
+        std::string out{std::move(m_rest)};
+        m_rest.clear();
         while (out.size() < limit && !m_stack.empty() && m_found < fileLimit) {
             const dirent *const entry{::readdir(m_stack.back().dir.get())};
             if (entry == nullptr) {
@@ -59,6 +61,11 @@ public:
         }
         if (out.empty()) {
             return std::nullopt;
+        }
+        // Never more than asked: a frame past maxDataSize breaks the stream.
+        if (out.size() > limit) {
+            m_rest = out.substr(limit);
+            out.resize(limit);
         }
         return out;
     }
@@ -101,6 +108,7 @@ private:
 
     std::vector<Level> m_stack;
     std::string m_root;
+    std::string m_rest;
     std::size_t m_found{0U};
     std::uint64_t m_hidden{0U};
 };

@@ -72,6 +72,7 @@ private slots:
     // search/files: the folder's files, .git, build, node_modules, hidden
     // ones and links to folders left out.
     void listsFilesToFind();
+    void listsManyFilesToFind();
     // fs/create, fs/rename, fs/copy (a folder with what it holds),
     // fs/remove, fs/trash (to ~/.Trash on macOS); a name taken refused.
     void makesTheSidebarsOperations();
