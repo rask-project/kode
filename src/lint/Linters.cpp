@@ -820,8 +820,10 @@ void Linters::startFile(const QString &root, const QString &file)
     }
     const QString name{QFileInfo{file}.fileName()};
     const auto plan{std::ranges::find_if(context.plans, [&context, &file, &name](const Plan &each) {
-        return outputOf(each.tool) == Output::ClangTidy ? context.database.contains(file)
-                                                        : matches(name, each.patterns);
+        if (outputOf(each.tool) == Output::ClangTidy) {
+            return context.database.contains(file) || (!context.database.isEmpty() && isHeader(name));
+        }
+        return matches(name, each.patterns);
     })};
     if (plan == context.plans.cend()) {
         return;

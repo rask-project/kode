@@ -87,6 +87,8 @@ inline constexpr std::array toolTable{
 [[nodiscard]] QStringList words(QLatin1StringView text, char separator);
 [[nodiscard]] bool under(const QString &file, const QString &folder);
 [[nodiscard]] bool matches(const QString &name, const QStringList &patterns);
+// A C or C++ header: linted alone with the flags clang-tidy infers from a source like it.
+[[nodiscard]] bool isHeader(const QString &name);
 // The fix's edits to one file, from the last: each applied to the text before it.
 [[nodiscard]] QString applied(QString text, QList<FileEdit> edits);
 // Where `at` is once `edits` (sorted, disjoint) are made.

@@ -8,6 +8,9 @@
 #include <QJsonObject>
 
 #include <algorithm>
+#include <array>
+
+using namespace Qt::StringLiterals;
 
 namespace kode::lint
 {
@@ -27,6 +30,14 @@ QStringList words(QLatin1StringView text, char separator)
 bool under(const QString &file, const QString &folder)
 {
     return !folder.isEmpty() && file.startsWith(folder + u'/');
+}
+
+bool isHeader(const QString &name)
+{
+    static constexpr std::array extensions{".h"_L1, ".hh"_L1, ".hpp"_L1, ".hxx"_L1, ".h++"_L1};
+    return std::ranges::any_of(extensions, [&name](QLatin1StringView extension) {
+        return name.endsWith(extension, Qt::CaseInsensitive);
+    });
 }
 
 bool matches(const QString &name, const QStringList &patterns)

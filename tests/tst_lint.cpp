@@ -514,6 +514,36 @@ void TestLint::lintsQmlAsItsBuildDoes()
     QCOMPARE(imports, 0);
 }
 
+void TestLint::lintsAHeaderAlone()
+{
+    // Not in the compilation database: clang-tidy infers its flags from a source like it.
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    QVERIFY(write(bin.filePath(u"clang-tidy"_s), standInClangTidy, true));
+    QVERIFY(QDir{project.path()}.mkdir(u".git"_s));
+    QVERIFY(write(project.filePath(u"common.h"_s), "int value;\n"));
+    QVERIFY(write(project.filePath(u"a.cpp"_s), "int a;\n"));
+    QVERIFY(write(project.filePath(u"notes.txt"_s), "int value;\n"));
+    const QString root{QFileInfo{project.path()}.canonicalFilePath()};
+    QVERIFY(write(
+        project.filePath(u"build/compile_commands.json"_s),
+        u"[{\"directory\": \"%1\", \"file\": \"a.cpp\", \"command\": \"c++ a.cpp\"}]"_s.arg(root).toUtf8()
+    ));
+    const QString header{root + u"/common.h"_s};
+
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    linters.setLintFiles(true);
+    QSignalSpy linted{&linters, &kode::lint::Linters::filesLinted};
+    linters.lintFile(root + u"/notes.txt"_s);
+    linters.lintFile(header);
+    QTRY_COMPARE_WITH_TIMEOUT(linted.count(), 1, 30000);
+    QCOMPARE(linted.first().first().toStringList(), QStringList{header});
+    QCOMPARE(linters.findings().size(), 1);
+    QCOMPARE(linters.findings().first().file, header);
+}
+
 void TestLint::lintsAFileAlone()
 {
     QTemporaryDir bin;
