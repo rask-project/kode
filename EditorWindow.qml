@@ -155,8 +155,8 @@ ApplicationWindow {
         };
     }
 
-    width: 900
-    height: 640
+    width: 1024
+    height: 768
     minimumWidth: 400
     minimumHeight: 240
     // Feeds the Window menu and the window switcher; the title bar shows none.
