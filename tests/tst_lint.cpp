@@ -159,6 +159,28 @@ void TestLint::readsQmllint()
     QCOMPARE(findings.at(1).severity, Finding::Error);
 }
 
+void TestLint::readsQmllintsDocumentEdits()
+{
+    Sources sources;
+    sources.set(u"/p/Main.qml"_s, "import QtQuick\r\nItem {\r\n    onX: x\r\n}\r\n");
+    // As qmllint 6.12 writes them: the edits under documentEdits, offsets counting the '\r's.
+    const QByteArray json{R"({"files": [{"filename": "/p/Main.qml", "warnings": [
+        {"id": "unqualified", "type": "warning", "message": "Unqualified access", "charOffset": 33, "length": 1,
+         "suggestions": [
+            {"documentEdits": [], "isAutoApplicable": false, "message": "no edit"},
+            {"documentEdits": [{"filename": "Main.qml", "location": {"charOffset": 33, "length": 0},
+                                "replacement": "root."}], "isAutoApplicable": true, "message": "qualify it"}]}
+    ]}]})"};
+    const QList<Finding> findings{kode::lint::qmllintFindings(json, sources)};
+    QCOMPARE(findings.size(), 1);
+    QCOMPARE(findings.first().start, 31);
+    QCOMPARE(findings.first().fix.size(), 1);
+    QCOMPARE(findings.first().fix.first().file, u"/p/Main.qml"_s);
+    QCOMPARE(findings.first().fix.first().start, 31);
+    QCOMPARE(findings.first().fix.first().count, 0);
+    QCOMPARE(findings.first().fix.first().text, u"root."_s);
+}
+
 void TestLint::readsRuff()
 {
     Sources sources;
@@ -625,6 +647,10 @@ void TestLint::formatsClangTidysFixes()
         open.textDocument()->text(),
         u"struct S {};\nS *g();\nvoid f()\n{\n    S const *const p{g()};\n    (void)p;\n}\n"_s
     );
+
+    // Without the project's .clang-format: left as clang-tidy wrote it.
+    QVERIFY(QFile::remove(project.filePath(u".clang-format"_s)));
+    QVERIFY(!formatters.formatFixed(open, {{.first = 4, .last = 4}}));
 }
 
 void TestLint::readsQmllintResponseFiles()

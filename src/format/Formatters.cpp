@@ -772,6 +772,13 @@ bool Formatters::formatFixed(Document &document, const QList<TextDocument::Lines
     if (ranges.isEmpty() || document.loading() || running || !url.isLocalFile() || custom(document).has_value()) {
         return false;
     }
+    // Only in a project with the formatter's configuration (clang-tidy formats by its style file).
+    const QString folder{QFileInfo{url.toLocalFile()}.absolutePath()};
+    const Language *const language{languageFor(document.textDocument()->syntax())};
+    const Tool *const tool{language != nullptr ? choose(*language, m_found, folder, localFiles()) : nullptr};
+    if (tool == nullptr || !nearestConfig(folder, tool->configs, localFiles()).has_value()) {
+        return false;
+    }
     std::optional<Run> run{fromTable(document, ranges)};
     if (!run) {
         return false;

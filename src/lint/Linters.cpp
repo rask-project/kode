@@ -1008,6 +1008,28 @@ void Linters::moveFindings(const QString &file, const QList<FileEdit> &edits)
     }
 }
 
+QList<TextDocument::Lines> Linters::linesIn(QStringView text, const QList<FileEdit> &made)
+{
+    QList<TextDocument::Lines> lines;
+    lines.reserve(made.size());
+    qsizetype shift{0};
+    qsizetype scanned{0};
+    qsizetype line{0};
+    const auto lineAt{[&text, &scanned, &line](qsizetype position) {
+        position = std::clamp(position, scanned, text.size());
+        line += text.sliced(scanned, position - scanned).count(u'\n');
+        scanned = position;
+        return line;
+    }};
+    for (const FileEdit &edit : made) {
+        const qsizetype start{edit.start + shift};
+        shift += edit.text.size() - edit.count;
+        const qsizetype first{lineAt(start)};
+        lines.append({.first = first, .last = lineAt(start + std::max<qsizetype>(edit.text.size() - 1, 0))});
+    }
+    return lines;
+}
+
 bool Linters::applyToFile(const QString &file, QList<FileEdit> edits, bool raw)
 {
     const auto expected{m_hashes.constFind(file)};
@@ -1046,13 +1068,16 @@ bool Linters::applyToFile(const QString &file, QList<FileEdit> edits, bool raw)
     if (qHash(source.text.toUtf8()) != *expected) {
         return false;
     }
-    const QString text{applied(source.text, std::move(edits))};
+    const QString text{applied(source.text, edits)};
     const std::optional<QByteArray> fixed{sourceBytes(text, source)};
     QSaveFile saved{file};
     if (!fixed || !saved.open(QIODevice::WriteOnly) || saved.write(*fixed) != fixed->size() || !saved.commit()) {
         return false;
     }
     m_hashes.insert(file, qHash(text.toUtf8()));
+    if (raw) {
+        emit fixedOnDisk(file, linesIn(text, edits));
+    }
     return true;
 }
 

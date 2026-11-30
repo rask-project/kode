@@ -25,6 +25,7 @@ private slots:
     void keepsTheMostRecentFirst();
     void numbersUntitledDocuments();
     void tellsWhetherAnyIsModified();
+    void formatsClangTidysFixesOnDisk();
     void goesBackAndForward();
     void visitingDropsWhatWasAhead();
     void forgetsClosedDocuments();

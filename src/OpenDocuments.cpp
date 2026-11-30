@@ -74,6 +74,13 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
     connect(&m_linters, &lint::Linters::fixedInDocument, this, [this](Document *document, const auto &lines) {
         m_formatters.formatFixed(*document, lines);
     });
+    connect(&m_linters, &lint::Linters::fixedOnDisk, this, &OpenDocuments::formatOnDisk);
+    connect(&m_formatters, &format::Formatters::formatted, this, [this](Document *document) {
+        if (std::ranges::any_of(m_formatting, [document](const Pointer &each) { return each.get() == document; })) {
+            document->save();
+        }
+    });
+    connect(&m_formatters, &format::Formatters::formatFailed, this, &OpenDocuments::doneFormatting);
     // The linter's findings shown in the documents of their files.
     connect(&m_linters, &lint::Linters::filesLinted, this, [this](const QStringList &files) {
         for (const Pointer &document : m_documents) {
@@ -388,6 +395,24 @@ QVariantList OpenDocuments::modifiedDocuments() const
         }
     }
     return toList(modified);
+}
+
+void OpenDocuments::formatOnDisk(const QString &file, const QList<TextDocument::Lines> &lines)
+{
+    Pointer document{std::make_unique<Document>().release()};
+    Document *const loaded{document.get()};
+    connect(loaded, &Document::saved, this, [this, loaded] { doneFormatting(loaded); });
+    connect(loaded, &Document::saveFailed, this, [this, loaded] { doneFormatting(loaded); });
+    m_formatting.push_back(std::move(document));
+    // A large file (read in the background) is left as written.
+    if (!loaded->load(QUrl::fromLocalFile(file)) || loaded->loading() || !m_formatters.formatFixed(*loaded, lines)) {
+        doneFormatting(loaded);
+    }
+}
+
+void OpenDocuments::doneFormatting(const Document *document)
+{
+    std::erase_if(m_formatting, [document](const Pointer &each) { return each.get() == document; });
 }
 
 } // namespace kode

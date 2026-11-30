@@ -416,6 +416,43 @@ QList<Finding> clangTidyFindings(QByteArrayView yaml, Sources &sources)
     return reader.finish();
 }
 
+namespace
+{
+
+// A qmllint warning's fix: its first suggestion that edits text, its
+// `documentEdits` (Qt 6.10 on), else the replacement it holds itself.
+QList<FileEdit> qmllintFix(const QJsonArray &suggestions, const QString &path, Sources &sources)
+{
+    const auto edit{[&path, &sources](const QJsonValue &place, const QJsonValue &from) {
+        const QString target{from[u"filename"_s].toString()};
+        const QString file{target.isEmpty() ? path : absoluteIn(QFileInfo{path}.path(), target)};
+        const qsizetype offset{place[u"charOffset"_s].toInteger()};
+        const qsizetype start{sources.fromCharacter(file, offset)};
+        return FileEdit{
+            .file = file,
+            .text = from[u"replacement"_s].toString(),
+            .start = start,
+            .count = sources.fromCharacter(file, offset + place[u"length"_s].toInteger()) - start,
+        };
+    }};
+    for (const auto &suggestion : suggestions) {
+        const QJsonArray edits = suggestion[u"documentEdits"_s].toArray();
+        if (!edits.isEmpty()) {
+            QList<FileEdit> fix;
+            std::ranges::transform(edits, std::back_inserter(fix), [&edit](const QJsonValue &each) {
+                return edit(each[u"location"_s], each);
+            });
+            return fix;
+        }
+        if (suggestion[u"replacement"_s].isString() && suggestion[u"charOffset"_s].isDouble()) {
+            return {edit(suggestion, suggestion)};
+        }
+    }
+    return {};
+}
+
+} // namespace
+
 QList<Finding> qmllintFindings(QByteArrayView json, Sources &sources)
 {
     QList<Finding> findings;
@@ -426,7 +463,7 @@ QList<Finding> qmllintFindings(QByteArrayView json, Sources &sources)
             const QString id{warning[u"id"_s].toString()};
             const qsizetype start{
                 warning[u"charOffset"_s].isDouble()
-                    ? warning[u"charOffset"_s].toInteger()
+                    ? sources.fromCharacter(path, warning[u"charOffset"_s].toInteger())
                     : sources.fromLineColumn(path, warning[u"line"_s].toInteger(1), warning[u"column"_s].toInteger(1))
             };
             Finding finding{
@@ -445,20 +482,7 @@ QList<Finding> qmllintFindings(QByteArrayView json, Sources &sources)
                 .end = start + warning[u"length"_s].toInteger(),
                 .severity = severityOf(warning[u"type"_s].toString()),
             };
-            // Its first suggestion that replaces text.
-            for (const auto &suggestion : warning[u"suggestions"_s].toArray()) {
-                if (!suggestion[u"replacement"_s].isString() || !suggestion[u"charOffset"_s].isDouble()) {
-                    continue;
-                }
-                const QString target{suggestion[u"filename"_s].toString()};
-                finding.fix.append({
-                    .file = target.isEmpty() ? path : absoluteIn(QFileInfo{path}.path(), target),
-                    .text = suggestion[u"replacement"_s].toString(),
-                    .start = suggestion[u"charOffset"_s].toInteger(),
-                    .count = suggestion[u"length"_s].toInteger(),
-                });
-                break;
-            }
+            finding.fix = qmllintFix(warning[u"suggestions"_s].toArray(), path, sources);
             findings.append(std::move(finding));
         }
     }

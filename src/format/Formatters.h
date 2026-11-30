@@ -91,8 +91,9 @@ public:
     // where the formatter takes no range); false when none were.
     Q_INVOKABLE bool formatEdited(kode::Document *document);
     // The lines a linter's fixes changed, as clang-tidy -fix formats them: by
-    // the table's formatter only (not the user's command, which takes the
-    // whole text, nor the server's); false when none runs.
+    // the table's formatter only, with its configuration in the project (not
+    // the user's command, which takes the whole text, nor the server's);
+    // false when none runs.
     bool formatFixed(Document &document, const QList<TextDocument::Lines> &ranges);
     // Preferences.formatOnSave's values.
     enum FormatOnSave : qint8 {

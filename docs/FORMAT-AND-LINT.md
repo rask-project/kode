@@ -303,10 +303,12 @@ which covered the code a finding pointed at):
   every check is `run-clang-tidy`'s: see Later.
 - Its exported fixes are raw text (misc-const-correctness inserts
   ` const` before the `*`: `S  const*const p`); `clang-tidy -fix` formats
-  them after. Kode does the same: the lines its fixes change in an open
-  document are formatted by the table's formatter (`Formatters::
-  formatFixed()`; not a custom command, which takes the whole text, nor
-  the server's).
+  them after, by the style file. Kode does the same: the lines its fixes
+  change are formatted by the table's formatter when the project has its
+  configuration (`.clang-format`; `Formatters::formatFixed()`; not a custom
+  command, which takes the whole text, nor the server's) — in an open
+  document, or in a file not open: loaded apart, formatted, saved
+  (`OpenDocuments::formatOnDisk()`; not a file of 2 MB or more).
 
 ## 5b. Linting the project
 
@@ -453,18 +455,19 @@ done as planned (see its section). And what the done ones left:
 - [x] F10: clang-tidy's fixes formatted where they are made in an open
   document (`tst_lint`'s `formatsClangTidysFixes`, the real clang-tidy and
   clang-format).
-- [ ] F10: clang-tidy's fixes in a file not open are written raw (the
-  formatter runs on a document); formatting them needs the file's text
-  formatted before it is written.
+- [x] F10: clang-tidy's fixes in a file not open formatted too, only with a
+  `.clang-format` (`tst_splits`' `formatsClangTidysFixesOnDisk`).
 - [x] F10: a file with CRLF line endings or a byte order mark is read as
   the editor shows it, fixed in its document or written back with its
   line ends (`readsLineEndsAndByteOrderMarks`, `fixesKeepLineEnds`).
 - [x] F10: a file in another encoding than UTF-8 is decoded as Document
   does (`codec::decodeFile()`), its byte offsets read in it, a fix written
   back in it (not made when the encoding cannot hold it).
-- [ ] F10: qmllint's suggestions as fixes: none came in the survey's
-  warnings; the parser takes a suggestion's `charOffset`/`replacement`
-  (to check against one that has them).
+- [x] F10: qmllint's suggestions as fixes: Qt 6.12's come as
+  `documentEdits` (qualifying an unqualified access with the parent's id,
+  `pragma ComponentBehavior: Bound`), read with the older
+  `charOffset`/`replacement` as a fallback; offsets count the `\r`s
+  (`readsQmllintsDocumentEdits`).
 - [x] Untitled documents are formatted once Save As names them, then
   saved again.
 

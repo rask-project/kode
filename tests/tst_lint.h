@@ -11,6 +11,7 @@ class TestLint : public QObject
 private slots:
     void readsClangTidysFixes();
     void readsQmllint();
+    void readsQmllintsDocumentEdits();
     void readsRuff();
     void readsEslint();
     void prefersTheProjectsEslint();

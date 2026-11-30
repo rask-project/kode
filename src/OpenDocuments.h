@@ -112,6 +112,9 @@ private:
     // The linter's findings for its file, while they match its text.
     void showFindings(Document *document) const;
     void lintOpened(Document *document);
+    // clang-tidy's fixes made in `file`, not open, formatted on `lines`.
+    void formatOnDisk(const QString &file, const QList<TextDocument::Lines> &lines);
+    void doneFormatting(const Document *document);
 
     struct DeleteLater {
         void operator()(QObject *object) const { object->deleteLater(); }
@@ -123,6 +126,8 @@ private:
 
     // Most recently shown first. std::vector: QList needs copyable elements.
     std::vector<Pointer> m_documents;
+    // Files not open whose fixed lines are formatted: loaded, formatted, saved, gone.
+    std::vector<Pointer> m_formatting;
     lsp::LanguageServers m_languageServers;
     format::Formatters m_formatters{m_languageServers};
     lint::Linters m_linters{m_languageServers};

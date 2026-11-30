@@ -4,9 +4,12 @@
 #include "OpenDocuments.h"
 #include "Splits.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 namespace
@@ -191,6 +194,50 @@ void TestSplits::tellsWhetherAnyIsModified()
     documents.close(second);
     QVERIFY(!documents.anyModified());
     QVERIFY(!changed.isEmpty());
+}
+
+void TestSplits::formatsClangTidysFixesOnDisk()
+{
+    const QString llvm{QStringLiteral("/opt/homebrew/opt/llvm/bin")};
+    if (!QFileInfo::exists(llvm + QStringLiteral("/clang-tidy")) ||
+        !QFileInfo::exists(llvm + QStringLiteral("/clang-format"))) {
+        QSKIP("no clang-tidy and clang-format");
+    }
+    QTemporaryDir project;
+    const auto write{[&project](const QString &name, const QByteArray &bytes) {
+        QDir{}.mkpath(QFileInfo{project.filePath(name)}.path());
+        QFile file{project.filePath(name)};
+        return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+    }};
+    QVERIFY(write(QStringLiteral(".clang-tidy"), "Checks: \"-*,misc-const-correctness\"\n"));
+    QVERIFY(write(QStringLiteral(".clang-format"), "BasedOnStyle: LLVM\nIndentWidth: 4\n"));
+    QVERIFY(
+        write(QStringLiteral("a.cpp"), "struct S {};\nS *g();\nvoid f()\n{\n    S *const p{g()};\n    (void)p;\n}\n")
+    );
+    QVERIFY(write(
+        QStringLiteral("build/compile_commands.json"),
+        QStringLiteral(R"([{"directory": "%1", "file": "a.cpp", "arguments": ["c++", "-std=c++17", "-c", "a.cpp"]}])")
+            .arg(project.path())
+            .toUtf8()
+    ));
+    kode::OpenDocuments documents;
+    documents.languageServers()->setSearchFolders({llvm});
+    kode::lint::Linters &linters{*documents.linters()};
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 60000);
+    QCOMPARE(linters.findings().size(), 1);
+    // a.cpp is not open: written raw, then its fixed line formatted and saved.
+    QCOMPARE(linters.apply({0}).made, 1);
+    const auto text{[&project] {
+        QFile file{project.filePath(QStringLiteral("a.cpp"))};
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+    }};
+    QTRY_COMPARE_WITH_TIMEOUT(
+        text(),
+        QByteArray{"struct S {};\nS *g();\nvoid f()\n{\n    S const *const p{g()};\n    (void)p;\n}\n"},
+        30000
+    );
+    QVERIFY(documents.documents().isEmpty());
 }
 
 void TestSplits::goesBackAndForward()
