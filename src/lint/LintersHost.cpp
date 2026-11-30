@@ -774,12 +774,17 @@ void Linters::applyOnHost(const QString &file, const QList<FileEdit> &edits)
             return;
         }
         const QString text{applied(source.text, edits)};
-        const QByteArray fixed{sourceBytes(text, source.format)};
+        const std::optional<QByteArray> fixed{sourceBytes(text, source)};
+        if (!fixed) {
+            self->m_notes.append(tr("%1 was not fixed: its encoding cannot hold the fix").arg(path));
+            emit self->progressChanged();
+            return;
+        }
         // Written over the version read, and only that one.
         remote::files::write(
             *link,
             path,
-            fixed,
+            *fixed,
             read->version,
             false,
             [self, file, path, hash = qHash(text.toUtf8())](auto written) {

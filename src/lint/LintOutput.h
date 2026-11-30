@@ -6,19 +6,25 @@
 #include <QList>
 #include <QString>
 
+#include <optional>
+
 namespace kode::lint
 {
 
-// A file's UTF-8 bytes as the editor shows them: '\n' line ends, no byte
-// order mark; `format` how they were (CrLf, ByteOrderMark), to write them back so.
+// A file's bytes as the editor shows them: decoded as Document does (UTF-8,
+// else the encoding detected: `encoding`), '\n' line ends, no byte order
+// mark; `format` how they were (CrLf, ByteOrderMark), to write them back so.
 struct SourceText {
     QString text;
+    // Empty: UTF-8.
+    QString encoding;
     quint64 format{0U};
 };
 inline constexpr quint64 CrLf{1U << 0U};
 inline constexpr quint64 ByteOrderMark{1U << 1U};
 [[nodiscard]] SourceText sourceText(QByteArrayView bytes);
-[[nodiscard]] QByteArray sourceBytes(const QString &text, quint64 format);
+// None: the text has a character its encoding cannot hold.
+[[nodiscard]] std::optional<QByteArray> sourceBytes(const QString &text, const SourceText &as);
 
 // `count` characters of `file` from `start` replaced by `text`.
 struct FileEdit {
@@ -86,6 +92,7 @@ private:
         // Where each line starts, in bytes and in characters.
         QList<qsizetype> byteLines;
         QList<qsizetype> charLines;
+        QString encoding;
         quint64 format{0U};
     };
     File &file(const QString &path);

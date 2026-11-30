@@ -442,8 +442,9 @@ linting). And what the done ones left:
 - [x] F10: a file with CRLF line endings or a byte order mark is read as
   the editor shows it, fixed in its document or written back with its
   line ends (`readsLineEndsAndByteOrderMarks`, `fixesKeepLineEnds`).
-- [ ] F10: a file in another encoding than UTF-8 (Latin-1…) is still left
-  as "changed since the analysis".
+- [x] F10: a file in another encoding than UTF-8 is decoded as Document
+  does (`codec::decodeFile()`), its byte offsets read in it, a fix written
+  back in it (not made when the encoding cannot hold it).
 - [ ] F10: qmllint's suggestions as fixes: none came in the survey's
   warnings; the parser takes a suggestion's `charOffset`/`replacement`
   (to check against one that has them).

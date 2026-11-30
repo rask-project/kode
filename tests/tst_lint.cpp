@@ -341,7 +341,17 @@ void TestLint::readsLineEndsAndByteOrderMarks()
     QCOMPARE(sources.fromByte(u"/p/a.cpp"_s, 15), 11);
     QCOMPARE(sources.hashes().value(u"/p/a.cpp"_s), qHash(QByteArray{"int a;\nint b;\n"}));
     const kode::lint::SourceText source{kode::lint::sourceText("\xEF\xBB\xBFint a;\r\n")};
-    QCOMPARE(kode::lint::sourceBytes(source.text, source.format), QByteArray{"\xEF\xBB\xBFint a;\r\n"});
+    QCOMPARE(kode::lint::sourceBytes(source.text, source), QByteArray{"\xEF\xBB\xBFint a;\r\n"});
+
+    // Not UTF-8: decoded as Document does, offsets in its bytes.
+    sources.set(u"/p/b.cpp"_s, "// caf\xE9\nint b;\n");
+    QCOMPARE(sources.text(u"/p/b.cpp"_s), u"// café\nint b;\n"_s);
+    QCOMPARE(sources.fromByte(u"/p/b.cpp"_s, 8), 8);
+    QCOMPARE(sources.fromByte(u"/p/b.cpp"_s, 12), 12);
+    const kode::lint::SourceText latin{kode::lint::sourceText("// caf\xE9\n")};
+    QVERIFY(!latin.encoding.isEmpty());
+    QCOMPARE(kode::lint::sourceBytes(u"// café!\n"_s, latin), QByteArray{"// caf\xE9!\n"});
+    QVERIFY(!kode::lint::sourceBytes(u"// ☕\n"_s, latin).has_value());
 }
 
 void TestLint::fixesKeepLineEnds()

@@ -997,9 +997,9 @@ bool Linters::applyToFile(const QString &file, QList<FileEdit> edits)
         return false;
     }
     const QString text{applied(source.text, std::move(edits))};
-    const QByteArray fixed{sourceBytes(text, source.format)};
+    const std::optional<QByteArray> fixed{sourceBytes(text, source)};
     QSaveFile saved{file};
-    if (!saved.open(QIODevice::WriteOnly) || saved.write(fixed) != fixed.size() || !saved.commit()) {
+    if (!fixed || !saved.open(QIODevice::WriteOnly) || saved.write(*fixed) != fixed->size() || !saved.commit()) {
         return false;
     }
     m_hashes.insert(file, qHash(text.toUtf8()));

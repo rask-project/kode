@@ -1,5 +1,7 @@
 #include "LintOutput.h"
 
+#include "TextCodec.h"
+
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -222,7 +224,12 @@ SourceText sourceText(QByteArrayView bytes)
         source.format |= ByteOrderMark;
         bytes = bytes.sliced(3);
     }
-    source.text = QString::fromUtf8(bytes);
+    if (codec::isUtf8Prefix(bytes)) {
+        source.text = QString::fromUtf8(bytes);
+    } else if (const auto decoded{codec::decodeFile(bytes.toByteArray())}) {
+        source.text = decoded->text;
+        source.encoding = decoded->format.encoding;
+    }
     if (source.text.contains(u"\r\n"_s)) {
         source.format |= CrLf;
         source.text.replace(u"\r\n"_s, u"\n"_s);
@@ -230,10 +237,14 @@ SourceText sourceText(QByteArrayView bytes)
     return source;
 }
 
-QByteArray sourceBytes(const QString &text, quint64 format)
+std::optional<QByteArray> sourceBytes(const QString &text, const SourceText &as)
 {
-    QByteArray bytes{(format & ByteOrderMark) != 0U ? QByteArray{"\xEF\xBB\xBF"} : QByteArray{}};
-    bytes.append((format & CrLf) != 0U ? QString{text}.replace(u'\n', u"\r\n"_s).toUtf8() : text.toUtf8());
+    const QString lines{(as.format & CrLf) != 0U ? QString{text}.replace(u'\n', u"\r\n"_s) : text};
+    if (!as.encoding.isEmpty()) {
+        return codec::encode(lines, codec::Format{.encoding = as.encoding, .byteOrderMark = {}});
+    }
+    QByteArray bytes{(as.format & ByteOrderMark) != 0U ? QByteArray{"\xEF\xBB\xBF"} : QByteArray{}};
+    bytes.append(lines.toUtf8());
     return bytes;
 }
 
@@ -242,6 +253,7 @@ void Sources::set(const QString &file, QByteArray bytes)
     File entry{.bytes = std::move(bytes), .text = {}, .byteLines = {0}, .charLines = {0}, .format = 0U};
     SourceText source{sourceText(entry.bytes)};
     entry.text = std::move(source.text);
+    entry.encoding = std::move(source.encoding);
     entry.format = source.format;
     for (qsizetype index{0}; index < entry.bytes.size(); ++index) {
         if (entry.bytes.at(index) == '\n') {
@@ -291,7 +303,11 @@ qsizetype Sources::fromByte(const QString &file, qsizetype offset)
         entry.bytes.at(offset) == '\n') {
         before.chop(1);
     }
-    return entry.charLines.value(line) + QString::fromUtf8(before).size();
+    const QString text{
+        entry.encoding.isEmpty() ? QString::fromUtf8(before)
+                                 : codec::decode(before.toByteArray(), entry.encoding).value_or(QString{})
+    };
+    return entry.charLines.value(line) + text.size();
 }
 
 qsizetype Sources::fromLineColumn(const QString &file, qsizetype line, qsizetype column)
