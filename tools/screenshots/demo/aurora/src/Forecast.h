@@ -13,8 +13,7 @@ class Forecast : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(QString station READ station WRITE setStation
-                   NOTIFY stationChanged)
+    Q_PROPERTY(QString station READ station WRITE setStation NOTIFY stationChanged)
     Q_PROPERTY(double trend READ trend NOTIFY updated)
     Q_PROPERTY(QVariantList hours READ hours NOTIFY updated)
 

@@ -32,6 +32,10 @@ modules.
   (<kbd>⌥↩</kbd>), completion, Go to Definition (<kbd>F2</kbd>,
   <kbd>⌘</kbd>-click), Switch Header/Source (<kbd>F4</kbd>) and semantic
   colors in Qt Creator's palette.
+- **Formatting and linting**: each language's formatter on <kbd>⌃⇧I</kbd>
+  or on save (clang-format, qmlformat, ruff, prettier, rustfmt, gofmt and
+  more), and **Analyze Project** (<kbd>⇧⌘B</kbd>) with clang-tidy, qmllint,
+  ruff, shellcheck and eslint, every fix chosen and applied in one undo step.
 - **Remote folders over SSH** (<kbd>⇧⌘K</kbd>): a folder on a Linux server or
   another Mac in the sidebar, its files and language servers on the host,
   Kode's agent installed there by itself.
@@ -69,6 +73,28 @@ or on <kbd>⌃Space</kbd>.
 ![A missing semicolon gets a wave; Option-Return inserts it](docs/images/quick-fix.gif)
 
 ![Completions for m_readings.la](docs/images/completion.png)
+
+### Formatting and linting
+
+<kbd>⌃⇧I</kbd> formats the document, or the selection, with its language's
+formatter, chosen by the project's configuration file (`.clang-format`,
+`pyproject.toml`, `.prettierrc`…); Settings ▸ Editor formats on save, only
+the lines you edited where the formatter allows. Your own command, or the
+language server, where none is found.
+
+![Control-Shift-I formats a careless line with the project's .clang-format](docs/images/format-document.gif)
+
+**Analyze Project** (<kbd>⇧⌘B</kbd>) runs each language's linter over the
+project — clang-tidy with the compilation database, qmllint with each
+module's options from the build, ruff, shellcheck, eslint — leaving out the
+build folders and git submodules. Its findings go to **Apply Fixes**, in the
+window's panel: grouped by check, each fix chosen or not, all applied in one
+undo step (clang-tidy's formatted as `clang-tidy -fix` does). Files are also
+linted as they open and save, their problems in the editor beside the
+language server's. Drag the panel's header to put it at the right or at the
+bottom; it works on remote folders too, with the host's tools.
+
+![Analyze Project: clang-tidy's and ruff's findings by check in Apply Fixes, at the bottom of the window](docs/images/apply-fixes.png)
 
 ### Remote folders
 
@@ -165,16 +191,22 @@ so does the theme's version.
 - **Appearance**: the appearance, the window's blur and opacity, and a
   transparent code area.
 - **Editor**: the font, the theme, wrapping, invisibles, indent guides,
-  indentation for new documents and re-indenting on save.
+  indentation for new documents, and re-indenting and formatting on save.
 - **Files**: hidden files, the sidebar's size and syncing it with the editor.
 - **Language Servers**: on or off, where to look for them, clangd's threads,
   your own servers, and each language's server found or how to install it.
+- **Formatters** and **Linters**: each language's tool found or how to
+  install it, your own commands, and linting files as they open and save.
 - **Remote**: the hosts, signing in with a key, where each host's language
   servers are, and which it has or how to install them there.
 
 ![The Appearance, Editor and Files sections of Settings](docs/images/settings.png)
 
 ![Settings, Language Servers](docs/images/settings-lsp.png)
+
+![Settings, Formatters: clang-format, qmlformat and ruff found](docs/images/settings-formatters.png)
+
+![Settings, Linters: clang-tidy, qmllint, ruff and shellcheck found, eslint with its install command](docs/images/settings-linters.png)
 
 ![Settings, Remote: a host's language servers, a missing one with its apt command](docs/images/settings-remote.png)
 
@@ -193,6 +225,9 @@ so does the theme's version.
 | <kbd>⌘L</kbd> | Go to line |
 | <kbd>F2</kbd> / <kbd>⌘</kbd>-click, <kbd>F4</kbd> | Go to definition, switch header/source |
 | <kbd>⌥↩</kbd> / <kbd>⌃Space</kbd> | Quick fix / completions |
+| <kbd>⌃⇧I</kbd> / <kbd>⇧⌘B</kbd> / <kbd>⌥⇧↩</kbd> | Format / analyze project / apply fixes |
+| <kbd>⌥⌘0</kbd> | Show or hide the panel |
+| <kbd>⌥⌘S</kbd> | Save all |
 | <kbd>⌃D</kbd>, <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd> | Add a caret |
 | <kbd>⌘U</kbd> / <kbd>⇧⌘U</kbd> | Select block / step back |
 | <kbd>⌘/</kbd> / <kbd>⌥⌘/</kbd> | Line / block comment |

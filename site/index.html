@@ -36,6 +36,11 @@ body_class: home
       <h3>Language servers</h3>
       <p>Problems as you type, quick fixes, completion, Go to Definition and semantic colors, from clangd, qmlls and the servers of 20 languages.</p>
     </a>
+    <a class="feature-card glass-card" href="{{ '/features/#formatting' | relative_url }}">
+      <img class="app-icon" src="{{ icons }}formatters.svg" alt="">
+      <h3>Formatting and linting</h3>
+      <p>Each language's formatter on ⌃⇧I or on save, and the project's linters — clang-tidy, qmllint, ruff, shellcheck, eslint — with their fixes chosen and applied at once.</p>
+    </a>
     <a class="feature-card glass-card" href="{{ '/features/#remote' | relative_url }}">
       <img class="app-icon" src="{{ icons }}remote.svg" alt="">
       <h3>Remote folders over SSH</h3>
@@ -106,6 +111,20 @@ body_class: home
 
   <div class="showcase is-flipped">
     <div class="showcase-text">
+      <p class="eyebrow">Formatting and linting</p>
+      <h2>Tidy as you save. Every fix in one place.</h2>
+      <p>Kode runs the formatter and the linters your project already uses, chosen by its own configuration files.</p>
+      <ul>
+        <li><strong><kbd>⌃⇧I</kbd> formats</strong> the document or the selection — clang-format, qmlformat, ruff, prettier, rustfmt, gofmt and more — or only the lines you edited, on save.</li>
+        <li><strong>Analyze Project (<kbd>⇧⌘B</kbd>)</strong> runs clang-tidy with the compilation database, qmllint with the build's options, ruff, shellcheck and eslint.</li>
+        <li><strong>Apply Fixes,</strong> in the window's panel: the fixes by check, chosen or not, applied in one undo step. On remote folders too.</li>
+      </ul>
+    </div>
+    {% include shot.html name="format-document.gif" w=660 h=380 alt="A carelessly typed line; Control-Shift-I formats it with the project's .clang-format" %}
+  </div>
+
+  <div class="showcase">
+    <div class="showcase-text">
       <p class="eyebrow">Navigation</p>
       <h2>Jump to a definition. Come back.</h2>
       <p><kbd>F2</kbd> or <kbd>⌘</kbd>-click goes to where a name is defined, in this file or another; <kbd>F4</kbd> switches between a header and its source. Each split remembers the places it went through, as Qt Creator does.</p>
@@ -117,7 +136,7 @@ body_class: home
     {% include shot.html name="navigation.gif" w=560 h=770 alt="Go to Line 75, Command over pressureSlope shows a link, Command-click opens its definition, then Reading.h; Back returns step by step and Forward goes again" %}
   </div>
 
-  <div class="showcase">
+  <div class="showcase is-flipped">
     <div class="showcase-text">
       <p class="eyebrow">Multiple carets</p>
       <h2>Type once. Change every one.</h2>
@@ -131,7 +150,7 @@ body_class: home
     {% include shot.html name="multiple-carets.gif" w=900 h=622 alt="Control-D selects readings and three more occurrences, typing samples renames them all, Escape leaves one caret" %}
   </div>
 
-  <div class="showcase is-flipped">
+  <div class="showcase">
     <div class="showcase-text">
       <p class="eyebrow">Code folding</p>
       <h2>Only the code you are reading.</h2>
@@ -144,7 +163,7 @@ body_class: home
     {% include shot.html name="code-folding.gif" w=900 h=622 alt="Option-Command-Left folds a for loop, Option-Command-Right unfolds it, then a click on the gutter's marker folds and unfolds the function" %}
   </div>
 
-  <div class="showcase">
+  <div class="showcase is-flipped">
     <div class="showcase-text">
       <p class="eyebrow">Select Block</p>
       <h2>Grow the selection by the code's shape.</h2>
@@ -157,7 +176,7 @@ body_class: home
     {% include shot.html name="select-block.gif" w=900 h=622 alt="Command-U selects the body of a for loop, then the loop, the function body and the function, and Shift-Command-U steps back" %}
   </div>
 
-  <div class="showcase is-flipped">
+  <div class="showcase">
     <div class="showcase-text">
       <p class="eyebrow">The sidebar</p>
       <h2>Your project, the Finder's way.</h2>
@@ -171,7 +190,7 @@ body_class: home
     {% include shot.html name="sidebar.png" w=1200 h=1104 alt="The sidebar's right-click menu on Forecast.h: New File, New Folder, Open, Rename, Duplicate, Move to Trash, Cut, Copy, Paste, Copy Path, Reveal in Finder, Collapse All" %}
   </div>
 
-  <div class="showcase">
+  <div class="showcase is-flipped">
     <div class="showcase-text">
       <p class="eyebrow">Remote folders</p>
       <h2>A server's folder, in your Mac's window.</h2>
@@ -188,7 +207,7 @@ body_class: home
 </section>
 
 <section class="section container" id="qml">
-  <div class="showcase is-flipped qml-showcase">
+  <div class="showcase qml-showcase">
     <div class="showcase-text">
       <p class="eyebrow">Under the hood</p>
       <h2>QML outside. C++ where it counts.</h2>

@@ -13,6 +13,10 @@
 #   launch                   start the copy on the demo project (window at
 #                            60,90, 1560×880 pt)
 #   stop                     quit the copy, the backdrop and the HUD
+#   demo-build [BUILD_DIR]   configure and build the demo project in its
+#                            build/ (compile_commands.json and qmllint's
+#                            options for Analyze Project), with the Qt of
+#                            BUILD_DIR's cache
 #
 #   wallpaper                capture the desktop wallpaper (no windows, no
 #                            icons) to $DIR/wallpaper.png
@@ -235,6 +239,17 @@ cmd_setup() {
     echo "Ready in $DIR. Next: $0 launch"
 }
 
+cmd_demo_build() {
+    local build_dir=${1:-$ROOT/build/Qt_6_12_0_for_macOS_Debug}
+    local prefix
+    prefix=$(sed -n 's/^CMAKE_PREFIX_PATH:[A-Z]*=//p' "$build_dir/CMakeCache.txt")
+    [[ -n $prefix ]] || die "no CMAKE_PREFIX_PATH in $build_dir/CMakeCache.txt"
+    cmake -S "$PROJECT" -B "$PROJECT/build" -G Ninja -DCMAKE_PREFIX_PATH="$prefix" \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+    cmake --build "$PROJECT/build" >/dev/null
+    echo "Built in $PROJECT/build"
+}
+
 # The project in the sidebar, the C++ source beside the QML view.
 cmd_session() {
     [[ -z $(pid_of app || true) ]] || die "stop the app first (it saves its session on quit)"
@@ -439,6 +454,7 @@ session) cmd_session "$@" ;;
 ssh-config) write_demo_ssh ;;
 launch) cmd_launch ;;
 stop) cmd_stop ;;
+demo-build) cmd_demo_build "$@" ;;
 backdrop) cmd_backdrop "$@" ;;
 wallpaper) cmd_wallpaper ;;
 hud) cmd_hud "$@" ;;

@@ -10,7 +10,7 @@ namespace aurora
 namespace
 {
 
-constexpr qsizetype window{12};    // readings in the trend
+constexpr qsizetype window{12}; // readings in the trend
 constexpr qsizetype hoursAhead{6};
 
 // Least-squares slope of the pressure, in hPa per reading.
@@ -83,8 +83,7 @@ void Forecast::recompute()
         next.time = last.time.addSecs(hour * 3600);
         // Falling pressure: cooler and windier.
         next.temperature += m_trend * 0.8 * hour;
-        next.windSpeed = std::max(0.0, last.windSpeed
-                                           - m_trend * 1.5 * hour);
+        next.windSpeed = std::max(0.0, last.windSpeed - m_trend * 1.5 * hour);
         m_hours.append(next);
     }
     emit updated();

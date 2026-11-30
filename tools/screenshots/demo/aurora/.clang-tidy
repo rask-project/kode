@@ -1,0 +1,9 @@
+Checks: >
+  -*,
+  bugprone-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  performance-*,
+  readability-braces-around-statements,
+  readability-implicit-bool-conversion,
+  misc-const-correctness
