@@ -432,8 +432,10 @@ linting). And what the done ones left:
   qmlls and taplo were).
 - [ ] F6: Apply Fixes… tried by hand in the app (the sheet's QML has no
   automated test).
-- [ ] F6: a fix in another file (a header) — made through `applyEdit()`,
-  not tested — and a host's document through the stand-in host.
+- [x] F6: a fix in another file, not open: opened and edited through
+  `applyEdit()` (`fixesAskedOfAServer`).
+- [ ] F6: a host's document's server fixes through the stand-in host (its
+  linter's are: `lintsAHostsProject`).
 - [x] F6: a quick fix that is a server `command` is listed; it runs alone
   (its arguments are for the text as it is: with other fixes chosen it
   waits for the next pass), its edit coming back as `workspace/applyEdit`.

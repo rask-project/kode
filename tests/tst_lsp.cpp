@@ -719,7 +719,7 @@ while True:
     elif method == "textDocument/codeAction":
         uri = message["params"]["textDocument"]["uri"]
         send({"jsonrpc": "2.0", "id": message["id"], "result": [
-            {"title": "Say done", "kind": "quickfix", "diagnostics": [problem], "edit": {"changes": {uri: [{"range": span(0, 0, 4), "newText": "done"}]}}},
+            {"title": "Say done", "kind": "quickfix", "diagnostics": [problem], "edit": {"changes": {uri: [{"range": span(0, 0, 4), "newText": "done"}], uri.rsplit("/", 1)[0] + "/header.txt": [{"range": span(0, 0, 0), "newText": "// done\n"}]}}},
             {"title": "Say two", "kind": "quickfix", "diagnostics": [other], "command": {"title": "Say two", "command": "sayTwo", "arguments": [uri]}},
             {"title": "Fix all", "kind": "source.fixAll", "edit": {"changes": {uri: [{"range": span(1, 0, 5), "newText": "now"}]}}},
             {"title": "Run it", "command": "run"},
@@ -738,6 +738,12 @@ while True:
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("todo one\nlater\n");
     file.close();
+    // The other file the first fix changes, not open: opened to be edited.
+    QFile other{folder.filePath(u"header.txt"_s)};
+    QVERIFY(other.open(QIODevice::WriteOnly));
+    other.write("int a;\n");
+    other.close();
+    kode::Document header;
 
     kode::lsp::LanguageServers servers;
     servers.setCustomServers({QVariantMap{
@@ -745,6 +751,9 @@ while True:
         {u"command"_s, python + u" "_s + server},
         {u"languageId"_s, u"plaintext"_s},
     }});
+    servers.setOpener([&header](const QUrl &url) {
+        return url.fileName() == u"header.txt"_s && header.load(url) ? &header : nullptr;
+    });
     kode::Document document;
     QVERIFY(document.load(QUrl::fromLocalFile(path)));
     document.textDocument()->setSyntax(u"Dockerfile"_s);
@@ -770,6 +779,8 @@ while True:
     QCOMPARE(fixes.overlapping(), 1);
     fixes.apply();
     QCOMPARE(text->text(), u"done one\nnow\n"_s);
+    QTRY_COMPARE_WITH_TIMEOUT(header.textDocument()->text(), u"// done\nint a;\n"_s, 10000);
+    QVERIFY(header.textDocument()->modified());
     QVERIFY(text->undo().has_value());
     QCOMPARE(text->text(), u"todo one\nlater\n"_s);
 
