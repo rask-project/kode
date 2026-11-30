@@ -6,6 +6,81 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.4.0</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.4.0</link>
+      <sparkle:version>1.4.0.1000</sparkle:version>
+      <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 30 Nov 2026 23:49:05 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Formatting and linting: each language's formatter on ⌃⇧I or on save, the
+project's linters over every file with their fixes in one place, and a
+panel and a status bar for the window.
+
+## Formatting
+
+- **Edit ▸ Format Document / Format Selection (⌃⇧I)** runs the language's
+  formatter: clang-format, qmlformat, ruff or black, prettier or biome,
+  swift-format, shfmt, stylua, taplo, gersemi, rustfmt, gofmt, terraform,
+  google-java-format and ktfmt. Where a language has two, the one whose
+  configuration file is nearest the document wins.
+- **Format on save** (Settings ▸ Editor): only the lines you edited, or the
+  whole document, as each formatter allows.
+- **Your own formatter** for a language, and the language server's
+  formatting where no formatter is found.
+- One undo step, the caret kept on its text.
+
+## Linting
+
+- **Edit ▸ Analyze Project… (⇧⌘B)** runs each language's linter over the
+  project: clang-tidy (with the compilation database), qmllint (with each
+  module's options from the build, as `all_qmllint`), ruff, shellcheck and
+  eslint (the project's own first). The build folders and git submodules
+  are left out.
+- **Files linted as they open and save**: their problems in the editor
+  beside the language server's, fixed with Quick Fix (⌥↩).
+- **Your own linter** for a language (compiler-style output).
+- Settings ▸ Formatters and Settings ▸ Linters: each tool found, or the
+  command to install it.
+
+## Apply Fixes
+
+- **Edit ▸ Apply Fixes… (⌥⇧↩)**: the fixes of a file or of the whole
+  project, grouped by check, each chosen or not, applied in one undo step.
+  clang-tidy's fixes are formatted with the project's `.clang-format`, as
+  `clang-tidy -fix` does, in files not open too.
+
+## The panel and the status bar
+
+- Apply Fixes lives in **a panel** at the window's right or at the bottom:
+  drag its header to move it. Where it is and its size are kept for every
+  window and launch; ⌥⌘0 shows and hides it.
+- **The window's status bar**: the language server and what it is busy
+  with, and, with the panel at the bottom, the panel's pages.
+
+## On hosts
+
+- Formatting, Analyze Project and linting on open and save work on remote
+  folders too, with the tools found on the host. Settings ▸ Remote lists
+  them, a missing one with its install command for that host's
+  distribution.
+
+## Also
+
+- **File ▸ Save All (⌥⌘S).**
+- Settings, sheets and long menus are made when opened and gone when
+  closed, and a large file's line index takes less memory.
+- A new window opens at 1024×768.
+
+## Fixes
+
+- The agent on a host could crash when a process exited with its output
+  already sent.
+- A large file listing from a host could break the connection.
+- A fix that edits a file not open waits for its text before editing it.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.4.0/Kode-1.4.0-arm64.zip" length="45912896" type="application/octet-stream" sparkle:edSignature="wsh8G8pCyBzPQ75i1kojcSaj15ZPNCeohIUV49kpFyxx3sUwR0Oh48zNUiMvm+UNsUIN5p3RoY27IXuYw3IGBA=="/>
+    </item>
+    <item>
       <title>Kode 1.3.1</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.3.1</link>
       <sparkle:version>1.3.1.1000</sparkle:version>
