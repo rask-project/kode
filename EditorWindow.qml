@@ -390,6 +390,14 @@ ApplicationWindow {
             const file = selectedFile;
             root.startSaving(document, () => {
                 RecentDocuments.add(file);
+                // Named now, its formatter known: formatted (all of it is new) and saved again.
+                if (Preferences.formatOnSave !== Formatters.Off && OpenDocuments.formatters.prepareSave(document, Formatters.WholeDocument)) {
+                    root.formattingSaves.push({
+                        document: document,
+                        then: then
+                    });
+                    return;
+                }
                 if (then)
                     then();
             });
