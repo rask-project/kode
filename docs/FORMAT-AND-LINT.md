@@ -430,8 +430,10 @@ done as planned (see its section). And what the done ones left:
 
 - [x] F2: a test of a language server's formatting dropped after an edit
   (`tst_format`'s `serverFormattingDroppedAfterAnEdit`, a stand-in server).
-- [ ] F3: Format on save tried by hand in the app (`EditorWindow.qml`'s
-  wait for `savable()` has no automated test).
+- [x] F3: Format on save tried by hand in the app (Edited Lines, a
+  project with a `.clang-format`: a line typed badly formatted, ⌘S, the
+  file on disk formatted on that line only; `EditorWindow.qml`'s wait for
+  `savable()` has no automated test).
 - [x] F3: a language server's answer that comes after the 2 s is dropped
   (`saveDropsALateServerAnswer`).
 - [ ] F4: formatting on a real host (`worksOnARealHost` covers servers,
