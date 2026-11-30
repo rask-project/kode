@@ -335,6 +335,7 @@ ApplicationWindow {
     ConnectToServer {
         id: connectToServer
 
+        behind: content
         window: root
     }
 

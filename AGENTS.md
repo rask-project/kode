@@ -148,6 +148,12 @@ Guidance for AI agents working in this repository.
   a click opens one in the window, one on a host connecting first (its row
   busy with the host's status) and added to Settings > Remote; × (on hover)
   takes one off the list (`RecentDocuments.remove()`), without asking.
+- `Sheet.qml` — the frame of every dialog drawn in QML (Apply Fixes,
+  Connect to Server; new ones too): near the top, centered, as wide as the
+  window allows up to `maximumWidth`, over a blur of the window's content
+  (`behind`) as ⌘K's; its lists as tall as their rows up to `roomHeight`,
+  then scrolled (`OverlayScrollBar`); buttons at the bottom right, Cancel
+  then the default one.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its

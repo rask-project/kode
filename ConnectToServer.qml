@@ -16,7 +16,7 @@ import Kode
 // where it stands, and once online its files (RemoteFolder) under a path
 // bar: a double click (or Return) enters a folder or opens a file in
 // `window`; Open Folder makes the folder in view the window's.
-Popup {
+Sheet {
     id: root
 
     property EditorWindow window: null
@@ -73,14 +73,7 @@ Popup {
         required property url fileUrl
     }
 
-    parent: Overlay.overlay
-    x: Math.round((parent.width - width) / 2)
-    y: Math.round(parent.height * 0.12)
-    width: 560
-    padding: 20
-    modal: true
-    focus: true
-    closePolicy: Popup.CloseOnEscape
+    maximumWidth: 640
     onOpened: {
         root.configuredHosts = Hosts.configuredHosts();
         const online = Preferences.remoteHosts.find(name => Hosts.host(name).state === Host.Online);
@@ -89,14 +82,6 @@ Popup {
         // The one online, else the last one used, else the first.
         hostField.currentIndex = Math.max(0, root.hosts.indexOf(root.host?.destination ?? ""));
         hostField.forceActiveFocus();
-    }
-
-    // As a sheet: the window's color, rounded, a hairline around.
-    background: Rectangle {
-        radius: 12
-        color: Appearance.dark ? "#2b2b2b" : "#ececec"
-        border.width: 1
-        border.color: Qt.alpha(SystemColors.label, 0.14)
     }
 
     RemoteFolder {
@@ -255,22 +240,17 @@ Popup {
             }
         }
 
-        // Before a host is online: the servers to choose from, framed as the
-        // folder's list will be. A click picks one, a double click connects.
-        Rectangle {
+        // Before a host is online: the servers to choose from, as tall as
+        // they are up to the window's room. A click picks one, a double click connects.
+        Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 300
+            Layout.preferredHeight: Math.max(60, Math.min(servers.contentHeight, root.roomHeight - 150))
             visible: !root.online
-            radius: 6
-            color: Appearance.dark ? "#1e1e1e" : "#ffffff"
-            border.width: 1
-            border.color: Qt.alpha(SystemColors.label, 0.12)
 
             ListView {
                 id: servers
 
                 anchors.fill: parent
-                anchors.margins: 5
                 clip: true
                 model: root.hosts
                 boundsBehavior: Flickable.StopAtBounds
@@ -360,21 +340,16 @@ Popup {
             }
         }
 
-        // The folder's entries, framed as an open panel's list.
-        Rectangle {
+        // The folder's entries, as tall as they are up to the window's room.
+        Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 300
+            Layout.preferredHeight: Math.max(60, Math.min(entries.contentHeight, root.roomHeight - 190))
             visible: root.online
-            radius: 6
-            color: Appearance.dark ? "#1e1e1e" : "#ffffff"
-            border.width: 1
-            border.color: Qt.alpha(SystemColors.label, 0.12)
 
             ListView {
                 id: entries
 
                 anchors.fill: parent
-                anchors.margins: 5
                 clip: true
                 focus: true
                 model: folderModel
@@ -448,7 +423,6 @@ Popup {
         // As macOS orders them: Cancel, then the default button last.
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
             spacing: 8
 
             Item {

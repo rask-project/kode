@@ -91,6 +91,7 @@ qt_add_qml_module(kode
     QML_FILES
         ConnectToServer.qml
         ApplyFixes.qml
+        Sheet.qml
         DiagnosticTip.qml
         DividerHandle.qml
         DocumentSwitcher.qml
