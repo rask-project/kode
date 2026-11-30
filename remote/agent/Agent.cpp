@@ -10,7 +10,7 @@
 #include <sys/socket.h>
 #include <sys/utsname.h>
 #include <unistd.h>
-#if defined(__APPLE__)
+#ifdef __APPLE__
 #include <sys/random.h>
 #endif
 
@@ -422,12 +422,12 @@ void Agent::handle(Session &session, const Frame &frame)
 void Agent::handleMessage(Session &session, std::string_view payload)
 {
     const json::Doc doc{json::parse(payload)};
-    yyjson_val *const root{doc ? yyjson_doc_get_root(doc.get()) : nullptr};
+    yyjson_val const *const root{doc ? yyjson_doc_get_root(doc.get()) : nullptr};
     if (!yyjson_is_obj(root)) {
         Reply{"null", sender(session.key())}.error(error::parseError, "The message is not a JSON object.");
         return;
     }
-    yyjson_val *const id{yyjson_obj_get(root, "id")};
+    yyjson_val const *const id{yyjson_obj_get(root, "id")};
     const std::optional<std::string_view> method{json::string(root, "method")};
     // An answer to a request of ours: the agent sends none yet.
     if (!method) {

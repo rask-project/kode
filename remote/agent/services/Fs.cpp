@@ -38,7 +38,7 @@ using Dir = std::unique_ptr<DIR, DirDeleter>;
 
 timespec modifiedOf(const struct stat &info) noexcept
 {
-#if defined(__APPLE__)
+#ifdef __APPLE__
     return info.st_mtimespec;
 #else
     return info.st_mtim;
@@ -108,7 +108,7 @@ void addTarget(yyjson_mut_doc *doc, yyjson_mut_val *object, const std::string &p
     );
 }
 
-std::optional<std::string> pathParam(yyjson_val *params, Reply &reply)
+std::optional<std::string> pathParam(yyjson_val const *params, Reply &reply)
 {
     const std::optional<std::string_view> path{json::string(params, "path")};
     if (!path || !path->starts_with('/')) {
@@ -162,9 +162,9 @@ struct Expected {
     std::int64_t nanoseconds{0};
 };
 
-std::optional<Expected> expectedOf(yyjson_val *params)
+std::optional<Expected> expectedOf(yyjson_val const *params)
 {
-    yyjson_val *const expect{yyjson_obj_get(params, "expect")};
+    yyjson_val const *const expect{yyjson_obj_get(params, "expect")};
     if (!yyjson_is_obj(expect)) {
         return std::nullopt;
     }
@@ -385,7 +385,7 @@ private:
     gid_t m_group{0};
 };
 
-std::optional<std::string> pathParam(yyjson_val *params, const char *key, Reply &reply)
+std::optional<std::string> pathParam(yyjson_val const *params, const char *key, Reply &reply)
 {
     const std::optional<std::string_view> path{json::string(params, key)};
     if (!path || !path->starts_with('/')) {
@@ -665,7 +665,7 @@ void Fs::trash(yyjson_val *params, Reply reply)
         return;
     }
     const std::string name{path->substr(path->rfind('/') + 1U)};
-#if defined(__APPLE__)
+#ifdef __APPLE__
     const std::string files{std::string{home} + "/.Trash"};
     const std::string info;
 #else
@@ -748,7 +748,7 @@ void Fs::handle(
 
 void Fs::stat(yyjson_val *params, Reply reply)
 {
-    yyjson_val *const paths{yyjson_obj_get(params, "paths")};
+    yyjson_val const *const paths{yyjson_obj_get(params, "paths")};
     if (!yyjson_is_arr(paths)) {
         reply.error(error::invalidParams, "paths: a list of paths is expected.");
         return;
@@ -757,7 +757,7 @@ void Fs::stat(yyjson_val *params, Reply reply)
     yyjson_mut_val *const entries{yyjson_mut_arr(doc)};
     std::size_t index{0U};
     std::size_t count{0U};
-    yyjson_val *value{nullptr};
+    yyjson_val const *value{nullptr};
     yyjson_arr_foreach(paths, index, count, value)
     {
         yyjson_mut_val *const entry{yyjson_mut_arr_add_obj(doc, entries)};

@@ -795,7 +795,8 @@ Qt Creator opens the project directly with the matching kit.
   with a custom deleter. Qt Quick scene-graph nodes (`updatePaintNode`) are
   the one ownership hand-off: create them with `std::make_unique` and pass
   `release()` to the parent node, which owns them.
-- **Exceptions are forbidden** — no `throw`, `try` or `catch` anywhere.
+- **Exceptions are forbidden** — no `throw`, `try` or `catch` anywhere; Kode
+  is built with `-fno-exceptions`, as Qt itself (errors are returned).
 - **Error handling:** fallible operations return `std::expected<T, E>` with a
   concrete error type (or `bool`/`std::optional` when there is nothing to
   report).
@@ -901,6 +902,8 @@ Qt Creator opens the project directly with the matching kit.
     functions under it (extract helpers, table-drive, early-return).
   - `misc-no-recursion` — no recursion; rewrite iteratively with an explicit
     stack.
+  - `misc-const-correctness` — also a pointer's pointee: written as its fix
+    writes it, `Type const *const name` (the pointee, then the pointer).
   - `cppcoreguidelines-avoid-do-while` — no `do { … } while (…)`.
   - `readability-implicit-bool-conversion`, `misc-const-correctness`,
     `cppcoreguidelines-init-variables`.

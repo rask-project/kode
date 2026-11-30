@@ -375,7 +375,7 @@ QVariant FileTree::data(const QModelIndex &index, qint32 role) const
 
 remote::Connection *FileTree::connection()
 {
-    remote::Host *const host{m_remote.host()};
+    remote::Host const *const host{m_remote.host()};
     remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
     if (connection == nullptr) {
         emit errorOccurred(tr("The host is not connected."));

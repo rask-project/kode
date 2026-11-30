@@ -76,7 +76,13 @@ constexpr std::array kinds{
 };
 
 // QmlCategory kinds keep their category above the Kind's bits.
-constexpr qint32 categoryShift{8};
+constexpr quint32 categoryShift{8U};
+constexpr quint32 kindMask{0xffU};
+
+constexpr quint32 packed(qint32 kind, qint32 category)
+{
+    return (static_cast<quint32>(kind) & kindMask) | (static_cast<quint32>(category) << categoryShift);
+}
 
 quint32 bit(const QStringList &modifiers, QLatin1StringView name)
 {
@@ -103,22 +109,22 @@ SemanticLegend::SemanticLegend(const QStringList &types, const QStringList &modi
     for (const QString &type : types) {
         // qmlls's "list" (of list<T>): a keyword.
         if (qml && type == u"decorator"_s) {
-            m_kinds.append(QmlCategory | (semantic::Keyword << categoryShift));
+            m_kinds.append(packed(QmlCategory, semantic::Keyword));
             continue;
         }
         const auto found{std::ranges::find(kinds, type, &Named::name)};
         if (found == kinds.cend()) {
-            m_kinds.append(Other);
+            m_kinds.append(packed(Other, 0));
             continue;
         }
         // In QML as Qt Creator shows it: types as QML types, parameters and
         // methods plain (variables and properties refined by their text).
         if (qml && found->kind == TypeLike) {
-            m_kinds.append(QmlCategory | (semantic::QmlTypeId << categoryShift));
+            m_kinds.append(packed(QmlCategory, semantic::QmlTypeId));
         } else if (qml && (found->kind == Parameter || found->kind == Function)) {
-            m_kinds.append(QmlCategory | (semantic::Plain << categoryShift));
+            m_kinds.append(packed(QmlCategory, semantic::Plain));
         } else {
-            m_kinds.append(found->kind | (found->category << categoryShift));
+            m_kinds.append(packed(found->kind, found->category));
         }
     }
 }
@@ -128,13 +134,13 @@ std::optional<quint32> SemanticLegend::style(quint32 type, quint32 modifiers) co
     if (type >= static_cast<quint32>(m_kinds.size())) {
         return std::nullopt;
     }
-    const qint32 entry{m_kinds.at(type)};
-    const auto kind{static_cast<Kind>(static_cast<qint8>(entry & 0xff))};
+    const quint32 entry{m_kinds.at(type)};
+    const auto kind{static_cast<Kind>(static_cast<qint8>(entry & kindMask))};
     if (kind == Other) {
         return std::nullopt;
     }
     const auto has{[modifiers](quint32 mask) { return (modifiers & mask) != 0U; }};
-    quint32 category{static_cast<quint32>(entry >> categoryShift)};
+    quint32 category{entry >> categoryShift};
     quint32 mixins{0U};
     switch (kind) {
     case Variable:

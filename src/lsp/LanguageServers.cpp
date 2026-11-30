@@ -737,7 +737,7 @@ void LanguageServers::detectOnHost(const QString &destination)
 
 void LanguageServers::readOsRelease(const QString &destination, const QJsonObject &found)
 {
-    remote::Host *const host{remote::Hosts::shared().host(destination)};
+    const remote::Host *const host{remote::Hosts::shared().host(destination)};
     remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
     if (connection == nullptr || host->os() != u"linux"_s) {
         hostServersFound(destination, found, {});
@@ -1366,7 +1366,7 @@ void LanguageServers::bind(Entry &entry)
         !document->fileUrl().isLocalFile()) {
         return;
     }
-    TextDocument *const text{document->textDocument()};
+    const TextDocument *const text{document->textDocument()};
     if (text->length() > maxLength) {
         return;
     }
@@ -1404,7 +1404,7 @@ void LanguageServers::bind(Entry &entry)
 void LanguageServers::bindRemote(Entry &entry)
 {
     const Document *const document{entry.document};
-    TextDocument *const text{entry.document->textDocument()};
+    TextDocument const *const text{entry.document->textDocument()};
     remote::Host *const host{remote::Hosts::shared().forUrl(document->fileUrl())};
     const Language *const language{languageFor(text->syntax())};
     if (host == nullptr || language == nullptr || text->length() > maxLength) {
@@ -1458,12 +1458,12 @@ void LanguageServers::startRemote(
 )
 {
     const auto entry{m_entries.find(document)};
-    remote::Host *const host{remote::Hosts::shared().forUrl(document->fileUrl())};
+    remote::Host const *const host{remote::Hosts::shared().forUrl(document->fileUrl())};
     if (entry == m_entries.end() || entry->server != nullptr || entry->document == nullptr || host == nullptr ||
         host->destination() != destination) {
         return;
     }
-    TextDocument *const text{entry->document->textDocument()};
+    TextDocument const *const text{entry->document->textDocument()};
     const Language *const language{languageFor(text->syntax())};
     if (language == nullptr) {
         return;
@@ -1600,7 +1600,7 @@ void LanguageServers::launchRemote(
     if (entry == m_entries.end() || entry->server != nullptr || entry->document == nullptr || host == nullptr) {
         return;
     }
-    TextDocument *const text{entry->document->textDocument()};
+    TextDocument const *const text{entry->document->textDocument()};
     const QString path{document->fileUrl().path()};
     LanguageServer *const server{this->server(program, arguments, options, root, host)};
     entry->server = server;

@@ -431,7 +431,7 @@ bool Document::saveRemote(const QUrl &fileUrl)
     if (!bytes) {
         return fail(bytes.error());
     }
-    remote::Host *const host{remote::Hosts::shared().forUrl(fileUrl)};
+    remote::Host const *const host{remote::Hosts::shared().forUrl(fileUrl)};
     remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
     if (connection == nullptr) {
         return fail(tr("“%1” could not be saved: the host is not connected. Your changes are kept here.")
@@ -484,7 +484,7 @@ void Document::keepMine()
 
 void Document::checkRemote()
 {
-    remote::Host *const host{remote::Hosts::shared().forUrl(m_fileUrl)};
+    remote::Host const *const host{remote::Hosts::shared().forUrl(m_fileUrl)};
     remote::Connection *const connection{host != nullptr ? host->connection() : nullptr};
     if (connection == nullptr || loading()) {
         return;

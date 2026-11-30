@@ -165,7 +165,7 @@ const std::vector<std::string> &Process::path()
 
 std::string Process::find(const std::string &name, const std::vector<std::string> &folders)
 {
-    if (name.find('/') != std::string::npos) {
+    if (name.contains('/')) {
         return executable(name) ? name : std::string{};
     }
     const auto in{[&name](const std::vector<std::string> &list) {
@@ -180,7 +180,7 @@ std::string Process::find(const std::string &name, const std::vector<std::string
 
 void Process::which(yyjson_val *params, Reply reply)
 {
-    yyjson_val *const names{yyjson_obj_get(params, "names")};
+    yyjson_val const *const names{yyjson_obj_get(params, "names")};
     if (!yyjson_is_arr(names)) {
         reply.error(error::invalidParams, "names: a list of program names is expected.");
         return;
@@ -189,7 +189,7 @@ void Process::which(yyjson_val *params, Reply reply)
     std::vector<std::string> folders;
     std::size_t index{0U};
     std::size_t count{0U};
-    yyjson_val *value{nullptr};
+    yyjson_val const *value{nullptr};
     yyjson_arr_foreach(yyjson_obj_get(params, "folders"), index, count, value)
     {
         if (!yyjson_is_str(value)) {
@@ -222,7 +222,7 @@ void Process::which(yyjson_val *params, Reply reply)
 
 void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, const Channels &channels)
 {
-    yyjson_val *const argv{yyjson_obj_get(params, "argv")};
+    yyjson_val const *const argv{yyjson_obj_get(params, "argv")};
     const std::optional<std::int64_t> input{json::integer(params, "stdin")};
     const std::string cwd{json::string(params, "cwd").value_or("/")};
     const bool keepErrors{yyjson_get_bool(yyjson_obj_get(params, "stderr"))};
@@ -233,7 +233,7 @@ void Process::spawn(std::uint64_t session, yyjson_val *params, Reply reply, cons
     std::vector<std::string> arguments;
     std::size_t index{0U};
     std::size_t count{0U};
-    yyjson_val *value{nullptr};
+    yyjson_val const *value{nullptr};
     yyjson_arr_foreach(argv, index, count, value)
     {
         arguments.emplace_back(yyjson_is_str(value) ? yyjson_get_str(value) : "");
@@ -521,7 +521,7 @@ void Process::finish(std::int64_t id)
     // What it wrote last to stderr, before it ended, is still in the pipe.
     readErrors(id);
     if ((found->second.flags & Orphan) == 0U) {
-        json::MutDoc doc{json::create()};
+        json::MutDoc const doc{json::create()};
         yyjson_mut_val *const params{yyjson_mut_obj(doc.get())};
         yyjson_mut_obj_add_int(doc.get(), params, "id", id);
         yyjson_mut_obj_add_int(doc.get(), params, "code", found->second.status);

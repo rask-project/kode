@@ -26,7 +26,7 @@ using MutDoc = std::unique_ptr<yyjson_mut_doc, MutDocDeleter>;
 [[nodiscard]] std::string write(const yyjson_val *value);
 [[nodiscard]] std::string write(const yyjson_mut_doc *doc);
 
-[[nodiscard]] std::optional<std::string_view> string(yyjson_val *object, const char *key);
-[[nodiscard]] std::optional<std::int64_t> integer(yyjson_val *object, const char *key);
+[[nodiscard]] std::optional<std::string_view> string(yyjson_val const *object, const char *key);
+[[nodiscard]] std::optional<std::int64_t> integer(yyjson_val const *object, const char *key);
 
 } // namespace kode::remote::json

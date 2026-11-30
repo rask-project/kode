@@ -28,8 +28,8 @@ public:
     [[nodiscard]] std::optional<quint32> style(quint32 type, quint32 modifiers) const;
 
 private:
-    // Each type's kind (Kind in the source), by its index.
-    QList<qint32> m_kinds;
+    // Each type's kind (Kind in the source) and category, by its index.
+    QList<quint32> m_kinds;
     // The modifiers that matter, as bits in a token's modifiers.
     quint32 m_declaration{0U};
     quint32 m_definition{0U};

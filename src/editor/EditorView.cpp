@@ -215,7 +215,7 @@ template <typename Key> void removeText(QSGNode *parent, QHash<Key, Shown> &node
 }
 
 // Grows or shrinks `nodes` to `count` rectangles under `parent`.
-void resizeRectangles(QQuickWindow *window, QSGNode *parent, QList<QSGRectangleNode *> &nodes, qsizetype count)
+void resizeRectangles(QQuickWindow const *window, QSGNode *parent, QList<QSGRectangleNode *> &nodes, qsizetype count)
 {
     while (nodes.size() < count) {
         auto rectangle{std::unique_ptr<QSGRectangleNode>{window->createRectangleNode()}};
@@ -283,7 +283,7 @@ void setRectangles(QSGGeometryNode *node, const QList<QRectF> &rects, const QCol
 
 // Shows `rects` in `color` with the rectangles of `nodes` under `parent`.
 void syncRectangles(
-    QQuickWindow *window,
+    QQuickWindow const *window,
     QSGNode *parent,
     QList<QSGRectangleNode *> &nodes,
     const QList<QRectF> &rects,

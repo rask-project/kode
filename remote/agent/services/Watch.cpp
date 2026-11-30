@@ -6,7 +6,7 @@
 #include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#if defined(__linux__)
+#ifdef __linux__
 #include <sys/inotify.h>
 #else
 #include <sys/event.h>
@@ -53,7 +53,7 @@ std::string pathsJson(const std::set<std::string> &paths)
 
 Watch::Watch(Hooks hooks) : m_hooks{std::move(hooks)}
 {
-#if defined(__linux__)
+#ifdef __linux__
     m_queue = Fd{::inotify_init1(IN_NONBLOCK | IN_CLOEXEC)};
 #else
     m_queue = Fd{::kqueue()};
@@ -68,7 +68,7 @@ std::vector<std::string_view> Watch::capabilities() const
     if (!m_queue.valid()) {
         return {};
     }
-#if defined(__linux__)
+#ifdef __linux__
     return {"inotify"};
 #else
     return {"kqueue"};
@@ -88,7 +88,7 @@ void Watch::handle(
         reply.error(error::methodNotFound, "No such method.");
         return;
     }
-    yyjson_val *const paths{yyjson_obj_get(params, "paths")};
+    yyjson_val const *const paths{yyjson_obj_get(params, "paths")};
     if (!yyjson_is_arr(paths)) {
         reply.error(error::invalidParams, "paths: a list of paths is expected.");
         return;
@@ -96,7 +96,7 @@ void Watch::handle(
     std::set<std::string> wanted;
     std::size_t index{0U};
     std::size_t count{0U};
-    yyjson_val *value{nullptr};
+    yyjson_val const *value{nullptr};
     yyjson_arr_foreach(paths, index, count, value)
     {
         if (yyjson_is_str(value) && yyjson_get_str(value)[0] == '/') {
@@ -140,7 +140,7 @@ void Watch::set(std::uint64_t session, std::set<std::string> paths)
     current = std::move(paths);
 }
 
-#if defined(__linux__)
+#ifdef __linux__
 
 void Watch::add(const std::string &path)
 {
@@ -255,7 +255,7 @@ void Watch::read()
                 continue;
             }
             changed.insert(found->first);
-            if ((events.at(i).fflags & (NOTE_DELETE | NOTE_RENAME)) != 0U) {
+            if ((events.at(i).fflags & static_cast<std::uint32_t>(NOTE_DELETE | NOTE_RENAME)) != 0U) {
                 reopen.insert(found->first);
             }
         }

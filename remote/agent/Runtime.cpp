@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string_view>
@@ -40,7 +41,11 @@ std::string systemError(const std::string &what)
 bool setNonBlocking(int fd)
 {
     const int flags{::fcntl(fd, F_GETFL)};
-    return flags >= 0 && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
+    if (flags < 0) {
+        return false;
+    }
+    const auto nonBlocking{static_cast<std::uint32_t>(flags) | static_cast<std::uint32_t>(O_NONBLOCK)};
+    return ::fcntl(fd, F_SETFL, static_cast<int>(nonBlocking)) == 0;
 }
 
 std::expected<std::string, std::string> runtimeFolder()
@@ -75,7 +80,7 @@ std::string lockPath(const std::string &folder)
 
 bool peerIsUser(int fd)
 {
-#if defined(__linux__)
+#ifdef __linux__
     ucred credentials{};
     socklen_t length{sizeof(credentials)};
     if (::getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0) {

@@ -164,7 +164,7 @@ QObject *Splits::addView(const QVariantMap &properties)
 
 QObject *Splits::split(QObject *view, qint32 orientation, const QVariantMap &properties)
 {
-    SplitNode *const target{leafOf(m_root.get(), view)};
+    SplitNode const *const target{leafOf(m_root.get(), view)};
     if (target == nullptr) {
         return nullptr;
     }
@@ -187,7 +187,7 @@ QObject *Splits::split(QObject *view, qint32 orientation, const QVariantMap &pro
 
 bool Splits::remove(QObject *view)
 {
-    SplitNode *const leaf{leafOf(m_root.get(), view)};
+    SplitNode const *const leaf{leafOf(m_root.get(), view)};
     SplitNode *const parent{leaf != nullptr ? parentOf(m_root.get(), leaf) : nullptr};
     if (parent == nullptr) {
         return false;
