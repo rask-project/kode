@@ -177,7 +177,7 @@ Parsed parseHost(
         }
         mapped.findings.append(std::move(finding));
     }
-    mapped.hashes.insert(key, qHash(bytes));
+    mapped.hashes.insert(key, parsed.hashes.value(file));
     return mapped;
 }
 
@@ -750,7 +750,7 @@ void Linters::hostContextDone(const QString &key)
     }
 }
 
-void Linters::applyOnHost(const QString &file, QList<FileEdit> edits)
+void Linters::applyOnHost(const QString &file, const QList<FileEdit> &edits)
 {
     const QUrl url{file};
     remote::Connection *const connection{connectionTo(remote::ssh::destinationOf(url))};
@@ -767,24 +767,33 @@ void Linters::applyOnHost(const QString &file, QList<FileEdit> edits)
         if (self == nullptr) {
             return;
         }
-        if (link == nullptr || !read || qHash(read->bytes) != hash) {
+        const SourceText source{read ? sourceText(read->bytes) : SourceText{}};
+        if (link == nullptr || !read || qHash(source.text.toUtf8()) != hash) {
             self->m_notes.append(tr("%1 was not fixed: it changed since the analysis").arg(path));
             emit self->progressChanged();
             return;
         }
-        const QByteArray fixed{applied(QString::fromUtf8(read->bytes), edits).toUtf8()};
+        const QString text{applied(source.text, edits)};
+        const QByteArray fixed{sourceBytes(text, source.format)};
         // Written over the version read, and only that one.
-        remote::files::write(*link, path, fixed, read->version, false, [self, file, path, fixed](auto written) {
-            if (self == nullptr) {
-                return;
+        remote::files::write(
+            *link,
+            path,
+            fixed,
+            read->version,
+            false,
+            [self, file, path, hash = qHash(text.toUtf8())](auto written) {
+                if (self == nullptr) {
+                    return;
+                }
+                if (!written) {
+                    self->m_notes.append(tr("%1 was not fixed: it could not be written").arg(path));
+                    emit self->progressChanged();
+                    return;
+                }
+                self->m_hashes.insert(file, hash);
             }
-            if (!written) {
-                self->m_notes.append(tr("%1 was not fixed: it could not be written").arg(path));
-                emit self->progressChanged();
-                return;
-            }
-            self->m_hashes.insert(file, qHash(fixed));
-        });
+        );
     });
 }
 

@@ -18,6 +18,8 @@ private slots:
     void analyzesAProject();
     void headerFindingCountsOnce();
     void appliesAcrossFiles();
+    void readsLineEndsAndByteOrderMarks();
+    void fixesKeepLineEnds();
     void leavesAFileChangedSince();
     void customLinterReplacesTheTable();
     // The real linters installed here (others skipped): each one's finding and fix.

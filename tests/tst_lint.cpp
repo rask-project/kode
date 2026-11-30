@@ -41,7 +41,7 @@ QByteArray read(const QString &path)
 constexpr QByteArrayView standInRuff{R"(#!/usr/bin/env python3
 import json, sys
 path = sys.argv[-1]
-text = open(path).read()
+text = open(path, encoding="utf-8-sig").read()
 findings = []
 if text.startswith("x"):
     findings.append({"filename": path, "code": "X1", "message": "Say y", "url": "https://example.com/x1",
@@ -325,6 +325,53 @@ void TestLint::appliesAcrossFiles()
     QVERIFY(linters.findings().isEmpty());
     QVERIFY(open.textDocument()->undo().has_value());
     QCOMPARE(open.textDocument()->text(), u"x = 1\n"_s);
+}
+
+void TestLint::readsLineEndsAndByteOrderMarks()
+{
+    Sources sources;
+    sources.set(u"/p/a.cpp"_s, "\xEF\xBB\xBFint a;\r\nint b;\r\n");
+    // As the editor shows it.
+    QCOMPARE(sources.text(u"/p/a.cpp"_s), u"int a;\nint b;\n"_s);
+    // Byte offsets past the mark; a line's end before its '\r'.
+    QCOMPARE(sources.fromByte(u"/p/a.cpp"_s, 3), 0);
+    QCOMPARE(sources.fromByte(u"/p/a.cpp"_s, 7), 4);
+    QCOMPARE(sources.fromByte(u"/p/a.cpp"_s, 9), 6);
+    QCOMPARE(sources.fromByte(u"/p/a.cpp"_s, 11), 7);
+    QCOMPARE(sources.fromByte(u"/p/a.cpp"_s, 15), 11);
+    QCOMPARE(sources.hashes().value(u"/p/a.cpp"_s), qHash(QByteArray{"int a;\nint b;\n"}));
+    const kode::lint::SourceText source{kode::lint::sourceText("\xEF\xBB\xBFint a;\r\n")};
+    QCOMPARE(kode::lint::sourceBytes(source.text, source.format), QByteArray{"\xEF\xBB\xBFint a;\r\n"});
+}
+
+void TestLint::fixesKeepLineEnds()
+{
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    QVERIFY(write(bin.filePath(u"ruff"_s), standInRuff, true));
+    QVERIFY(write(project.filePath(u"a.py"_s), "x = 1\r\nz = 1\r\n"));
+    QVERIFY(write(project.filePath(u"b.py"_s), "\xEF\xBB\xBFx = 2\r\nz = 2\r\n"));
+    // a.py open: the editor's text has '\n' only.
+    kode::Document open;
+    QVERIFY(open.load(QUrl::fromLocalFile(project.filePath(u"a.py"_s))));
+    QTRY_VERIFY(!open.loading());
+    QCOMPARE(open.textDocument()->text(), u"x = 1\nz = 1\n"_s);
+
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    linters.setDocumentFinder([&open, &project](const QString &path) {
+        return path == QFileInfo{project.filePath(u"a.py"_s)}.canonicalFilePath() ? &open : nullptr;
+    });
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.findings().size(), 2);
+    const kode::lint::Linters::Applied applied{linters.apply({0, 1})};
+    QCOMPARE(applied.made, 2);
+    QCOMPARE(applied.left, 0);
+    QCOMPARE(open.textDocument()->text(), u"y = 1\nz = 1\n"_s);
+    // On disk: its line ends and mark as they were.
+    QCOMPARE(read(project.filePath(u"b.py"_s)), QByteArray{"\xEF\xBB\xBFy = 2\r\nz = 2\r\n"});
 }
 
 void TestLint::leavesAFileChangedSince()

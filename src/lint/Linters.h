@@ -262,7 +262,7 @@ private:
     void hostContextDone(const QString &key);
     void listOnHost(quint64 generation, const QString &key);
     // A host's file the analysis read, fixed there unless it changed since.
-    void applyOnHost(const QString &file, QList<FileEdit> edits);
+    void applyOnHost(const QString &file, const QList<FileEdit> &edits);
     void contextRead(const QString &root, QmllintOptions qml, QSet<QString> database);
     void startFile(const QString &root, const QString &file);
     void fileParsed(const QString &file, Parsed parsed);

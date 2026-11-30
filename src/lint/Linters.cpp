@@ -981,25 +981,26 @@ bool Linters::applyToFile(const QString &file, QList<FileEdit> edits)
         return true;
     }
     if (onHost(file)) {
-        applyOnHost(file, std::move(edits));
+        applyOnHost(file, edits);
         return true;
     }
-    // Not open: written as it was read (UTF-8), atomically.
+    // Not open: written as it was read (UTF-8, its line ends and byte order mark), atomically.
     QFile current{file};
     if (!current.open(QIODevice::ReadOnly)) {
         return false;
     }
-    const QByteArray bytes{current.readAll()};
+    const SourceText source{sourceText(current.readAll())};
     current.close();
-    if (qHash(bytes) != *expected) {
+    if (qHash(source.text.toUtf8()) != *expected) {
         return false;
     }
-    const QByteArray fixed{applied(QString::fromUtf8(bytes), std::move(edits)).toUtf8()};
+    const QString text{applied(source.text, std::move(edits))};
+    const QByteArray fixed{sourceBytes(text, source.format)};
     QSaveFile saved{file};
     if (!saved.open(QIODevice::WriteOnly) || saved.write(fixed) != fixed.size() || !saved.commit()) {
         return false;
     }
-    m_hashes.insert(file, qHash(fixed));
+    m_hashes.insert(file, qHash(text.toUtf8()));
     return true;
 }
 

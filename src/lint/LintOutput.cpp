@@ -215,10 +215,34 @@ private:
 
 } // namespace
 
+SourceText sourceText(QByteArrayView bytes)
+{
+    SourceText source;
+    if (bytes.startsWith("\xEF\xBB\xBF")) {
+        source.format |= ByteOrderMark;
+        bytes = bytes.sliced(3);
+    }
+    source.text = QString::fromUtf8(bytes);
+    if (source.text.contains(u"\r\n"_s)) {
+        source.format |= CrLf;
+        source.text.replace(u"\r\n"_s, u"\n"_s);
+    }
+    return source;
+}
+
+QByteArray sourceBytes(const QString &text, quint64 format)
+{
+    QByteArray bytes{(format & ByteOrderMark) != 0U ? QByteArray{"\xEF\xBB\xBF"} : QByteArray{}};
+    bytes.append((format & CrLf) != 0U ? QString{text}.replace(u'\n', u"\r\n"_s).toUtf8() : text.toUtf8());
+    return bytes;
+}
+
 void Sources::set(const QString &file, QByteArray bytes)
 {
-    File entry{.bytes = std::move(bytes), .text = {}, .byteLines = {0}, .charLines = {0}};
-    entry.text = QString::fromUtf8(entry.bytes);
+    File entry{.bytes = std::move(bytes), .text = {}, .byteLines = {0}, .charLines = {0}, .format = 0U};
+    SourceText source{sourceText(entry.bytes)};
+    entry.text = std::move(source.text);
+    entry.format = source.format;
     for (qsizetype index{0}; index < entry.bytes.size(); ++index) {
         if (entry.bytes.at(index) == '\n') {
             entry.byteLines.append(index + 1);
@@ -259,8 +283,14 @@ qsizetype Sources::fromByte(const QString &file, qsizetype offset)
     // The line it is on, then its characters before it on that line.
     const auto after{std::ranges::upper_bound(entry.byteLines, offset)};
     const auto line{std::max(qsizetype{0}, (after - entry.byteLines.begin()) - 1)};
-    const qsizetype lineStart{entry.byteLines.at(line)};
-    const QByteArrayView before{QByteArrayView{entry.bytes}.sliced(lineStart, offset - lineStart)};
+    // The first line's past the byte order mark; a line's end before its '\r'.
+    const qsizetype bom{line == 0 && (entry.format & ByteOrderMark) != 0U ? qsizetype{3} : qsizetype{0}};
+    const qsizetype lineStart{std::min(entry.byteLines.at(line) + bom, std::max(offset, entry.byteLines.at(line)))};
+    QByteArrayView before{QByteArrayView{entry.bytes}.sliced(lineStart, std::max(offset, lineStart) - lineStart)};
+    if ((entry.format & CrLf) != 0U && before.endsWith('\r') && offset < entry.bytes.size() &&
+        entry.bytes.at(offset) == '\n') {
+        before.chop(1);
+    }
     return entry.charLines.value(line) + QString::fromUtf8(before).size();
 }
 
@@ -280,7 +310,7 @@ QHash<QString, size_t> Sources::hashes() const
 {
     QHash<QString, size_t> hashes;
     for (auto file{m_files.cbegin()}; file != m_files.cend(); ++file) {
-        hashes.insert(file.key(), qHash(file->bytes));
+        hashes.insert(file.key(), qHash(file->text.toUtf8()));
     }
     return hashes;
 }

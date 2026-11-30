@@ -9,6 +9,17 @@
 namespace kode::lint
 {
 
+// A file's UTF-8 bytes as the editor shows them: '\n' line ends, no byte
+// order mark; `format` how they were (CrLf, ByteOrderMark), to write them back so.
+struct SourceText {
+    QString text;
+    quint64 format{0U};
+};
+inline constexpr quint64 CrLf{1U << 0U};
+inline constexpr quint64 ByteOrderMark{1U << 1U};
+[[nodiscard]] SourceText sourceText(QByteArrayView bytes);
+[[nodiscard]] QByteArray sourceBytes(const QString &text, quint64 format);
+
 // `count` characters of `file` from `start` replaced by `text`.
 struct FileEdit {
     QString file;
@@ -54,15 +65,16 @@ struct Parsed {
 class Sources
 {
 public:
-    // A file's bytes as the linter read them (a test's, or read from disk).
+    // A file's bytes as the linter read them (a test's, or read from disk);
+    // its text as the editor shows it (sourceText()).
     void set(const QString &file, QByteArray bytes);
     [[nodiscard]] const QString &text(const QString &file);
     // The character at a UTF-8 byte offset.
     [[nodiscard]] qsizetype fromByte(const QString &file, qsizetype offset);
     // The character at a 1-based line and column (in characters).
     [[nodiscard]] qsizetype fromLineColumn(const QString &file, qsizetype line, qsizetype column);
-    // Each file read so far and a hash of its bytes: a fix is made only on a
-    // file still as it was.
+    // Each file read so far and a hash of its text (UTF-8): a fix is made
+    // only on a file still as it was.
     [[nodiscard]] QHash<QString, size_t> hashes() const;
     // Only the files set: none read from this Mac's disk (a host's).
     void closeToDisk() noexcept { m_flags |= Closed; }
@@ -74,6 +86,7 @@ private:
         // Where each line starts, in bytes and in characters.
         QList<qsizetype> byteLines;
         QList<qsizetype> charLines;
+        quint64 format{0U};
     };
     File &file(const QString &path);
 
