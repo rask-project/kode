@@ -1694,6 +1694,113 @@ void TestRemote::forgetsAPromptWhoseSshWent()
 // and CounterView.qml), KODE_TEST_AGENTS (the agents, <os>-<arch>/kode-remote)
 // and KODE_TEST_SERVER_FOLDERS (the host's folders with clangd and qmlls, ':'
 // between them).
+void TestRemote::formatsOnARealHost()
+{
+    const QString destination{qEnvironmentVariable("KODE_TEST_HOST")};
+    if (destination.isEmpty()) {
+        QSKIP("No real host named (KODE_TEST_HOST)");
+    }
+    kode::remote::Setup setup{Hosts::shared().setup(destination)};
+    setup.agents = qEnvironmentVariable("KODE_TEST_AGENTS");
+    Host *const host{Hosts::shared().host(destination, std::move(setup))};
+    host->connectToHost();
+    QTRY_VERIFY_WITH_TIMEOUT(host->state() == Host::State::Online || host->state() == Host::State::Failed, 120000);
+    QVERIFY2(host->state() == Host::State::Online, qPrintable(host->errorString()));
+    Connection &connection{*host->connection()};
+    const QString project{
+        host->home() + u"/kode-format-test-"_s + QString::number(QRandomGenerator::global()->generate())
+    };
+    const auto write{[&connection](const QString &path, const QByteArray &bytes) {
+        std::optional<bool> done;
+        kode::remote::files::write(connection, path, bytes, std::nullopt, true, [&done](auto written) {
+            done = written.has_value();
+        });
+        return QTest::qWaitFor([&done] { return done.has_value(); }, 30000) && *done;
+    }};
+    const auto cleanUp{qScopeGuard([host, &project] {
+        if (host->connection() == nullptr) {
+            return;
+        }
+        bool removed{false};
+        host->connection()->request(u"fs/remove"_s, {{u"path"_s, project}}, [&removed](const Connection::Result &) {
+            removed = true;
+        });
+        static_cast<void>(QTest::qWaitFor([&removed] { return removed; }, 10000));
+    })};
+    struct Case {
+        QString name;
+        QString syntax;
+        QByteArray text;
+        QString expected;
+    };
+    const QList<Case> cases{
+        {u"a.cpp"_s, u"C++"_s, "int  f( ){int *p=0;return *p;}\n", u"int f()"_s},
+        {u"Main.qml"_s, u"QML"_s, "import QtQuick\nItem{width:1;height:other}\n", u"Item {\n    width: 1"_s},
+        {u"a.py"_s, u"Python"_s, "import os\nx=1\n", u"x = 1"_s},
+        {u"a.sh"_s, u"Bash"_s, "#!/bin/sh\nif true;then\necho $1\nfi\n", u"if true; then"_s},
+        {u"CMakeLists.txt"_s, u"CMake"_s, "PROJECT(a)\n", u"project(a)"_s},
+    };
+    for (const Case &each : cases) {
+        QVERIFY(write(project + u'/' + each.name, each.text));
+    }
+    QVERIFY(write(
+        project + u"/build/compile_commands.json"_s,
+        u"[{\"directory\": \"%1\", \"file\": \"a.cpp\", \"command\": \"c++ -c a.cpp\"}]"_s.arg(project).toUtf8()
+    ));
+
+    kode::lsp::LanguageServers servers;
+    servers.setEnabled(false);
+    kode::format::Formatters formatters{servers};
+    // What the host has: the rest skipped.
+    formatters.detectOnHost(destination);
+    QTRY_VERIFY_WITH_TIMEOUT(formatters.hostSyntaxes().contains(destination), 60000);
+    const QStringList syntaxes{formatters.hostSyntaxes().value(destination).toStringList()};
+    for (const Case &each : cases) {
+        if (!syntaxes.contains(each.syntax)) {
+            qInfo().noquote() << each.name << "skipped: no formatter there";
+            continue;
+        }
+        kode::Document document;
+        QVERIFY(document.load(kode::remote::ssh::fileUrl(destination, project + u'/' + each.name)));
+        QTRY_VERIFY_WITH_TIMEOUT(!document.loading(), 30000);
+        document.textDocument()->setSyntax(each.syntax);
+        const QString text{formatted(formatters, document)};
+        qInfo().noquote() << each.name << "→" << text;
+        QVERIFY2(text.contains(each.expected), qPrintable(each.name + u": "_s + text));
+    }
+    const QVariantList tools = formatters.hostTools();
+    for (const QVariant &tool : tools) {
+        const QVariantMap each{tool.toMap()};
+        qInfo().noquote() << each.value(u"name"_s).toString() << "→"
+                          << (each.value(u"path"_s).toString().isEmpty()
+                                  ? u"install: "_s + each.value(u"install"_s).toString()
+                                  : each.value(u"path"_s).toString());
+    }
+
+    // Each linter there finds its file's problem.
+    kode::lint::Linters linters{servers};
+    linters.detectOnHost(destination);
+    QTRY_COMPARE_WITH_TIMEOUT(linters.hostToolsDestination(), destination, 60000);
+    QSet<QString> installed;
+    const QVariantList linterTools = linters.hostTools();
+    for (const QVariant &tool : linterTools) {
+        if (!tool.toMap().value(u"path"_s).toString().isEmpty()) {
+            installed.insert(tool.toMap().value(u"name"_s).toString());
+        }
+    }
+    QVERIFY(linters.analyze(kode::remote::ssh::fileUrl(destination, project)));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 300000);
+    QSet<QString> sources;
+    for (const kode::lint::Finding &finding : linters.findings()) {
+        qInfo().noquote() << finding.source << finding.code << finding.file.section(u'/', -1) << finding.message;
+        sources.insert(finding.source);
+    }
+    for (const QString &source : std::as_const(installed)) {
+        QVERIFY2(sources.contains(source), qPrintable(source + u"\n"_s + linters.notes().join(u'\n')));
+    }
+    qInfo().noquote() << "linters there:" << installed.values();
+}
+
 void TestRemote::lintsOnARealHost()
 {
     const QString destination{qEnvironmentVariable("KODE_TEST_HOST")};

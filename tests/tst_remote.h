@@ -106,6 +106,7 @@ private slots:
     void offersTheKeyChosen();
     void forgetsAPromptWhoseSshWent();
     // A real host over ssh (KODE_TEST_HOST; see the test), skipped without one.
+    void formatsOnARealHost();
     void lintsOnARealHost();
     void worksOnARealHost();
     void cleanup();
