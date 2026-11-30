@@ -342,6 +342,29 @@ bar's list when any finding has a fix. A sheet on the window (QML: an
 
 Each ends with something usable and tested; none depends on a later one.
 
+### Left to do
+
+The stages not started: F5 (findings with their linter), F6 (Apply
+Fixes…), F7 (server settings, only if needed), F8 (a second server for
+linting). And what the done ones left:
+
+- [ ] F2: a test of a language server's formatting dropped after an edit
+  (the code drops it: `LanguageServers::format()` compares the version).
+- [ ] F3: Format on save tried by hand in the app (`EditorWindow.qml`'s
+  wait for `savable()` has no automated test).
+- [ ] F3: a language server's answer that comes after the 2 s is still
+  made, leaving the document modified (it cannot be stopped); drop it
+  instead.
+- [ ] F4: formatting on a real host (`worksOnARealHost` covers servers,
+  not formatters), and the Linux install commands checked on each
+  distribution (best guesses so far).
+- [ ] F4: qmlformat on a host (its temporary file would have to be written
+  there); qmlls formats QML there meanwhile.
+- [ ] Section 3: the servers not installed here surveyed (only clangd,
+  qmlls and taplo were).
+- [ ] Untitled documents are not formatted on save (the save panel comes
+  first): format after it, or leave it so.
+
 ### F0 — Survey ✅
 
 Done: clang-format, qmlformat, ruff, black, prettier, biome, swift-format,
