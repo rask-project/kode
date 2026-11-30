@@ -139,8 +139,31 @@ bool under(const QString &file, const QString &folder)
     return !folder.isEmpty() && file.startsWith(folder + u'/');
 }
 
-// The sources of a compilation database under `root` (not in `build`), once each.
-QStringList databaseFiles(const QString &database, const QString &root, const QString &build)
+// The project's git submodules (its .gitmodules' paths): others' code, not linted.
+QStringList submodules(const QString &root)
+{
+    QFile file{root + u"/.gitmodules"_s};
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    QStringList folders;
+    const QStringList lines{QString::fromUtf8(file.readAll()).split(u'\n')};
+    for (const QString &line : lines) {
+        const QString trimmed{line.trimmed()};
+        if (!trimmed.startsWith(u"path"_s)) {
+            continue;
+        }
+        const qsizetype equals{trimmed.indexOf(u'=')};
+        if (equals < 0 || trimmed.first(equals).trimmed() != u"path"_s) {
+            continue;
+        }
+        folders.append(QDir::cleanPath(root + u'/' + trimmed.sliced(equals + 1).trimmed()));
+    }
+    return folders;
+}
+
+// The sources of a compilation database under `root` (not in `skipped`), once each.
+QStringList databaseFiles(const QString &database, const QString &root, const QStringList &skipped)
 {
     QFile file{database + u"/compile_commands.json"_s};
     if (!file.open(QIODevice::ReadOnly)) {
@@ -152,7 +175,8 @@ QStringList databaseFiles(const QString &database, const QString &root, const QS
         const QString path{QFileInfo{QDir{entry[u"directory"_s].toString()}.absoluteFilePath(entry[u"file"_s].toString()
                                      )}
                                .canonicalFilePath()};
-        if (under(path, root) && !under(path, build)) {
+        const bool skip{std::ranges::any_of(skipped, [&path](const QString &folder) { return under(path, folder); })};
+        if (under(path, root) && !skip) {
             files.append(path);
         }
     }
@@ -167,8 +191,8 @@ bool leftOut(const QString &name)
     return std::ranges::contains(names, QStringView{name}) || name.startsWith(u"cmake-build-"_s);
 }
 
-// The project's files (not hidden), without walking into links to folders.
-QStringList projectFiles(const QString &root)
+// The project's files (not hidden, none in `skipped`), without walking into links to folders.
+QStringList projectFiles(const QString &root, const QStringList &skipped)
 {
     QStringList files;
     QStringList folders{root};
@@ -177,7 +201,7 @@ QStringList projectFiles(const QString &root)
         for (const QFileInfo &entry : QDir{current}.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot)) {
             if (!entry.isDir()) {
                 files.append(entry.filePath());
-            } else if (!entry.isSymLink() && !leftOut(entry.fileName())) {
+            } else if (!entry.isSymLink() && !leftOut(entry.fileName()) && !skipped.contains(entry.filePath())) {
                 folders.append(entry.filePath());
             }
         }
@@ -253,16 +277,17 @@ QList<Linters::Job> jobsIn(
 {
     const auto [database, qmllint]{special};
     const QmllintOptions qml{qmllint >= 0 ? qmllintOptions(build) : QmllintOptions{}};
+    QStringList skipped{submodules(root)};
+    if (!build.isEmpty()) {
+        skipped.append(build);
+    }
     QList<Linters::Job> jobs;
     if (database >= 0) {
-        for (const QString &file : databaseFiles(compileDatabase, root, build)) {
+        for (const QString &file : databaseFiles(compileDatabase, root, skipped)) {
             jobs.append({.file = file, .options = {}, .plan = database});
         }
     }
-    for (const QString &path : projectFiles(root)) {
-        if (under(path, build)) {
-            continue;
-        }
+    for (const QString &path : projectFiles(root, skipped)) {
         const QString name{QFileInfo{path}.fileName()};
         const auto plan{std::ranges::find_if(patterns, [&name](const auto &each) { return matches(name, each.first); })
         };

@@ -240,7 +240,9 @@ void TestLint::analyzesAProject()
     QVERIFY(write(project.filePath(u"a.py"_s), "x = 1\n"));
     QVERIFY(write(project.filePath(u"pkg/b.py"_s), "x = 2\n"));
     QVERIFY(write(project.filePath(u"pkg/clean.py"_s), "z = 3\n"));
-    // Left out: the build folder, and files of no linter's language.
+    // Left out: the build folder, git submodules, and files of no linter's language.
+    QVERIFY(write(project.filePath(u".gitmodules"_s), "[submodule \"lib\"]\n\tpath = external/lib\n\turl = x\n"));
+    QVERIFY(write(project.filePath(u"external/lib/c.py"_s), "x = 5\n"));
     QVERIFY(write(project.filePath(u"build/CMakeCache.txt"_s), ""));
     QVERIFY(write(project.filePath(u"build/gen.py"_s), "x = 4\n"));
     QVERIFY(write(project.filePath(u"notes.txt"_s), "x\n"));

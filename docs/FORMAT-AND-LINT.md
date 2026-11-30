@@ -702,7 +702,8 @@ table's.
 
 Done: `Linters::analyze()` lists the project on a worker (clang-tidy:
 the compilation database's sources under the project, once each; the rest
-by their patterns, the build folder and ⌘K's left-out folders aside), runs
+by their patterns, the build folder, the git submodules (`.gitmodules`)
+and ⌘K's left-out folders aside), runs
 as many files at a time as the Mac has cores (`QProcess`, 5 minutes a
 file; clang-tidy's `--export-fixes` to a temporary file, the SDK passed to
 Homebrew's), parses each output on a worker, keeps the project's findings
