@@ -156,15 +156,30 @@ Guidance for AI agents working in this repository.
   of the window's content (`behind`) as ⌘K's; its lists as tall as their
   rows up to `roomHeight`, then scrolled (`OverlayScrollBar`); buttons at
   the bottom right, Cancel then the default one.
-- `SidePanel.qml` — the window's panel at the right, as Xcode's inspectors
-  (the place for more tools later): under the title bar, resizable (its
-  width saved with the session, as whether it shows); shown and hidden by
-  the button at the title bar's right (`EditorWindow`'s `panelButton`; the
-  top-right split's bar ends before it: `trailingInset`) and View > Show
-  Panel (⌥⌘0). Its page, `ApplyFixes.qml` (Apply Fixes…, Analyze
-  Project), is made while it shows and gone when it hides; what must
+- `Panel.qml` — the window's panel (the place for tools, plugins later), as
+  Xcode's inspectors at the right (under the title bar) or its debug area
+  at the bottom (under the splits, not the sidebar): one page at a time
+  (`page`; `titles` for its header, `pages`/`icons` for the status bar);
+  moved by dragging its header (the window stays put over it:
+  `TitleBarButtons`) to the other place, the destination outlined
+  meanwhile (`EditorWindow`'s `workArea.dropTarget`); it slides in and out
+  (shown, hidden, moved: `workArea.reveal`, `movePanel()`); its edge
+  resizes it; where it is, its width and height and whether it shows are
+  saved with the session. Shown and hidden by the button at the title
+  bar's right (`panelButton`; the top-right split's bar ends before it:
+  `trailingInset`), View > Show Panel (⌥⌘0) and, at the bottom, its page's
+  button in the status bar. Its page, `ApplyFixes.qml` (Apply Fixes…,
+  Analyze Project; at the bottom its controls beside the list:
+  `horizontal`), is made while it shows and gone when it hides; what must
   outlive it stays outside: Apply Fixes' `Fixes` is the window's, the
   analysis `Linters`', until its Clear.
+- `WindowStatusBar.qml` — the window's status bar, under everything: at
+  its left the language server of the document in view and what it is busy
+  with (a spinner, a help tag; a remote folder's host instead while it is
+  not online), its width bounded; then, with the panel at the bottom, the
+  panel's pages left to right (`SegmentedControl` with icons, icons alone
+  when narrow); a page's button shows it, or hides the panel when it is the
+  one shown.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its
@@ -478,8 +493,7 @@ Guidance for AI agents working in this repository.
   any: a help tag, and a click lists them (`diagnosticList()`,
   native menu, the first 100) to go to one; those long menus (syntaxes,
   encodings, problems) made when opened, gone when closed (`loaded()`). The language server itself
-  shows once per window, in `Sidebar.qml`'s footer (`currentText`: a
-  spinner and what it is doing while busy, a help tag).
+  shows once per window, in `WindowStatusBar.qml`.
 - `TextEditor.qml` — the editing area: a `Flickable` around the
   `EditorView`, scroll bars, colors from `SystemColors`. It scrolls to the
   caret on `caretMoved` (navigation, edits) and to `scrollRequested` after a

@@ -34,7 +34,9 @@ Item {
             sidebarVisible: folder !== "" && (state.sidebar ?? true),
             sidebarWidth: state && state.sidebarWidth > 0 ? state.sidebarWidth : 240,
             panelVisible: state?.panel ?? false,
-            panelWidth: state && state.panelWidth > 0 ? state.panelWidth : 340
+            panelAtBottom: state?.panelAtBottom ?? false,
+            panelWidth: state && state.panelWidth > 0 ? state.panelWidth : 340,
+            panelHeight: state && state.panelHeight > 0 ? state.panelHeight : 260
         }) as EditorWindow;
         app.windows.push(window);
         if (state && state.width > 0) {

@@ -35,10 +35,14 @@ ApplicationWindow {
     property url folder
     property bool sidebarVisible: false
     property real sidebarWidth: 240
-    // The panel at the right (Apply Fixes, for now).
+    // The panel (Apply Fixes, for now): at the right, or at the bottom under the splits.
     property bool panelVisible: false
+    property bool panelAtBottom: false
     property real panelWidth: 340
+    property real panelHeight: 260
 
+    // The title bar's height: the sidebar, the splits and the panel at the right reach the window's top.
+    readonly property real titleBarHeight: Math.max(root.SafeArea.margins.top, 34)
     readonly property Splits splits: windowSplits
     readonly property EditorPane activeView: windowSplits.activeView as EditorPane
     readonly property Document activeDocument: activeView ? activeView.document : null
@@ -69,10 +73,24 @@ ApplicationWindow {
     // Edit > Analyze Project: the panel on the project's findings; analyzed unless this folder has been (its Analyze runs it again).
     function analyzeProject() {
         windowFixes.project = true;
+        panel.page = 0;
         root.panelVisible = true;
         const linters = OpenDocuments.linters;
         if (linters.folder.toString() !== root.folder.toString() && !linters.analyzing)
             linters.analyze(root.folder);
+    }
+
+    // Shown or hidden, it slides; moved, it slides out of one place and into the other.
+    function movePanel(bottom: bool) {
+        if (bottom === root.panelAtBottom)
+            return;
+        if (!root.panelVisible) {
+            root.panelAtBottom = bottom;
+            return;
+        }
+        revealAnimation.stop();
+        panelMove.toBottom = bottom;
+        panelMove.restart();
     }
 
     function newDocument() {
@@ -171,7 +189,9 @@ ApplicationWindow {
             sidebar: root.sidebarVisible,
             sidebarWidth: sidebar.SplitView.preferredWidth,
             panel: root.panelVisible,
-            panelWidth: sidePanel.SplitView.preferredWidth
+            panelAtBottom: root.panelAtBottom,
+            panelWidth: root.panelWidth,
+            panelHeight: root.panelHeight
         };
     }
 
@@ -198,6 +218,13 @@ ApplicationWindow {
             root.close();
         });
     }
+
+    onPanelVisibleChanged: {
+        panelMove.stop();
+        revealAnimation.to = root.panelVisible ? 1 : 0;
+        revealAnimation.restart();
+    }
+    Component.onCompleted: workArea.reveal = root.panelVisible ? 1 : 0
 
     onActiveChanged: {
         if (active)
@@ -775,6 +802,7 @@ ApplicationWindow {
                     shortcut: "Alt+Shift+Return"
                     onTriggered: {
                         windowFixes.project = false;
+                        panel.page = 0;
                         root.panelVisible = true;
                     }
                 }
@@ -1181,96 +1209,269 @@ ApplicationWindow {
         }
     }
 
-    SplitView {
+    // What the sheets blur: everything but the overlay.
+    Item {
         id: content
 
-        // The title bar's height: the sidebar and the splits reach the window's top.
-        readonly property real titleBarHeight: Math.max(root.SafeArea.margins.top, 34)
-
         anchors.fill: parent
-        orientation: Qt.Horizontal
 
-        handle: DividerHandle {
-            color: Qt.alpha(SystemColors.label, 0.12)
-        }
+        SplitView {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: statusBar.top
+            orientation: Qt.Horizontal
 
-        Sidebar {
-            id: sidebar
+            handle: DividerHandle {
+                color: Qt.alpha(SystemColors.label, 0.12)
+            }
 
-            onFindFileRequested: (root.sheet(findFile) as FindFile).open()
+            Sidebar {
+                id: sidebar
 
-            visible: root.sidebarVisible
-            SplitView.preferredWidth: root.sidebarWidth
-            SplitView.minimumWidth: 160
-            SplitView.maximumWidth: 480
-            folder: root.folder
-            currentFile: root.activeDocument ? root.activeDocument.fileUrl : ""
-            currentText: root.activeDocument ? root.activeDocument.textDocument : null
-            topInset: content.titleBarHeight
-            nativeWindow: windowStyle
-            cutAction: cutAction
-            copyAction: copyAction
-            pasteAction: pasteAction
-            collapseAllAction: collapseAllAction
-            onFileChosen: file => root.app.openFiles([file], root)
-            onOpenFolderRequested: folderDialog.open()
-            onFolderChosen: folder => root.app.openFolder(folder, root)
-            // Its documents close first (unsaved ones asked about); Cancel keeps it all.
-            onTrashRequested: url => {
-                const documents = OpenDocuments.documentsIn(url);
-                root.review(documents, () => {
-                    if (!sidebar.trash(url))
-                        return;
-                    for (const document of documents)
-                        OpenDocuments.close(document as Document);
-                });
+                onFindFileRequested: (root.sheet(findFile) as FindFile).open()
+
+                visible: root.sidebarVisible
+                SplitView.preferredWidth: root.sidebarWidth
+                SplitView.minimumWidth: 160
+                SplitView.maximumWidth: 480
+                folder: root.folder
+                currentFile: root.activeDocument ? root.activeDocument.fileUrl : ""
+                topInset: root.titleBarHeight
+                nativeWindow: windowStyle
+                cutAction: cutAction
+                copyAction: copyAction
+                pasteAction: pasteAction
+                collapseAllAction: collapseAllAction
+                onFileChosen: file => root.app.openFiles([file], root)
+                onOpenFolderRequested: folderDialog.open()
+                onFolderChosen: folder => root.app.openFolder(folder, root)
+                // Its documents close first (unsaved ones asked about); Cancel keeps it all.
+                onTrashRequested: url => {
+                    const documents = OpenDocuments.documentsIn(url);
+                    root.review(documents, () => {
+                        if (!sidebar.trash(url))
+                            return;
+                        for (const document of documents)
+                            OpenDocuments.close(document as Document);
+                    });
+                }
+            }
+
+            // The splits and the panel, at their right or under them.
+            Item {
+                id: workArea
+
+                // 0 hidden … 1 shown: the panel slides in and out.
+                property real reveal: 0
+                // Where a dragged panel would go: "right", "bottom" or "" (stays).
+                property string dropTarget: ""
+                property bool dragging: false
+                readonly property real extent: root.panelAtBottom ? Math.max(0, Math.min(root.panelHeight, height - 120)) : Math.max(0, Math.min(root.panelWidth, width - 240))
+
+                function targetAt(position: point): string {
+                    const local = workArea.mapFromItem(null, position.x, position.y);
+                    if (local.x < 0 || local.y < 0 || local.x > workArea.width || local.y > workArea.height)
+                        return "";
+                    if (local.y > workArea.height * 0.6)
+                        return "bottom";
+                    return local.x > workArea.width * 0.6 ? "right" : "";
+                }
+
+                SplitView.fillWidth: true
+                // The sidebar gives way before the editor (and the panel beside it) gets too narrow.
+                SplitView.minimumWidth: 240 + (root.panelVisible && !root.panelAtBottom ? 260 : 0)
+
+                PaneLayout {
+                    width: root.panelAtBottom ? workArea.width : panel.x
+                    height: root.panelAtBottom ? panel.y : workArea.height
+                    splits: windowSplits
+                    // Those at the top fill the title bar; at its left, after the sidebar button.
+                    topInset: root.titleBarHeight
+                    leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
+                    // Before the panel button, unless the panel is under it.
+                    trailingInset: !root.panelAtBottom && workArea.width - panel.x >= 40 ? 0 : root.width - panelButton.x - 6
+                    nativeWindow: windowStyle
+                    onDocumentChosen: (view, document) => root.showDocument(document, view)
+                    onReviewRequested: (document, action) => root.review([document], action)
+                    onCloseDocumentRequested: document => root.closeDocument(document)
+                    onNewDocumentRequested: root.newDocument()
+                    onOpenRequested: openDialog.open()
+                    onOpenFolderRequested: folderDialog.open()
+                    onConnectToServerRequested: (root.sheet(connectToServer) as ConnectToServer).open()
+                    onRecentFolderChosen: folder => root.app.openFolder(folder, root)
+                    onContextMenuRequested: editorMenu.popup()
+                    onApplyFixesRequested: applyFixesAction.trigger()
+                }
+
+                Panel {
+                    id: panel
+
+                    x: root.panelAtBottom ? 0 : workArea.width - workArea.extent * workArea.reveal
+                    y: root.panelAtBottom ? workArea.height - workArea.extent * workArea.reveal : 0
+                    width: root.panelAtBottom ? workArea.width : workArea.extent
+                    height: root.panelAtBottom ? workArea.extent : workArea.height
+                    visible: workArea.reveal > 0
+                    atBottom: root.panelAtBottom
+                    fixes: windowFixes
+                    document: root.activeDocument
+                    folder: root.folder
+                    topInset: root.titleBarHeight
+                    nativeWindow: windowStyle
+                    onPlaceChosen: (file, line, column, position) => {
+                        if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
+                            root.activeView.showPosition(position);
+                        else
+                            root.activeView.goToLocation({
+                                file: file,
+                                line: line,
+                                column: column
+                            });
+                    }
+                    onMoveDragged: position => {
+                        workArea.dragging = true;
+                        workArea.dropTarget = workArea.targetAt(position);
+                    }
+                    onMoveDropped: {
+                        workArea.dragging = false;
+                        if (workArea.dropTarget !== "")
+                            root.movePanel(workArea.dropTarget === "bottom");
+                        workArea.dropTarget = "";
+                    }
+                }
+
+                // Its edge toward the splits, dragged: its width (height at the bottom).
+                Item {
+                    visible: panel.visible && !panelMove.running
+                    x: root.panelAtBottom ? 0 : panel.x - 4
+                    y: root.panelAtBottom ? panel.y - 4 : 0
+                    width: root.panelAtBottom ? workArea.width : 9
+                    height: root.panelAtBottom ? 9 : workArea.height
+
+                    HoverHandler {
+                        cursorShape: root.panelAtBottom ? Qt.SplitVCursor : Qt.SplitHCursor
+                    }
+                    DragHandler {
+                        id: resize
+
+                        property real start: 0
+
+                        target: null
+                        xAxis.enabled: !root.panelAtBottom
+                        yAxis.enabled: root.panelAtBottom
+                        onActiveChanged: {
+                            if (active)
+                                resize.start = workArea.extent;
+                        }
+                        onTranslationChanged: {
+                            if (!active)
+                                return;
+                            if (root.panelAtBottom)
+                                root.panelHeight = Math.max(120, Math.min(resize.start - translation.y, workArea.height - 120));
+                            else
+                                root.panelWidth = Math.max(260, Math.min(resize.start - translation.x, workArea.width - 240));
+                        }
+                    }
+                }
+
+                // While its header is dragged: where it would go.
+                Rectangle {
+                    readonly property bool atBottom: workArea.dropTarget === "bottom"
+                    readonly property real size: atBottom ? Math.min(root.panelHeight, workArea.height - 120) : Math.min(root.panelWidth, workArea.width - 240)
+
+                    visible: workArea.dragging && workArea.dropTarget !== ""
+                    x: (atBottom ? 0 : workArea.width - size) + 4
+                    y: (atBottom ? workArea.height - size : root.titleBarHeight) + 4
+                    width: (atBottom ? workArea.width : size) - 8
+                    height: (atBottom ? size : workArea.height - root.titleBarHeight) - 8
+                    radius: 8
+                    color: Qt.alpha(SystemColors.controlAccent, 0.14)
+                    border.width: 1
+                    border.color: Qt.alpha(SystemColors.controlAccent, 0.6)
+
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    Behavior on height {
+                        NumberAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                }
+
+                // Shown or hidden: it slides.
+                NumberAnimation {
+                    id: revealAnimation
+
+                    target: workArea
+                    property: "reveal"
+                    duration: 200
+                    easing.type: Easing.OutCubic
+                }
+
+                // Moved: out of one place, into the other.
+                SequentialAnimation {
+                    id: panelMove
+
+                    property bool toBottom: false
+
+                    NumberAnimation {
+                        target: workArea
+                        property: "reveal"
+                        to: 0
+                        duration: 140
+                        easing.type: Easing.InCubic
+                    }
+                    ScriptAction {
+                        script: root.panelAtBottom = panelMove.toBottom
+                    }
+                    NumberAnimation {
+                        target: workArea
+                        property: "reveal"
+                        to: 1
+                        duration: 220
+                        easing.type: Easing.OutCubic
+                    }
+                }
             }
         }
 
-        PaneLayout {
-            SplitView.fillWidth: true
-            // The sidebar gives way before the editor gets too narrow to read.
-            SplitView.minimumWidth: 240
-            splits: windowSplits
-            // Those at the top fill the title bar; at its left, after the sidebar button.
-            topInset: content.titleBarHeight
-            leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
-            // Before the panel button, while the panel is hidden.
-            trailingInset: root.panelVisible ? 0 : root.width - panelButton.x - 6
-            nativeWindow: windowStyle
-            onDocumentChosen: (view, document) => root.showDocument(document, view)
-            onReviewRequested: (document, action) => root.review([document], action)
-            onCloseDocumentRequested: document => root.closeDocument(document)
-            onNewDocumentRequested: root.newDocument()
-            onOpenRequested: openDialog.open()
-            onOpenFolderRequested: folderDialog.open()
-            onConnectToServerRequested: (root.sheet(connectToServer) as ConnectToServer).open()
-            onRecentFolderChosen: folder => root.app.openFolder(folder, root)
-            onContextMenuRequested: editorMenu.popup()
-            onApplyFixesRequested: applyFixesAction.trigger()
-        }
+        // The language server at its left; with the panel at the bottom, its pages.
+        WindowStatusBar {
+            id: statusBar
 
-        SidePanel {
-            id: sidePanel
-
-            visible: root.panelVisible
-            SplitView.preferredWidth: root.panelWidth
-            SplitView.minimumWidth: 260
-            SplitView.maximumWidth: 640
-            fixes: windowFixes
-            document: root.activeDocument
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            currentText: root.activeDocument ? root.activeDocument.textDocument : null
             folder: root.folder
-            topInset: content.titleBarHeight
-            nativeWindow: windowStyle
-            onPlaceChosen: (file, line, column, position) => {
-                if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
-                    root.activeView.showPosition(position);
-                else
-                    root.activeView.goToLocation({
-                        file: file,
-                        line: line,
-                        column: column
-                    });
+            pages: panel.pages
+            pageIcons: panel.icons
+            pagesShown: root.panelAtBottom
+            currentPage: root.panelVisible ? panel.page : -1
+            onPageActivated: index => {
+                if (root.panelVisible && panel.page === index) {
+                    root.panelVisible = false;
+                    return;
+                }
+                panel.page = index;
+                root.panelVisible = true;
             }
         }
     }
@@ -1280,7 +1481,7 @@ ApplicationWindow {
         id: sidebarButton
 
         x: 8 + (root.visibility === Window.FullScreen ? 0 : windowStyle.leadingInset)
-        y: (content.titleBarHeight - height) / 2
+        y: (root.titleBarHeight - height) / 2
         icon.name: "sidebar.left"
         Accessible.name: root.sidebarVisible ? qsTr("Hide sidebar") : qsTr("Show sidebar")
         toolTip: root.sidebarVisible ? qsTr("Hide Sidebar") : qsTr("Show Sidebar")
@@ -1292,7 +1493,7 @@ ApplicationWindow {
         id: panelButton
 
         x: root.width - width - 8
-        y: (content.titleBarHeight - height) / 2
+        y: (root.titleBarHeight - height) / 2
         icon.name: "sidebar.right"
         Accessible.name: root.panelVisible ? qsTr("Hide panel") : qsTr("Show panel")
         toolTip: root.panelVisible ? qsTr("Hide Panel") : qsTr("Show Panel")

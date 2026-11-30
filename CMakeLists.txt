@@ -91,7 +91,8 @@ qt_add_qml_module(kode
     QML_FILES
         ConnectToServer.qml
         ApplyFixes.qml
-        SidePanel.qml
+        Panel.qml
+        WindowStatusBar.qml
         DiagnosticTip.qml
         DividerHandle.qml
         DocumentSwitcher.qml

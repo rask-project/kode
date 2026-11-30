@@ -55,7 +55,7 @@ Item {
     }
 
     // The document's errors and warnings, from its language server (which
-    // shows once per window, in the sidebar's footer).
+    // shows once per window, in the window's status bar).
     Row {
         anchors.right: encodingLabel.left
         anchors.rightMargin: 20
