@@ -177,16 +177,19 @@ Document *OpenDocuments::open(const QUrl &file)
         document->startFile(local);
         return adopt(std::move(document));
     }
+    // Text a plugin shows, its source a toggle away (an SVG's), before a viewer for its type (an image's).
+    const QString preview{m_previewFor ? m_previewFor(local) : QString{}};
     // A plugin shows it (an image), here or on a host.
-    if (const QString viewer{m_viewerFor ? m_viewerFor(local) : QString{}}; !viewer.isEmpty()) {
+    if (const QString viewer{preview.isEmpty() && m_viewerFor ? m_viewerFor(local) : QString{}}; !viewer.isEmpty()) {
         document->view(local, viewer);
         return adopt(std::move(document));
     }
     // Not text: the system's app for it opens it, as a double click in the Finder.
-    if (local.isLocalFile() && isBinaryFile(local.toLocalFile())) {
+    if (preview.isEmpty() && local.isLocalFile() && isBinaryFile(local.toLocalFile())) {
         QDesktopServices::openUrl(local);
         return nullptr;
     }
+    document->setPreview(preview);
     if (!document->load(local)) {
         return nullptr;
     }

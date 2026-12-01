@@ -216,7 +216,10 @@ Guidance for AI agents working in this repository.
   by UTType or extension, here or on a host) opens as a viewed `Document`
   (`view()`: a `viewer`, no text; modified while one of its views says so,
   `viewSaveRequested()`/`viewSaved()`), shown by `EditorPane`'s viewer
-  `Loader`. A
+  `Loader`; one a plugin previews (`Plugins::previewFor()`, asked first: an
+  SVG) is text with a `preview`, its split showing the component until
+  View > Show Source (⌥⌘↩, `EditorPane.showingSource`), which reads and
+  edits the text through `ViewerRef.document`. A
   `kode:///path` URL (from the `kode` command, for a file that does not
   exist yet: `open` refuses those) opens empty (`Document::startFile()`;
   saving writes it, making its folders).

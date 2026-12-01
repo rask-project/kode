@@ -48,9 +48,12 @@ ApplicationWindow {
     readonly property EditorPane activeView: windowSplits.activeView as EditorPane
     readonly property Document activeDocument: activeView ? activeView.document : null
     // Null on the start page.
-    readonly property EditorView editor: activeDocument && !activeView.viewer ? activeView.editor : null
-    // The active split's plugin viewer (an image's): Undo, Redo and View's zoom go to it.
+    // A previewed document's text too (Undo, Save…), while its preview shows.
+    readonly property EditorView editor: activeDocument && activeDocument.viewer === "" ? activeView.editor : null
+    // The active split's plugin viewer (an image's, an SVG's preview): View's zoom goes to it.
     readonly property PluginViewer viewer: activeView ? activeView.viewer : null
+    // A viewed file's (not a preview's, whose text Kode undoes): Undo and Redo go to it.
+    readonly property PluginViewer fileViewer: viewer && activeDocument && activeDocument.viewer !== "" ? viewer : null
 
     // Shows `document` in `view` (the active split); an untouched new
     // document it replaces is closed when no other split shows it.
@@ -676,17 +679,17 @@ ApplicationWindow {
             MenuItem {
                 action: Action {
                     text: qsTr("Undo")
-                    enabled: root.viewer ? root.viewer.canUndo : (root.editor?.canUndo ?? false)
+                    enabled: root.fileViewer ? root.fileViewer.canUndo : (root.editor?.canUndo ?? false)
                     shortcut: StandardKey.Undo
-                    onTriggered: root.viewer ? root.viewer.undo() : root.editor.undo()
+                    onTriggered: root.fileViewer ? root.fileViewer.undo() : root.editor.undo()
                 }
             }
             MenuItem {
                 action: Action {
                     text: qsTr("Redo")
-                    enabled: root.viewer ? root.viewer.canRedo : (root.editor?.canRedo ?? false)
+                    enabled: root.fileViewer ? root.fileViewer.canRedo : (root.editor?.canRedo ?? false)
                     shortcut: StandardKey.Redo
-                    onTriggered: root.viewer ? root.viewer.redo() : root.editor.redo()
+                    onTriggered: root.fileViewer ? root.fileViewer.redo() : root.editor.redo()
                 }
             }
             MenuSeparator {}
@@ -998,6 +1001,17 @@ ApplicationWindow {
                 }
             }
             MenuSeparator {}
+            MenuItem {
+                // ⌥⌘↩, as Xcode's canvas.
+                action: Action {
+                    text: qsTr("Show Source")
+                    checkable: true
+                    checked: root.activeView?.showingSource ?? false
+                    enabled: root.activeView?.previewable ?? false
+                    shortcut: "Ctrl+Alt+Return"
+                    onTriggered: root.activeView.toggleSource()
+                }
+            }
             MenuItem {
                 action: Action {
                     text: qsTr("Wrap Lines")

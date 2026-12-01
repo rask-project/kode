@@ -19,6 +19,7 @@ private slots:
     void evaluatesConditions();
     void listsThePluginsFound();
     void opensAFileInAViewer();
+    void previewsATextFile();
     void installsAZip();
     void refusesZips_data();
     void refusesZips();

@@ -460,6 +460,16 @@ Plugins::componentFor(QList<plugins::ComponentFor> plugins::Manifest::*list, con
 
 QString Plugins::viewerFor(const QUrl &file) const
 {
+    return shownBy(&plugins::Manifest::viewers, file);
+}
+
+QString Plugins::previewFor(const QUrl &file) const
+{
+    return shownBy(&plugins::Manifest::previews, file);
+}
+
+QString Plugins::shownBy(QList<plugins::Viewer> plugins::Manifest::*list, const QUrl &file) const
+{
     if (safeMode()) {
         return {};
     }
@@ -468,7 +478,7 @@ QString Plugins::viewerFor(const QUrl &file) const
         if (!entry.usable()) {
             continue;
         }
-        if (const QString component{plugins::viewerFor(entry.manifest.viewers, name)}; !component.isEmpty()) {
+        if (const QString component{plugins::viewerFor(entry.manifest.*list, name)}; !component.isEmpty()) {
             return entry.manifest.id + u'/' + component;
         }
     }

@@ -218,6 +218,15 @@ QUrl PluginViewer::url() const
     return m_target.isNull() ? QUrl{} : m_target->fileUrl();
 }
 
+sdk::DocumentRef *PluginViewer::document() const
+{
+    if (m_target.isNull() || !m_target->viewer().isEmpty()) {
+        return nullptr;
+    }
+    auto *const host{qobject_cast<PluginHost *>(sdk::Host::instance())};
+    return host != nullptr ? host->refFor(m_target.data()) : nullptr;
+}
+
 bool PluginViewer::modified() const
 {
     return !m_target.isNull() && m_target->viewModified(this);
@@ -225,7 +234,8 @@ bool PluginViewer::modified() const
 
 void PluginViewer::setModified(bool modified)
 {
-    if (m_target.isNull() || this->modified() == modified) {
+    // A preview's text is modified as Kode's.
+    if (m_target.isNull() || m_target->viewer().isEmpty() || this->modified() == modified) {
         return;
     }
     m_target->setViewModified(this, modified);

@@ -183,6 +183,11 @@ std::expected<void, QString> readContributions(Manifest &manifest, const QJsonOb
         return std::unexpected{viewers.error()};
     }
     manifest.viewers = std::move(*viewers);
+    auto previews{readViewers(contributes.value(u"previews"_s).toArray())};
+    if (!previews) {
+        return std::unexpected{previews.error()};
+    }
+    manifest.previews = std::move(*previews);
     for (const auto &value : contributes.value(u"commands"_s).toArray()) {
         auto command{readCommand(value.toObject(), manifest.id + u'.')};
         if (!command) {
@@ -235,6 +240,7 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .presenters = {},
         .suggesters = {},
         .viewers = {},
+        .previews = {},
         .sdkMajor = sdk.size() == 2 ? sdk.at(0).toInt() : 0,
         .sdkMinor = sdk.size() == 2 ? sdk.at(1).toInt() : 0,
     };

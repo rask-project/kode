@@ -152,6 +152,8 @@ public:
     Q_INVOKABLE void reserveShortcuts(QObject *window);
     // The viewer a plugin has for `file` ("plugin/Component", its type or extension); empty: none.
     [[nodiscard]] QString viewerFor(const QUrl &file) const;
+    // The same for a text file a plugin previews (Document.preview).
+    [[nodiscard]] QString previewFor(const QUrl &file) const;
     // A viewer's component (Document.viewer), the plugin activated; null: it cannot load.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *viewerComponent(const QString &viewer);
     // The toolbar a plugin gives documents of `syntax` (the plugin activated); null: none.
@@ -225,6 +227,8 @@ private:
     // The usable plugin with a component of `list` for `syntax`, and its name.
     [[nodiscard]] std::pair<Entry *, QString>
     componentFor(QList<plugins::ComponentFor> plugins::Manifest::*list, const QString &syntax);
+    // The usable plugin's component of `list` for `file` ("plugin/Component"); empty: none.
+    [[nodiscard]] QString shownBy(QList<plugins::Viewer> plugins::Manifest::*list, const QUrl &file) const;
     void changed(const QString &id);
     // `entry`'s suggester `name`, made once; null when it fails (its error kept).
     [[nodiscard]] sdk::Suggester *suggester(Entry &entry, const QString &name);

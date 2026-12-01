@@ -349,6 +349,50 @@ void TestPlugins::opensAFileInAViewer()
     QVERIFY(next.plugins().viewerFor(image).isEmpty());
 }
 
+void TestPlugins::previewsATextFile()
+{
+    const QString installed{m_files.filePath(u"previews"_s)};
+    writePlugin(
+        m_files,
+        u"previews/demo"_s,
+        manifestWith(
+            u"\"commands\""_s,
+            u"\"previews\": [{\"extensions\": [\"svg\"], \"component\": \"Preview\"}], \"viewers\": "
+            u"[{\"types\": [\"public.image\"], \"component\": \"Viewer\"}], \"commands\""_s
+        )
+    );
+    Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    QVERIFY(roleOf(plugins, u"demo"_s, kode::Plugins::ErrorRole).toString().isEmpty());
+    // By extension, as viewers.
+    QCOMPARE(plugins.previewFor(QUrl::fromLocalFile(u"/a/logo.SVG"_s)), u"demo/Preview"_s);
+    QVERIFY(plugins.previewFor(QUrl::fromLocalFile(u"/a/photo.png"_s)).isEmpty());
+
+    // Read as text, the preview its component, before the viewer of its type; Kode saves and undoes the text.
+    QCOMPARE(plugins.viewerFor(QUrl::fromLocalFile(u"/a/logo.svg"_s)), u"demo/Viewer"_s);
+    kode::Document *const svg{kode.documents.open(createFile(m_files, u"logo.svg"_s))};
+    QVERIFY(svg != nullptr);
+    QVERIFY(svg->viewer().isEmpty());
+    QCOMPARE(svg->preview(), u"demo/Preview"_s);
+    QCOMPARE(svg->textDocument()->text(), u"text\n"_s);
+    kode::PluginViewer preview;
+    preview.setTarget(svg);
+    QVERIFY(preview.document() != nullptr);
+    QCOMPARE(preview.document()->text(), u"text\n"_s);
+    preview.setModified(true);
+    QVERIFY(!svg->modified());
+    QVERIFY(preview.document()->applyEdits(
+        QVariantList{QVariantMap{{u"position"_s, 0}, {u"count"_s, 4}, {u"text"_s, u"svg"_s}}},
+        preview.document()->version()
+    ));
+    QVERIFY(svg->modified());
+    QCOMPARE(svg->textDocument()->text(), u"svg\n"_s);
+
+    // Other text: no preview.
+    kode::Document *const text{kode.documents.open(createFile(m_files, u"notes.txt"_s))};
+    QVERIFY(text != nullptr && text->preview().isEmpty());
+}
+
 void TestPlugins::showsCommandsWithoutLoading()
 {
     Kode kode;

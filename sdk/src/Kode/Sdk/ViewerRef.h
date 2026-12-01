@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/kodesdk_export.h>
 
 #include <QObject>
@@ -14,12 +15,16 @@ namespace kode::sdk
 // closing ask "Save changes?"; Save asks the viewer (saveRequested()), which
 // answers with saveFinished() once written. Kode's Undo, Redo and View's
 // zoom act on it while its split is active (`canUndo`/`canRedo` set by it).
+// A preview (`previews`) shows a text document instead: `document`, whose
+// text it reads and edits; Kode saves and undoes that text itself.
 class KODE_SDK_EXPORT ViewerRef : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Kode gives a viewer its ViewerRef.")
     Q_PROPERTY(QUrl url READ url NOTIFY urlChanged)
+    // A preview's document; null for a viewer's file.
+    Q_PROPERTY(kode::sdk::DocumentRef *document READ document NOTIFY urlChanged)
     Q_PROPERTY(bool modified READ modified WRITE setModified NOTIFY modifiedChanged)
     Q_PROPERTY(bool canUndo READ canUndo WRITE setCanUndo NOTIFY undoChanged)
     Q_PROPERTY(bool canRedo READ canRedo WRITE setCanRedo NOTIFY undoChanged)
@@ -27,6 +32,7 @@ public:
     explicit ViewerRef(QObject *parent = nullptr);
 
     [[nodiscard]] virtual QUrl url() const = 0;
+    [[nodiscard]] virtual DocumentRef *document() const = 0;
     [[nodiscard]] virtual bool modified() const = 0;
     virtual void setModified(bool modified) = 0;
     // After saveRequested(): empty `error`, written (no longer modified); else why not.

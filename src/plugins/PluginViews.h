@@ -119,6 +119,7 @@ public:
     void setTarget(Document *target);
 
     [[nodiscard]] QUrl url() const override;
+    [[nodiscard]] sdk::DocumentRef *document() const override;
     [[nodiscard]] bool modified() const override;
     void setModified(bool modified) override;
     void saveFinished(const QString &error) override;

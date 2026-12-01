@@ -49,6 +49,8 @@ class Document : public QObject
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     // A plugin's viewer shows it ("plugin/Component", docs/PLUGINS.md section 8): no text; empty: text.
     Q_PROPERTY(QString viewer READ viewer NOTIFY fileUrlChanged)
+    // A plugin's component shows its text instead, the text a toggle away (an SVG's); empty: none.
+    Q_PROPERTY(QString preview READ preview NOTIFY fileUrlChanged)
 public:
     explicit Document(QObject *parent = nullptr);
     ~Document() override;
@@ -68,6 +70,8 @@ public:
     [[nodiscard]] static QStringList encodings() { return codec::encodings(); }
     [[nodiscard]] bool loading() const noexcept { return (m_flags & Loading) != 0U; }
     [[nodiscard]] QString viewer() const { return m_viewer; }
+    [[nodiscard]] QString preview() const { return m_preview; }
+    void setPreview(const QString &preview) { m_preview = preview; }
 
     // Each returns false and emits errorOccurred() when it fails (a large or
     // remote file: later, and loadFailed() too if nothing was read before).
@@ -155,6 +159,7 @@ private:
     TextDocument m_text;
     QUrl m_fileUrl;
     QString m_viewer;
+    QString m_preview;
     // Its viewer's views with unsaved changes; borrowed (each leaves before it goes).
     QList<const QObject *> m_modifiedViews;
     codec::Format m_format;

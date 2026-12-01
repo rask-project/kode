@@ -74,6 +74,8 @@ struct Manifest {
     QList<ComponentFor> presenters;
     QList<ComponentFor> suggesters;
     QList<Viewer> viewers;
+    // Text files a component shows instead of their text, the text a toggle away (SVG): same fields.
+    QList<Viewer> previews;
     qint32 sdkMajor{0};
     qint32 sdkMinor{0};
 };

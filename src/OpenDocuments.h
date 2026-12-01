@@ -50,8 +50,13 @@ public:
     // `kode` command) may name a file that does not exist yet: it opens
     // empty, and saving writes it.
     Q_INVOKABLE kode::Document *open(const QUrl &file);
-    // Which plugin's viewer shows a file ("plugin/Component"; empty: none): asked before reading it as text.
-    void setViewers(std::function<QString(const QUrl &)> viewerFor) { m_viewerFor = std::move(viewerFor); }
+    // Which plugin's viewer shows a file ("plugin/Component"; empty: none): asked before reading it as text;
+    // which one previews a text file (Document::preview).
+    void setViewers(std::function<QString(const QUrl &)> viewerFor, std::function<QString(const QUrl &)> previewFor)
+    {
+        m_viewerFor = std::move(viewerFor);
+        m_previewFor = std::move(previewFor);
+    }
     // Opens each of `files` still there, silently (a restored session).
     Q_INVOKABLE void restore(const QStringList &files);
     // The open document of `file`, or null.
@@ -136,6 +141,7 @@ private:
     // Files not open whose fixed lines are formatted: loaded, formatted, saved, gone.
     std::vector<Pointer> m_formatting;
     std::function<QString(const QUrl &)> m_viewerFor;
+    std::function<QString(const QUrl &)> m_previewFor;
     lsp::LanguageServers m_languageServers;
     format::Formatters m_formatters{m_languageServers};
     lint::Linters m_linters{m_languageServers};

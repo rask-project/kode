@@ -267,7 +267,7 @@ each needs is in the last column.
 | `commands` | a menu (`File`, `Edit`, `View`, `Navigate`, `Tools` — a new menu, shown when a plugin puts something in it —, `editor/context`, `sidebar/context`), a shortcut, `when` | — (a `Command` handler in the service or the window's component) | menus built from the plugins' commands (`Instantiator` of `Action`s); shortcut conflicts: Kode's win, listed in Settings > Plugins |
 | `toolbars` | a bar under a split's bar while its document has one of the syntaxes | `view: ViewRef` | `EditorPane`'s `Loader` (`Plugins.toolbarFor()`) |
 | `presenters` | how the lines of a document of the syntaxes look in the editor (live preview) | `document: DocumentRef` (a `Presenter`, C++) | `EditorView`'s `presenter` (`Plugins.presenterFor()`, one per document): rows laid out with the look, headings over several rows, shapes drawn in one geometry node |
-| `previews` | a split beside the active one, showing a document another way, following its edits | `document: DocumentRef`, `view: ViewRef` (scroll sync) | `EditorPane` showing either a `TextEditor` or a plugin's item (section 8); the split's session saved with the plugin and preview |
+| `previews` | a text file shown another way in its split (SVG), its text a toggle away (View > Show Source, ⌥⌘↩, the split's button), by UTType or extension as `viewers`: `{types, extensions, component}`; another split shows the text beside it, following its edits | `viewer` (`ViewerRef`: `document`, the text it reads and edits; Kode saves and undoes it) | `OpenDocuments` reads it as text, `Document.preview` naming the component (asked before the viewers: an SVG is an image too); `EditorPane` shows it while not `showingSource` |
 | `viewers` | a split showing a file Kode does not edit as text, by UTType (conforming: `public.image`) or extension (images, PDF): `{types, extensions, component}` | `viewer` (`ViewerRef`: `url`, `modified`, `saveRequested()`/`saveFinished()`), `Files` | `OpenDocuments` asks the viewers before reading a file as text (here or on a host); a viewer's split saved in the session as its file |
 | `panelPages` | a page of the panel (right or bottom, as Apply Fixes), its title, icon | `window: WindowRef` | `Panel`'s `titles`/`pages`/`icons` and its `Loader` from Kode's pages plus the plugins' |
 | `sidebarPages` | a page of the sidebar beside the folder's tree (as Xcode's navigators: Project, Changes…), an icon in a row under the title bar | `window` | `Sidebar` with pages (the tree the first, the row hidden while it is the only one) |
@@ -339,8 +339,16 @@ per split: the plugin sets `modified`, which the document's `modified` (the
 title, "Save changes?", the quit review) follows; Kode's Save emits
 `saveRequested()` on the views with changes, the document saved once each
 answered `saveFinished()`. The session keeps the file: reopened, the viewer
-again; without the plugin, as before (text, or the system's app). Previews
-remain.
+again; without the plugin, as before (text, or the system's app).
+
+✅ Previews (P2b): a text `Document` with a `preview` ("plugin/Component",
+`Plugins::previewFor()`, asked before the viewers), read, served and linted
+as any text; its split shows the component until View > Show Source (⌥⌘↩,
+the split's `</>` button, per split), with a `PluginViewer` whose
+`document` is its `DocumentRef`: the component reads the text and edits it
+(`applyEdits()`, one undo step), Kode's Undo, Redo and Save act on the text,
+View's zoom on the preview. Two splits show the preview and its text side by
+side.
 
 ---
 
@@ -456,7 +464,9 @@ the text, rendered math.
 
 ### Images
 
-`viewers` for `public.image` (and `.svg`, `.ico`): the image fit to the
+`viewers` for `public.image` (and `.ico`, `.webp`, `.heic`…), `previews`
+for `.svg` (its text a toggle away; an element's colors edited in place):
+the image fit to the
 split, zoom (⌘+ / ⌘- / ⌘0, pinch, ⌥scroll), 1:1, its size and format in
 the bar, animated GIF/WebP, a checkerboard under transparency, SVG at any
 zoom. Read through `Files` (a host's image too), decoded by `Images`
@@ -622,8 +632,9 @@ and falling back without the plugin.
 too.
 **Status:** viewers done in Kode (tests: chosen by type and extension, a
 host's file too; a viewed document's saving through its views; turned
-off, no longer chosen). Images (`rask-project/kode-images`) next; previews
-remain.
+off, no longer chosen); previews (chosen before a viewer of the type, the
+text read and edited through `ViewerRef.document`). Images
+(`rask-project/kode-images`) next.
 
 ### P3 — Packaging
 

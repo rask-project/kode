@@ -35,8 +35,11 @@ Item {
     property NativeWindow nativeWindow: null
 
     readonly property EditorView editor: textEditor.editor
-    // A plugin's viewer shows the document (an image); null: its text, or nothing.
+    // A plugin's viewer shows the document (an image, an SVG's preview); null: its text, or nothing.
     readonly property PluginViewer viewer: viewerLoader.item ? pluginViewer : null
+    // A document a plugin previews (an SVG) shows its text instead (View > Show Source).
+    property bool showingSource: false
+    readonly property bool previewable: (pane.document?.preview ?? "") !== ""
     // The documents this split showed, for Back and Forward.
     readonly property DocumentHistory history: documentHistory
     readonly property url fileUrl: document ? document.fileUrl : ""
@@ -62,6 +65,12 @@ Item {
     // A right click in the editor.
     signal contextMenuRequested
     signal applyFixesRequested
+
+    // Between a previewed document's preview and its text, focused.
+    function toggleSource() {
+        showingSource = !showingSource;
+        focusEditor();
+    }
 
     function focusEditor() {
         if (viewerLoader.item)
@@ -214,6 +223,7 @@ Item {
         if (!pane.navigating && pane.shownDocument)
             documentHistory.addLeft(pane.shownDocument);
         pane.shownDocument = pane.document;
+        pane.showingSource = false;
         documentHistory.visit(pane.document);
         if (!pane.document)
             searchBar.visible = false;
@@ -513,6 +523,14 @@ Item {
             spacing: 2
 
             TitleBarButton {
+                visible: pane.previewable
+                icon.name: "chevron.left.forwardslash.chevron.right"
+                checked: pane.showingSource
+                Accessible.name: pane.showingSource ? qsTr("Show preview") : qsTr("Show source")
+                toolTip: pane.showingSource ? qsTr("Show Preview") : qsTr("Show Source")
+                onClicked: pane.toggleSource()
+            }
+            TitleBarButton {
                 icon.name: "square.split.2x1"
                 Accessible.name: qsTr("Split side by side")
                 toolTip: qsTr("Split Side by Side")
@@ -634,7 +652,7 @@ Item {
             pane.quickFix();
         }
 
-        visible: pane.document !== null && pane.document.viewer === ""
+        visible: pane.document !== null && viewerLoader.kind === ""
         // A large file still being read: nothing to edit yet.
         enabled: !(pane.document?.loading ?? false)
         anchors.top: searchBar.bottom
@@ -680,7 +698,7 @@ Item {
     Loader {
         id: viewerLoader
 
-        readonly property string kind: pane.document?.viewer ?? ""
+        readonly property string kind: !pane.document ? "" : pane.document.viewer !== "" ? pane.document.viewer : pane.showingSource || pane.document.loading ? "" : pane.document.preview
 
         anchors.top: bar.bottom
         anchors.left: parent.left
@@ -727,7 +745,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 26
-        active: pane.document !== null && !pane.document.loading && pane.document.viewer === ""
+        active: pane.document !== null && !pane.document.loading && viewerLoader.kind === ""
 
         sourceComponent: StatusBar {
             editor: textEditor.editor
