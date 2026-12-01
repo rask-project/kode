@@ -454,7 +454,9 @@ Guidance for AI agents working in this repository.
   edits in one undo step, `presenting`), `Presenter` and `LineLook` (how a
   document's lines look: SDK 1.1), `Suggester` (suggestions after the caret:
   `request()` by ticket, `answer()`; SDK 1.2, with `DocumentRef.lineAt()`/
-  `lineStart()`). Plugins see only these: nothing of the
+  `lineStart()`), `Http`/`HttpReply` (HTTP and HTTPS through NSURLSession,
+  `Http.mm`: the session's callbacks forwarded to the reply's thread,
+  streamed by lines; SDK 1.3). Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

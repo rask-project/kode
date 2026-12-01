@@ -2,7 +2,7 @@
 # backing the QML module Kode.Sdk, embedded in Kode.app. Versioned on its
 # own: plugins load in any Kode with the same major and a later minor.
 set(KODE_SDK_VERSION_MAJOR 1)
-set(KODE_SDK_VERSION_MINOR 2)
+set(KODE_SDK_VERSION_MINOR 3)
 set(KODE_SDK_VERSION "${KODE_SDK_VERSION_MAJOR}.${KODE_SDK_VERSION_MINOR}.0")
 set(KODE_SDK_VERSION_MAJOR ${KODE_SDK_VERSION_MAJOR} PARENT_SCOPE)
 set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)
@@ -12,6 +12,7 @@ include(GenerateExportHeader)
 set(public_headers
     src/Kode/Sdk/DocumentRef.h
     src/Kode/Sdk/Files.h
+    src/Kode/Sdk/Http.h
     src/Kode/Sdk/LineLook.h
     src/Kode/Sdk/Plugin.h
     src/Kode/Sdk/Presenter.h
@@ -25,6 +26,7 @@ set(sources
     src/Kode/Sdk/Files.cpp
     src/Kode/Sdk/Host.h
     src/Kode/Sdk/Host.cpp
+    src/Kode/Sdk/Http.mm
     src/Kode/Sdk/Plugin.cpp
     src/Kode/Sdk/Presenter.cpp
     src/Kode/Sdk/Suggester.cpp
@@ -63,16 +65,17 @@ target_include_directories(kode_sdk
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Kode/Sdk
 )
-target_link_libraries(kode_sdk PUBLIC Qt6::Core Qt6::Qml Qt6::QmlIntegration)
+target_link_libraries(kode_sdk PUBLIC Qt6::Core Qt6::Qml Qt6::QmlIntegration PRIVATE "-framework Foundation")
 # What a plugin is built against; Kode checks a manifest's "sdk" with them.
 target_compile_definitions(kode_sdk PUBLIC
     KODE_SDK_VERSION_MAJOR=${KODE_SDK_VERSION_MAJOR}
     KODE_SDK_VERSION_MINOR=${KODE_SDK_VERSION_MINOR}
 )
 target_compile_options(kode_sdk PRIVATE -fno-exceptions)
+set_source_files_properties(src/Kode/Sdk/Http.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 foreach(source IN LISTS sources)
-    if(source MATCHES "\\.cpp$")
+    if(source MATCHES "\\.(cpp|mm)$")
         set_property(SOURCE ${source} APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Debug>:-Wpadded>)
     endif()
 endforeach()

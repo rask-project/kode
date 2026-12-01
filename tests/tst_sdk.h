@@ -4,7 +4,8 @@
 #include <QTemporaryDir>
 
 // The plugins' SDK over Kode's host: the documents a plugin sees, their
-// text and edits, the active one, opening, files here, and the same from QML.
+// text and edits, the active one, opening, files here, HTTP from a local
+// server, and the same from QML.
 class TestSdk : public QObject
 {
     Q_OBJECT
@@ -17,6 +18,9 @@ private slots:
     void opensThroughKode();
     void readsAndWritesFilesHere();
     void reachesTheSdkFromQml();
+    void streamsAnHttpAnswer();
+    void sendsAnHttpBody();
+    void failsAndCancelsHttp();
 
 private:
     QTemporaryDir m_files;

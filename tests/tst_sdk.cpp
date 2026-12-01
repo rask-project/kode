@@ -7,6 +7,7 @@
 
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Files.h>
+#include <Kode/Sdk/Http.h>
 #include <Kode/Sdk/Workspace.h>
 
 #include <QFile>
@@ -14,7 +15,12 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+
 #include <QTest>
+#include <functional>
 
 #include <memory>
 
@@ -34,6 +40,60 @@ QUrl createFile(const QTemporaryDir &dir, const QString &name, const QByteArray 
     }
     file.write(bytes);
     return QUrl::fromLocalFile(file.fileName());
+}
+
+// A local HTTP server: answers each request with `answer(request)`'s parts,
+// one every 50 ms, then closes.
+class StandInServer : public QTcpServer
+{
+public:
+    std::function<QList<QByteArray>(const QByteArray &)> answer;
+
+    StandInServer()
+    {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            QTcpSocket *const socket{nextPendingConnection()};
+            connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
+                QByteArray &request{m_requests[socket]};
+                request += socket->readAll();
+                const qsizetype end{request.indexOf("\r\n\r\n")};
+                const qsizetype length{request.contains("Content-Length:") ? request.split(':').size() : 0};
+                if (end < 0 || (length > 0 && !complete(request, end))) {
+                    return;
+                }
+                QList<QByteArray> parts{answer(request)};
+                for (qsizetype i{0}; i < parts.size(); ++i) {
+                    QTimer::singleShot(i * 50, socket, [socket, part = parts.at(i), last = i + 1 == parts.size()] {
+                        socket->write(part);
+                        if (last) {
+                            socket->disconnectFromHost();
+                        }
+                    });
+                }
+            });
+        });
+    }
+
+    [[nodiscard]] QUrl url(const QString &path) const
+    {
+        return QUrl{u"http://127.0.0.1:%1%2"_s.arg(serverPort()).arg(path)};
+    }
+
+private:
+    static bool complete(const QByteArray &request, qsizetype end)
+    {
+        const qsizetype at{request.indexOf("Content-Length:")};
+        const qsizetype length{request.mid(at + 15, request.indexOf("\r\n", at) - at - 15).trimmed().toLongLong()};
+        return request.size() - end - 4 >= length;
+    }
+
+    QHash<const QTcpSocket *, QByteArray> m_requests;
+};
+
+QByteArray chunk(const QByteArray &bytes)
+{
+    return QByteArray::number(bytes.size(), 16) + "\r\n" + bytes + "\r\n";
 }
 
 } // namespace
@@ -254,3 +314,100 @@ QtObject {
 }
 
 QTEST_MAIN(TestSdk)
+
+void TestSdk::streamsAnHttpAnswer()
+{
+    StandInServer server;
+    server.answer = [](const QByteArray &) {
+        return QList<QByteArray>{
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nX-Stand-In: yes\r\nTransfer-Encoding: "
+            "chunked\r\n\r\n",
+            chunk("data: one\n"),
+            chunk("data: tw"),
+            chunk("o\r\n"),
+            "0\r\n\r\n",
+        };
+    };
+    const std::unique_ptr<kode::sdk::HttpReply> reply{kode::sdk::Http::send({.url = server.url(u"/events"_s)})};
+    QSignalSpy responded{reply.get(), &kode::sdk::HttpReply::responded};
+    QSignalSpy finished{reply.get(), &kode::sdk::HttpReply::finished};
+    QStringList lines;
+    connect(reply.get(), &kode::sdk::HttpReply::readyRead, this, [&reply, &lines] {
+        while (reply->canReadLine()) {
+            lines.append(QString::fromUtf8(reply->readLine()));
+        }
+    });
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(responded.size(), 1);
+    QVERIFY2(reply->error().isEmpty(), qPrintable(reply->error()));
+    QCOMPARE(reply->status(), 200);
+    QCOMPARE(reply->headers().value(u"x-stand-in"_s).toString(), u"yes"_s);
+    QCOMPARE(lines, (QStringList{u"data: one"_s, u"data: two"_s}));
+}
+
+void TestSdk::sendsAnHttpBody()
+{
+    StandInServer server;
+    QByteArray received;
+    server.answer = [&received](const QByteArray &request) {
+        received = request;
+        const QByteArray body{request.mid(request.indexOf("\r\n\r\n") + 4)};
+        return QList<QByteArray>{
+            "HTTP/1.1 404 Not Found\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body
+        };
+    };
+    const std::unique_ptr<kode::sdk::HttpReply> reply{kode::sdk::Http::send({
+        .url = server.url(u"/echo"_s),
+        .method = "POST",
+        .headers = {{"Content-Type", "application/json"}, {"Authorization", "Bearer key"}},
+        .body = R"({"prompt": "ä"})",
+    })};
+    QSignalSpy finished{reply.get(), &kode::sdk::HttpReply::finished};
+    QVERIFY(finished.wait(5000));
+    // An HTTP error is a status, not a failure.
+    QVERIFY(reply->error().isEmpty());
+    QCOMPARE(reply->status(), 404);
+    QVERIFY(received.startsWith("POST /echo "));
+    QVERIFY(received.contains("Authorization: Bearer key"));
+    QCOMPARE(reply->readAll(), R"({"prompt": "ä"})"_ba);
+}
+
+void TestSdk::failsAndCancelsHttp()
+{
+    quint16 closed{0};
+    {
+        QTcpServer probe;
+        probe.listen(QHostAddress::LocalHost);
+        closed = probe.serverPort();
+    }
+    const std::unique_ptr<kode::sdk::HttpReply> refused{
+        kode::sdk::Http::send({.url = QUrl{u"http://127.0.0.1:%1/"_s.arg(closed)}})
+    };
+    QSignalSpy failed{refused.get(), &kode::sdk::HttpReply::finished};
+    QVERIFY(failed.wait(5000));
+    QVERIFY(!refused->error().isEmpty());
+    QCOMPARE(refused->status(), 0);
+
+    StandInServer server;
+    server.answer = [](const QByteArray &) {
+        QList<QByteArray> parts{"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"};
+        for (qint32 i{0}; i < 40; ++i) {
+            parts.append(chunk("more\n"));
+        }
+        return parts;
+    };
+    const std::unique_ptr<kode::sdk::HttpReply> reply{kode::sdk::Http::send({.url = server.url(u"/slow"_s)})};
+    QSignalSpy responded{reply.get(), &kode::sdk::HttpReply::responded};
+    QSignalSpy finished{reply.get(), &kode::sdk::HttpReply::finished};
+    QVERIFY(responded.wait(5000));
+    reply->abort();
+    QVERIFY(finished.wait(5000));
+    QVERIFY(!reply->error().isEmpty());
+
+    // Destroyed while running: nothing comes after.
+    auto dropped{kode::sdk::Http::send({.url = server.url(u"/slow"_s)})};
+    QSignalSpy started{dropped.get(), &kode::sdk::HttpReply::responded};
+    QVERIFY(started.wait(5000));
+    dropped.reset();
+    QTest::qWait(200);
+}

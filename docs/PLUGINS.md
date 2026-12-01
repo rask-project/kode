@@ -243,7 +243,7 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | `Files` | `read`, `write` (with the version read), `stat`, `list`, `watch`/`unwatch`, `create`, `rename`, `trash` — by URL, here or on a host; a file open in Kode is read as edited (unsaved) when asked so | `QFile`/`QSaveFile`, `remote::files`, `Fs`/`Watch` |
 | `Process` | `start({folder, program, arguments, environment, stdin})`: on the folder's machine, the program found in the search path (`LanguageServers::searchPath()` here, `process/which` there); stdout/stderr as lines or bytes, `write()`, `closeWrite()`, `signal()`, `exited(code)` | `QProcess`, `RemoteProcess` |
 | `JsonRpc` | a `Process`' stdio as JSON-RPC 2.0, framed by Content-Length (LSP) or by lines (ACP); requests with handlers, notifications, requests from the other side answered by the plugin | `lsp::Protocol` |
-| `Http` | requests with headers and a body, the response streamed (bytes, lines, server-sent events), cancel; the system's proxies and certificates | NSURLSession (new) |
+| `Http` | requests with headers and a body, the response streamed (bytes, lines, server-sent events), cancel; the system's proxies and certificates. ✅ SDK 1.3: `Http::send()`/`Http.request()`, `HttpReply` (status, headers, `readAll()`/`readLine()`, `abort()`); plain HTTP to local hosts only (macOS's App Transport Security) | NSURLSession (`sdk/src/Kode/Sdk/Http.mm`) |
 | `Secrets` | `store(key, value)`, `read`, `remove`: the Keychain, an item per plugin and key | Security.framework (new; `rask` if another app wants it) |
 | `Highlighting` | `formats(text, syntax)`: a text's format ranges in the current theme, on a worker | `SyntaxHighlighter`'s definitions |
 | `Diff` | `lines(a, b)`: the changes between two texts, on a worker | `format::textDiff()` |
@@ -518,7 +518,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | 🟡 |
 | P4 — Installing: the registry, Settings > Plugins | 🟡 |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
-| P6 — Processes, JSON-RPC, HTTP, secrets | ⬜ |
+| P6 — Processes, JSON-RPC, HTTP, secrets | 🟡 |
 | P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
 | P8 — Building; CMake | ⬜ |
 | P9 — Inline completion; Sufflør | 🟡 |
@@ -657,6 +657,9 @@ framings against a stand-in, an HTTP stream from a local server, a secret
 stored and read.
 **Done when:** a plugin can run a program where the folder is, talk JSON-RPC
 to it, stream an HTTP answer and keep a key.
+**Status:** `Http` done (SDK 1.3; tests: a chunked stream read by lines,
+a POST's body and headers with an error status, a refused connection, an
+abort, a reply destroyed while running — against a local server).
 
 ### P7 — Decorations, diagnostics, the diff view; Git
 
