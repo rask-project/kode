@@ -9,6 +9,7 @@
 #include <Kode/Sdk/Suggester.h>
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJSEngine>
@@ -18,6 +19,8 @@
 #include <QSettings>
 
 #include <algorithm>
+
+#include <sys/xattr.h>
 
 using namespace Qt::StringLiterals;
 
@@ -31,6 +34,20 @@ constexpr qint32 SdkMajor{KODE_SDK_VERSION_MAJOR};
 constexpr qint32 SdkMinor{KODE_SDK_VERSION_MINOR};
 
 const QString loadingKey{u"plugins/loading"_s};
+
+// Unpacked by the Finder from a download: macOS would stop Kode on loading its
+// library (Gatekeeper's prompt, on the type loader's thread).
+bool quarantined(const QString &folder)
+{
+    QDirIterator files{folder, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories};
+    while (files.hasNext()) {
+        const QByteArray path{QFile::encodeName(files.next())};
+        if (getxattr(path.constData(), "com.apple.quarantine", nullptr, 0, 0, XATTR_NOFOLLOW) >= 0) {
+            return true;
+        }
+    }
+    return false;
+}
 const QString disabledKey{u"plugins/disabled"_s};
 
 QString settingKey(const QString &plugin, const QString &key)
@@ -195,6 +212,9 @@ void Plugins::read(const QString &folder, bool development)
         entry.manifest.id = QFileInfo{folder}.fileName();
         entry.manifest.name = entry.manifest.id;
         entry.error = manifest.error();
+    }
+    if (entry.error.isEmpty() && !development && quarantined(folder)) {
+        entry.error = tr("Downloaded and unpacked by the Finder: install its zip with Install… instead.");
     }
     if (entry.error.isEmpty() && !development && entry.manifest.id != QFileInfo{folder}.fileName()) {
         entry.error = tr("Its id, %1, is not its folder's name.").arg(entry.manifest.id);
@@ -405,7 +425,12 @@ QQmlComponent *Plugins::component(Entry &entry, const QString &name)
         return made;
     }
     auto component{std::make_unique<QQmlComponent>(m_engine, this)};
+    // Its library may load only now (a plugin without a service): guarded as activate() is.
+    QSettings settings;
+    settings.setValue(loadingKey, entry.manifest.id);
+    settings.sync();
     component->loadFromModule(entry.manifest.module, name);
+    settings.remove(loadingKey);
     if (!component->isReady()) {
         entry.error = component->errorString().trimmed();
         changed(entry.manifest.id);

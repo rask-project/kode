@@ -167,16 +167,23 @@ void TestPlugins::listsThePluginsFound()
     writePlugin(m_files, u"installed/misnamed"_s, manifestWith({}, {}));
     writePlugin(m_files, u"installed/broken"_s, "{"_ba);
     QDir{}.mkpath(installed + u"/empty"_s);
+    // As the Finder unpacks a download.
+    writePlugin(m_files, u"installed/quarantined"_s, manifestWith(u"\"demo"_s, u"\"quarantined"_s));
+    QProcess::execute(
+        u"/usr/bin/xattr"_s,
+        {u"-w"_s, u"com.apple.quarantine"_s, u"0081;00000000;Test;"_s, installed + u"/quarantined/kode-plugin.json"_s}
+    );
     // Being made: replaces an installed one of its id.
     writePlugin(m_files, u"installed/hello"_s, manifestWith(u"\"demo"_s, u"\"hello"_s));
 
     const Kode kode{installed};
     const kode::Plugins &plugins{kode.plugins()};
-    QCOMPARE(plugins.count(), 5);
+    QCOMPARE(plugins.count(), 6);
     QVERIFY(roleOf(plugins, u"demo"_s, kode::Plugins::ErrorRole).toString().isEmpty());
     QVERIFY(roleOf(plugins, u"misnamed"_s, kode::Plugins::ErrorRole).toString().contains(u"folder's name"_s));
     QVERIFY(roleOf(plugins, u"broken"_s, kode::Plugins::ErrorRole).toString().contains(u"JSON"_s));
     QVERIFY(roleOf(plugins, u"empty"_s, kode::Plugins::ErrorRole).toString().contains(u"no kode-plugin.json"_s));
+    QVERIFY(roleOf(plugins, u"quarantined"_s, kode::Plugins::ErrorRole).toString().contains(u"Install…"_s));
     QCOMPARE(roleOf(plugins, u"hello"_s, kode::Plugins::NameRole).toString(), u"Hello"_s);
     QVERIFY(roleOf(plugins, u"hello"_s, kode::Plugins::DevelopmentRole).toBool());
     QVERIFY(roleOf(plugins, u"hello"_s, kode::Plugins::EnabledRole).toBool());

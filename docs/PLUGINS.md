@@ -395,6 +395,14 @@ linker's own signature, renewed by `kode_add_plugin()` after stripping).
 Should Kode ever take the hardened runtime, it needs
 `com.apple.security.cs.disable-library-validation`.
 
+A plugin unpacked by the Finder from a download keeps the quarantine:
+loading its library brings Gatekeeper's prompt on the QML type loader's
+thread, which stops Kode (and a failed answer leaves that path blocked
+until `syspolicyd` restarts). Such a plugin is refused when found, its row
+saying to use Install…, which unpacks without the quarantine. Every load of
+a plugin's module (its service, or a component when it has none) is under
+the crash guard.
+
 ---
 
 ## 10. Trust
