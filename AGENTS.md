@@ -452,7 +452,9 @@ Guidance for AI agents working in this repository.
   `Command` (a manifest's command's handler), `PluginService` (the root of
   a plugin's service), `ViewRef` (a split's view for a toolbar: selection,
   edits in one undo step, `presenting`), `Presenter` and `LineLook` (how a
-  document's lines look: SDK 1.1). Plugins see only these: nothing of the
+  document's lines look: SDK 1.1), `Suggester` (suggestions after the caret:
+  `request()` by ticket, `answer()`; SDK 1.2, with `DocumentRef.lineAt()`/
+  `lineStart()`). Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginHost` (QML singleton,
   the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
@@ -466,9 +468,14 @@ Guidance for AI agents working in this repository.
   plugin's settings in `plugins/<id>/settings`; `PluginCommands`, a menu's
   commands from the manifests whose `when` holds, Kode's shortcuts taken
   away: `reserveShortcuts()`; `toolbarFor()` and `presenterFor()`, the
-  manifests' toolbars and presenters by syntax, a presenter per document),
+  manifests' toolbars and presenters by syntax, a presenter per document;
+  `suggesterFor()`, a manifest's suggester (`"*"`: any syntax), made once,
+  an adapter per document; `settings`, the manifests' settings, for
+  Settings > Plugins' rows under each plugin that is on),
   `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
-  `LinePresenter`; `PluginView`, the `ViewRef` over a split's editor).
+  `LinePresenter`; `PluginSuggester`, its `Suggester` as the editor's
+  `InlineSuggester`, its tickets told apart by a serial; `PluginView`, the
+  `ViewRef` over a split's editor).
   `PluginMenuItem.qml` — one in the menus
   (`EditorWindow.qml`: File, Edit, View, Navigate, and a Tools menu made
   when it has any); Settings > Plugins lists them.
@@ -654,6 +661,18 @@ Guidance for AI agents working in this repository.
     raised and lowered (glyph runs ignore vertical alignment). A click on a
     checkbox puts its replacement; ⌘click on a target emits `linkActivated`
     (`EditorPane.openLink()`, `OpenDocuments::linkedFile()`).
+  - Suggestions (`suggester`, an `InlineSuggester` from
+    `Plugins.suggesterFor()`; Edit > Suggest, ⌃G): asked 100 ms after the
+    caret last moved (one caret, no selection, no composition), the answer
+    dropped unless its ticket is the last and the caret still there (queued:
+    a cache answers before `request()` returns); shown in the caret's row
+    (`Row::ghost`: inserted into its text, faint, its line breaks as U+2028
+    so the layout breaks there; the row's columns past it mapped by
+    `Row::shown()`/`unshown()`; its extra rows counted by `m_ghostRows`
+    without the wrap index, which measures them); Tab takes it, ⇧Tab its
+    first line, ⌥→ a word (`takeSuggestion()`, the rest kept), typing what
+    it shows keeps the rest, Escape, a move, focus out or new text dismiss
+    it (its row dropped: `dropGhostRow()`).
   - Semantic highlighting: a row keeps the tokens it was laid out with
     and is laid out again when they change; their formats
     (`SyntaxHighlighter::semanticFormat()`: the theme's "semantic-styles",

@@ -164,6 +164,7 @@ qt_add_qml_module(kode
         src/editor/Indentation.h
         src/editor/Indentation.cpp
         src/editor/LinePresenter.h
+        src/editor/InlineSuggester.h
         src/editor/Matching.h
         src/editor/Matching.cpp
         src/editor/Minimap.h

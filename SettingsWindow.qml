@@ -1531,6 +1531,68 @@ Window {
                     }
                 }
             }
+            // Each plugin's own settings (its manifest's), while it is on.
+            Repeater {
+                model: Plugins
+
+                delegate: ColumnLayout {
+                    id: pluginSettings
+
+                    required property string pluginId
+                    required property string name
+                    required property bool on
+                    required property var settings
+
+                    Layout.fillWidth: true
+                    Layout.topMargin: 12
+                    visible: pluginSettings.on && pluginSettings.settings.length > 0
+                    spacing: 6
+
+                    Label {
+                        text: pluginSettings.name
+                        font.bold: true
+                    }
+                    FormGroup {
+                        Repeater {
+                            model: pluginSettings.settings
+
+                            delegate: FormRow {
+                                id: settingRow
+
+                                required property var modelData
+                                required property int index
+                                readonly property string key: settingRow.modelData.key
+                                readonly property string type: settingRow.modelData.type
+                                readonly property var value: Plugins.setting(pluginSettings.pluginId, settingRow.key)
+
+                                label: settingRow.modelData.title
+                                showSeparator: settingRow.index > 0
+
+                                Switch {
+                                    visible: settingRow.type === "bool"
+                                    checked: settingRow.value === true || settingRow.value === "true"
+                                    onToggled: Plugins.setSetting(pluginSettings.pluginId, settingRow.key, checked)
+                                }
+                                SpinBox {
+                                    visible: settingRow.type === "int"
+                                    editable: true
+                                    from: 0
+                                    to: 1000000
+                                    value: Number(settingRow.value)
+                                    onValueModified: Plugins.setSetting(pluginSettings.pluginId, settingRow.key, value)
+                                }
+                                FilledTextField {
+                                    visible: settingRow.type !== "bool" && settingRow.type !== "int"
+                                    Layout.preferredWidth: 260
+                                    text: settingRow.value === undefined ? "" : String(settingRow.value)
+                                    echoMode: settingRow.type === "secret" ? TextInput.Password : TextInput.Normal
+                                    onEditingFinished: Plugins.setSetting(pluginSettings.pluginId, settingRow.key, text)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Updates: Sparkle's schedule and the release channel.

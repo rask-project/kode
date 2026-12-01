@@ -63,4 +63,10 @@ private slots:
     void foldsTheBlockStartingOnTheCaretsLine();
     void movesPastFoldsAndOpensThemForEdits();
     void foldsByIndentation();
+    void suggestionShowsAndTabTakesIt();
+    void typedOverTheSuggestionStays();
+    void suggestionTakenByLineAndWord();
+    void movingOrEscapeDismissesTheSuggestion();
+    void staleSuggestionsAreDropped();
+    void suggestionAskedOnlyOnceTypingPauses();
 };

@@ -5,6 +5,7 @@
 
 #include <Kode/Sdk/Plugin.h>
 #include <Kode/Sdk/Presenter.h>
+#include <Kode/Sdk/Suggester.h>
 
 #include <QDir>
 #include <QFile>
@@ -275,7 +276,8 @@ void Plugins::activateFor(const QString &syntax)
 {
     QStringList wanted;
     for (const Entry &plugin : m_plugins) {
-        if (plugin.usable() && !plugin.has(Entry::Active) && plugin.manifest.syntaxes.contains(syntax)) {
+        const QStringList &syntaxes{plugin.manifest.syntaxes};
+        if (plugin.usable() && !plugin.has(Entry::Active) && (syntaxes.contains(syntax) || syntaxes.contains(u"*"_s))) {
             wanted.append(plugin.manifest.id);
         }
     }
@@ -426,6 +428,59 @@ LinePresenter *Plugins::presenterFor(Document *document, const QString &syntax)
     return adapter.release();
 }
 
+InlineSuggester *Plugins::suggesterFor(Document *document, const QString &syntax)
+{
+    if (document == nullptr) {
+        return nullptr;
+    }
+    const auto [entry, name]{componentFor(&plugins::Manifest::suggesters, syntax)};
+    const QString key{entry != nullptr ? entry->manifest.id + u'/' + name : QString{}};
+    PluginSuggester *const existing{m_suggesterViews.value(document)};
+    if (existing != nullptr && existing->key() == key) {
+        return existing;
+    }
+    if (existing != nullptr) {
+        existing->deleteLater();
+        m_suggesterViews.remove(document);
+    }
+    sdk::Suggester *const shared{entry != nullptr ? suggester(*entry, name) : nullptr};
+    if (shared == nullptr) {
+        return nullptr;
+    }
+    auto adapter{std::make_unique<PluginSuggester>(key, *shared, m_host->refFor(document), ++m_suggesterSerial, this)};
+    QJSEngine::setObjectOwnership(adapter.get(), QJSEngine::CppOwnership);
+    connect(document, &QObject::destroyed, adapter.get(), &QObject::deleteLater);
+    connect(document, &QObject::destroyed, this, [this, document] { m_suggesterViews.remove(document); });
+    m_suggesterViews.insert(document, adapter.get());
+    return adapter.release();
+}
+
+sdk::Suggester *Plugins::suggester(Entry &entry, const QString &name)
+{
+    const QString key{entry.manifest.id + u'/' + name};
+    if (sdk::Suggester *const made{m_suggesters.value(key)}; made != nullptr) {
+        return made;
+    }
+    QQmlComponent *const made{component(entry, name)};
+    if (made == nullptr) {
+        return nullptr;
+    }
+    std::unique_ptr<QObject> object{made->create()};
+    auto *const suggester{qobject_cast<sdk::Suggester *>(object.get())};
+    if (suggester == nullptr) {
+        entry.error = made->isError() ? made->errorString().trimmed() : tr("Its %1 is not a Suggester.").arg(name);
+        changed(entry.manifest.id);
+        return nullptr;
+    }
+    // This one's child from here on.
+    object->setParent(this);
+    QObject const *const child{object.release()};
+    Q_ASSERT(child->parent() == this);
+    QJSEngine::setObjectOwnership(suggester, QJSEngine::CppOwnership);
+    m_suggesters.insert(key, suggester);
+    return suggester;
+}
+
 bool Plugins::isActive(const QString &id) const
 {
     const Entry *const entry{find(id)};
@@ -472,6 +527,14 @@ QVariant Plugins::data(const QModelIndex &index, qint32 role) const
         std::ranges::transform(manifest.commands, std::back_inserter(titles), &plugins::Command::title);
         return titles;
     }
+    case SettingsRole: {
+        QVariantList settings;
+        for (const plugins::Setting &setting : manifest.settings) {
+            settings.append(QVariantMap{{u"key"_s, setting.key}, {u"title"_s, setting.title}, {u"type"_s, setting.type}}
+            );
+        }
+        return settings;
+    }
     case ConflictsRole: {
         QStringList conflicts;
         for (const plugins::Command &command : manifest.commands) {
@@ -502,6 +565,7 @@ QHash<qint32, QByteArray> Plugins::roleNames() const
         {ActiveRole, "loaded"},
         {DevelopmentRole, "development"},
         {CommandsRole, "commands"},
+        {SettingsRole, "settings"},
         {ConflictsRole, "conflicts"},
     };
 }

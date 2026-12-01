@@ -276,6 +276,18 @@ QString PluginHost::line(quint64 id, qint64 line) const
     return document != nullptr ? document->textDocument()->buffer().line(line) : QString{};
 }
 
+qint64 PluginHost::lineAt(quint64 id, qint64 position) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument()->buffer().lineAt(position) : 0;
+}
+
+qint64 PluginHost::lineStart(quint64 id, qint64 line) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument()->buffer().lineStart(line) : 0;
+}
+
 bool PluginHost::applyEdits(quint64 id, const QList<sdk::Edit> &edits)
 {
     Document *const document{this->document(id)};

@@ -60,6 +60,8 @@ public:
     [[nodiscard]] qint64 lineCount(quint64 id) const override;
     [[nodiscard]] QString text(quint64 id, qint64 position, qint64 count) const override;
     [[nodiscard]] QString line(quint64 id, qint64 line) const override;
+    [[nodiscard]] qint64 lineAt(quint64 id, qint64 position) const override;
+    [[nodiscard]] qint64 lineStart(quint64 id, qint64 line) const override;
     bool applyEdits(quint64 id, const QList<sdk::Edit> &edits) override;
     bool save(quint64 id) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;

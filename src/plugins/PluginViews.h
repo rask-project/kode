@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EditorView.h"
+#include "InlineSuggester.h"
 #include "LinePresenter.h"
 
 #include <Kode/Sdk/ViewRef.h>
@@ -16,6 +17,7 @@ class Document;
 namespace sdk
 {
 class Presenter;
+class Suggester;
 } // namespace sdk
 
 // A plugin's presenter for one document (Plugins::presenterFor()), as an
@@ -33,6 +35,34 @@ public:
 private:
     QPointer<sdk::Presenter> m_presenter;
     QString m_key;
+};
+
+// A plugin's suggester for one document (Plugins::suggesterFor()), as an
+// EditorView takes it; the suggester is shared by every document's.
+class PluginSuggester : public InlineSuggester
+{
+    Q_OBJECT
+public:
+    // `key`: the plugin and its component; `serial`: this one's, telling its tickets apart.
+    PluginSuggester(
+        QString key,
+        sdk::Suggester &suggester,
+        sdk::DocumentRef *document,
+        qint64 serial,
+        QObject *parent = nullptr
+    );
+
+    [[nodiscard]] const QString &key() const noexcept { return m_key; }
+    qint64 request(qint64 position, bool asked) override;
+    void cancel(qint64 ticket) override;
+    void accepted(qint64 position, const QString &text) override;
+
+private:
+    QPointer<sdk::Suggester> m_suggester;
+    QPointer<sdk::DocumentRef> m_document;
+    QString m_key;
+    qint64 m_serial{0};
+    qint64 m_count{0};
 };
 
 // A split's editor as a plugin's toolbar gets it (`view`): EditorPane's.

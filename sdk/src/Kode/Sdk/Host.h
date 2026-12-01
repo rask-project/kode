@@ -73,6 +73,8 @@ public:
     [[nodiscard]] virtual qint64 lineCount(quint64 id) const = 0;
     [[nodiscard]] virtual QString text(quint64 id, qint64 position, qint64 count) const = 0;
     [[nodiscard]] virtual QString line(quint64 id, qint64 line) const = 0;
+    [[nodiscard]] virtual qint64 lineAt(quint64 id, qint64 position) const = 0;
+    [[nodiscard]] virtual qint64 lineStart(quint64 id, qint64 line) const = 0;
     // `edits` by position, apart: one undo step; false (nothing made) otherwise.
     virtual bool applyEdits(quint64 id, const QList<Edit> &edits) = 0;
     virtual bool save(quint64 id) = 0;

@@ -17,6 +17,7 @@ set(editor_sources
     ../src/editor/Indentation.h
     ../src/editor/Indentation.cpp
     ../src/editor/LinePresenter.h
+    ../src/editor/InlineSuggester.h
     ../src/editor/Matching.h
     ../src/editor/Matching.cpp
     ../src/editor/Minimap.h

@@ -64,6 +64,7 @@ struct Manifest {
     QList<Setting> settings;
     QList<ComponentFor> toolbars;
     QList<ComponentFor> presenters;
+    QList<ComponentFor> suggesters;
     qint32 sdkMajor{0};
     qint32 sdkMinor{0};
 };
@@ -74,7 +75,7 @@ struct Manifest {
 // `json` read and checked: why not, else the manifest. `sdkMajor`/`sdkMinor`: Kode's SDK.
 [[nodiscard]] std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdkMajor, qint32 sdkMinor);
 
-// The component of `list` for `syntax`; empty: none.
+// The component of `list` for `syntax` ("*" in its syntaxes: any); empty: none.
 [[nodiscard]] QString componentFor(const QList<ComponentFor> &list, const QString &syntax);
 
 // `when` holds for a document of `syntax` and `scheme`.

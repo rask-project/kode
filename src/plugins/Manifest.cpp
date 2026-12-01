@@ -152,6 +152,11 @@ std::expected<void, QString> readContributions(Manifest &manifest, const QJsonOb
         return std::unexpected{presenters.error()};
     }
     manifest.presenters = std::move(*presenters);
+    auto suggesters{readComponents(contributes.value(u"suggesters"_s).toArray(), u"suggesters"_s)};
+    if (!suggesters) {
+        return std::unexpected{suggesters.error()};
+    }
+    manifest.suggesters = std::move(*suggesters);
     for (const auto &value : contributes.value(u"commands"_s).toArray()) {
         auto command{readCommand(value.toObject(), manifest.id + u'.')};
         if (!command) {
@@ -202,6 +207,7 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .settings = {},
         .toolbars = {},
         .presenters = {},
+        .suggesters = {},
         .sdkMajor = sdk.size() == 2 ? sdk.at(0).toInt() : 0,
         .sdkMinor = sdk.size() == 2 ? sdk.at(1).toInt() : 0,
     };
@@ -217,7 +223,7 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
 QString componentFor(const QList<ComponentFor> &list, const QString &syntax)
 {
     const auto found{std::ranges::find_if(list, [&syntax](const ComponentFor &component) {
-        return component.syntaxes.contains(syntax);
+        return component.syntaxes.contains(syntax) || component.syntaxes.contains(u"*"_s);
     })};
     return found != list.end() ? found->component : QString{};
 }

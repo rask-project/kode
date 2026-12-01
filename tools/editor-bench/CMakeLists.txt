@@ -15,6 +15,7 @@ qt_add_qml_module(kode_editor_bench
         ../../src/editor/EditorAccessible.cpp
         ../../src/editor/EditorView.h
         ../../src/editor/LinePresenter.h
+        ../../src/editor/InlineSuggester.h
         ../../src/editor/EditorView.cpp
         ../../src/editor/Folding.h
         ../../src/editor/Folding.cpp
@@ -51,6 +52,7 @@ qt_add_executable(kode_work_bench
     ../../src/editor/EditorAccessible.cpp
     ../../src/editor/EditorView.h
     ../../src/editor/LinePresenter.h
+    ../../src/editor/InlineSuggester.h
     ../../src/editor/EditorView.cpp
     ../../src/editor/Folding.h
     ../../src/editor/Folding.cpp

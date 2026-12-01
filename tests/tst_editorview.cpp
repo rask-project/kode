@@ -1,11 +1,13 @@
 #include "tst_editorview.h"
 
 #include "EditorView.h"
+#include "InlineSuggester.h"
 #include "TextDocument.h"
 
 #include <QAccessible>
 #include <QInputMethodEvent>
 #include <QKeyEvent>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -29,6 +31,31 @@ void type(kode::EditorView &editor, const QString &text)
         press(editor, Qt::Key_unknown, Qt::NoModifier, QString{character});
     }
 }
+
+// Answers when told to, recording what it was asked.
+class StandInSuggester : public kode::InlineSuggester
+{
+public:
+    qint64 request(qint64 position, bool asked) override
+    {
+        positions.append(position);
+        lastAsked = asked;
+        return ++tickets;
+    }
+    void cancel(qint64 ticket) override { cancelled.append(ticket); }
+    void accepted(qint64 /*position*/, const QString &text) override { taken.append(text); }
+    void answer(const QString &text, qint64 ticket = 0)
+    {
+        emit suggested(ticket != 0 ? ticket : tickets, text);
+        QCoreApplication::processEvents();
+    }
+
+    QList<qint64> positions;
+    QList<qint64> cancelled;
+    QStringList taken;
+    qint64 tickets{0};
+    bool lastAsked{false};
+};
 
 } // namespace
 
@@ -1008,4 +1035,140 @@ void TestEditorView::nextOccurrenceWrapsAndSkipsSelected()
     QCOMPARE(editor.caretCount(), 3);
     type(editor, QStringLiteral("1"));
     QCOMPARE(editor.text(), QStringLiteral("1\ntwo 1\n1"));
+}
+
+void TestEditorView::suggestionShowsAndTabTakesIt()
+{
+    kode::EditorView editor;
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    editor.setText(QStringLiteral("int main\nreturn"));
+    editor.setCursorPosition(8);
+    const qreal height{editor.contentHeight()};
+    const qreal rowHeight{editor.cursorRectangle().height()};
+    editor.suggest();
+    QCOMPARE(suggester.positions, QList<qint64>{8});
+    QVERIFY(suggester.lastAsked);
+    suggester.answer(QStringLiteral("()\n{\n}"));
+    QVERIFY(editor.suggesting());
+    QCOMPARE(editor.suggestion(), QStringLiteral("()\n{\n}"));
+    // Its line breaks take rows, the text stays as it was.
+    QCOMPARE(editor.contentHeight(), height + (2 * rowHeight));
+    QCOMPARE(editor.text(), QStringLiteral("int main\nreturn"));
+    press(editor, Qt::Key_Tab);
+    QVERIFY(!editor.suggesting());
+    QCOMPARE(editor.text(), QStringLiteral("int main()\n{\n}\nreturn"));
+    QCOMPARE(editor.cursorPosition(), 14);
+    QCOMPARE(editor.contentHeight(), height + (2 * rowHeight));
+    QCOMPARE(suggester.taken, QStringList{QStringLiteral("()\n{\n}")});
+    editor.undo();
+    QCOMPARE(editor.text(), QStringLiteral("int main\nreturn"));
+}
+
+void TestEditorView::typedOverTheSuggestionStays()
+{
+    kode::EditorView editor;
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    editor.setText(QStringLiteral("main"));
+    editor.setCursorPosition(4);
+    editor.suggest();
+    suggester.answer(QStringLiteral("(int argc)"));
+    type(editor, QStringLiteral("(in"));
+    QVERIFY(editor.suggesting());
+    QCOMPARE(editor.suggestion(), QStringLiteral("t argc)"));
+    QCOMPARE(editor.text(), QStringLiteral("main(in"));
+    type(editor, QStringLiteral("x"));
+    QVERIFY(!editor.suggesting());
+    QCOMPARE(editor.text(), QStringLiteral("main(inx"));
+}
+
+void TestEditorView::suggestionTakenByLineAndWord()
+{
+    kode::EditorView editor;
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    editor.suggest();
+    suggester.answer(QStringLiteral("foo(bar)\n  baz"));
+    press(editor, Qt::Key_Right, Qt::AltModifier | Qt::KeypadModifier);
+    QCOMPARE(editor.text(), QStringLiteral("foo"));
+    press(editor, Qt::Key_Right, Qt::AltModifier | Qt::KeypadModifier);
+    QCOMPARE(editor.text(), QStringLiteral("foo("));
+    press(editor, Qt::Key_Backtab, Qt::ShiftModifier);
+    QCOMPARE(editor.text(), QStringLiteral("foo(bar)"));
+    QCOMPARE(editor.suggestion(), QStringLiteral("\n  baz"));
+    press(editor, Qt::Key_Backtab, Qt::ShiftModifier);
+    QCOMPARE(editor.text(), QStringLiteral("foo(bar)\n  baz"));
+    QVERIFY(!editor.suggesting());
+}
+
+void TestEditorView::movingOrEscapeDismissesTheSuggestion()
+{
+    kode::EditorView editor;
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    editor.setText(QStringLiteral("ab"));
+    editor.setCursorPosition(1);
+    editor.suggest();
+    suggester.answer(QStringLiteral("xyz"));
+    press(editor, Qt::Key_Escape);
+    QVERIFY(!editor.suggesting());
+    QCOMPARE(editor.text(), QStringLiteral("ab"));
+    editor.suggest();
+    suggester.answer(QStringLiteral("xyz"));
+    press(editor, Qt::Key_Right, Qt::KeypadModifier);
+    QVERIFY(!editor.suggesting());
+    QCOMPARE(editor.cursorPosition(), 2);
+    // Tab without one indents as before.
+    press(editor, Qt::Key_Tab);
+    QVERIFY(editor.text() != QStringLiteral("ab"));
+}
+
+void TestEditorView::staleSuggestionsAreDropped()
+{
+    kode::EditorView editor;
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    editor.setText(QStringLiteral("abc"));
+    editor.setCursorPosition(1);
+    editor.suggest();
+    const qint64 first{suggester.tickets};
+    editor.setCursorPosition(2);
+    // The move cancelled it; its answer, late, is not shown.
+    QCOMPARE(suggester.cancelled, QList<qint64>{first});
+    suggester.answer(QStringLiteral("old"), first);
+    QVERIFY(!editor.suggesting());
+    editor.suggest();
+    suggester.answer(QStringLiteral("old"), first);
+    QVERIFY(!editor.suggesting());
+    suggester.answer(QStringLiteral("new"));
+    QCOMPARE(editor.suggestion(), QStringLiteral("new"));
+}
+
+void TestEditorView::suggestionAskedOnlyOnceTypingPauses()
+{
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({400.0, 300.0});
+    window.resize(400, 300);
+    window.show();
+    editor.forceActiveFocus();
+    QTRY_VERIFY(editor.hasActiveFocus());
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    type(editor, QStringLiteral("hello"));
+    QVERIFY(suggester.positions.isEmpty());
+    QTRY_COMPARE(suggester.positions, QList<qint64>{5});
+    QVERIFY(!suggester.lastAsked);
+    const qreal caretX{editor.cursorRectangle().x()};
+    suggester.answer(QStringLiteral(" world"));
+    QVERIFY(editor.suggesting());
+    // Laid out with the suggestion (a grab polishes): the caret stays before it.
+    QVERIFY(!window.grabWindow().isNull());
+    QCOMPARE(editor.cursorRectangle().x(), caretX);
+    press(editor, Qt::Key_Tab);
+    QCOMPARE(editor.text(), QStringLiteral("hello world"));
+    QVERIFY(editor.cursorRectangle().x() > caretX);
+    editor.setSuggester(nullptr);
 }

@@ -62,6 +62,9 @@ public:
     Q_INVOKABLE [[nodiscard]] QString textRange(qint64 position, qint64 count) const;
     // A line without its newline (lines end with '\n' only).
     Q_INVOKABLE [[nodiscard]] QString line(qint64 line) const;
+    // The line `position` is on, and where `line` starts (SDK 1.2).
+    Q_INVOKABLE [[nodiscard]] qint64 lineAt(qint64 position) const;
+    Q_INVOKABLE [[nodiscard]] qint64 lineStart(qint64 line) const;
     // `edits` by position, apart, for the text of `version`: one undo step.
     // False, nothing made, when the text changed since or they do not fit.
     bool applyEdits(const QList<Edit> &edits, qint64 version);

@@ -67,6 +67,8 @@ constexpr std::chrono::milliseconds highlightSlice{3};
 constexpr qsizetype highlightLookahead{1000};
 // Find: a slice of the search.
 constexpr std::chrono::milliseconds searchSlice{3};
+// Typing paused this long: a suggestion is asked (as llama.vim's).
+constexpr std::chrono::milliseconds suggestDelay{100};
 // Re-indenting on save: lines changed one by one up to this many.
 constexpr qsizetype maxIndentEdits{1000};
 // How long highlighting may take for Re-Indent, to tell code from comments and strings.
@@ -412,6 +414,10 @@ EditorView::EditorView(QQuickItem *parent)
     });
     // A moved caret (typing, navigation) shows at once.
     connect(this, &EditorView::cursorChanged, this, &EditorView::restartBlink);
+    m_suggestTimer.setSingleShot(true);
+    m_suggestTimer.setInterval(suggestDelay);
+    connect(&m_suggestTimer, &QTimer::timeout, this, [this] { requestSuggestion(false); });
+    connect(this, &EditorView::caretMoved, this, &EditorView::followCaretForSuggestion);
     setFlag(ItemHasContents);
     setFlag(ItemAcceptsInputMethod);
     setFlag(ItemIsFocusScope);
@@ -459,6 +465,7 @@ void EditorView::setDocument(TextDocument *document)
             {.contentX = m_contentX, .contentY = m_contentY, .caret = {.cursor = m_cursor, .anchor = m_anchor}}
         );
     }
+    dismissSuggestion();
     attach(shown);
     // A place pending was in the document left.
     m_flags &= ~NavigationPending;
@@ -536,6 +543,7 @@ void EditorView::startOver(const TextDocument::Place &place)
 
 void EditorView::documentReset(bool keepPlace)
 {
+    dismissSuggestion();
     if (keepPlace) {
         startOver({.contentX = m_contentX, .contentY = m_contentY, .caret = {.cursor = m_cursor, .anchor = m_cursor}});
     } else {
@@ -636,6 +644,210 @@ void EditorView::lookChanged()
 {
     // Rows are counted otherwise (headings take two): from the line at the top.
     resetWrap(topLine());
+}
+
+// --- suggestions ----------------------------------------------------------
+
+void EditorView::setSuggester(InlineSuggester *suggester)
+{
+    if (m_suggester == suggester) {
+        return;
+    }
+    dismissSuggestion();
+    if (m_suggester != nullptr) {
+        disconnect(m_suggester, nullptr, this, nullptr);
+    }
+    m_suggester = suggester;
+    if (suggester != nullptr) {
+        // Queued: an answer from a cache comes before request() returns its ticket.
+        connect(suggester, &InlineSuggester::suggested, this, &EditorView::suggestionArrived, Qt::QueuedConnection);
+    }
+    emit suggesterChanged();
+}
+
+QString EditorView::suggestion() const
+{
+    QString text{m_suggestion};
+    text.replace(QChar::LineSeparator, u'\n');
+    return text;
+}
+
+void EditorView::suggest()
+{
+    dismissSuggestion();
+    requestSuggestion(true);
+}
+
+void EditorView::followCaretForSuggestion()
+{
+    // Where it was shown or asked: it stays (typed over, a relayout).
+    if (m_cursor == m_suggestAt && m_preedit.isEmpty() && !hasSelection()) {
+        return;
+    }
+    dismissSuggestion();
+    if (m_suggester != nullptr && hasActiveFocus() && m_others.isEmpty() && !hasSelection() && m_preedit.isEmpty()) {
+        m_suggestTimer.start();
+    }
+}
+
+void EditorView::requestSuggestion(bool asked)
+{
+    m_suggestTimer.stop();
+    if (m_suggester == nullptr || !m_others.isEmpty() || hasSelection() || !m_preedit.isEmpty()) {
+        return;
+    }
+    if (m_suggestTicket != 0) {
+        m_suggester->cancel(m_suggestTicket);
+    }
+    m_suggestAt = m_cursor;
+    m_suggestTicket = m_suggester->request(m_cursor, asked);
+}
+
+void EditorView::suggestionArrived(qint64 ticket, const QString &text)
+{
+    if (ticket != m_suggestTicket) {
+        return;
+    }
+    m_suggestTicket = 0;
+    if (m_cursor != m_suggestAt || hasSelection() || !m_others.isEmpty() || !m_preedit.isEmpty()) {
+        return;
+    }
+    QString shown{text};
+    shown.remove(u'\r');
+    if (shown.trimmed().isEmpty()) {
+        return;
+    }
+    shown.replace(u'\n', QChar::LineSeparator);
+    m_suggestion = std::move(shown);
+    m_ghostLine = buffer().lineAt(m_cursor);
+    showGhostRows(true);
+    emit suggestionChanged();
+    polish();
+}
+
+void EditorView::showGhostRows(bool shown)
+{
+    const qsizetype rows{shown ? m_suggestion.count(QChar::LineSeparator) : 0};
+    if (rows == m_ghostRows) {
+        return;
+    }
+    m_ghostRows = rows;
+    emit contentSizeChanged();
+}
+
+void EditorView::dismissSuggestion()
+{
+    m_suggestTimer.stop();
+    if (m_suggestTicket != 0) {
+        if (m_suggester != nullptr) {
+            m_suggester->cancel(m_suggestTicket);
+        }
+        m_suggestTicket = 0;
+    }
+    if (m_suggestion.isEmpty()) {
+        return;
+    }
+    m_suggestion.clear();
+    dropGhostRow();
+    showGhostRows(false);
+    emit suggestionChanged();
+    polish();
+}
+
+void EditorView::dropGhostRow()
+{
+    const auto dropped{std::ranges::remove_if(m_rows, [](const Row &row) { return row.ghost >= 0; })};
+    m_rows.erase(dropped.begin(), dropped.end());
+}
+
+void EditorView::takeSuggestion(qsizetype length)
+{
+    const qsizetype at{m_suggestAt};
+    QString taken{m_suggestion.left(length)};
+    m_suggestion.remove(0, length);
+    taken.replace(QChar::LineSeparator, u'\n');
+    // The caret lands where the rest is shown: it stays.
+    m_suggestAt = at + taken.size();
+    dropGhostRow();
+    showGhostRows(false);
+    insert(taken);
+    m_ghostLine = buffer().lineAt(m_cursor);
+    showGhostRows(true);
+    emit suggestionChanged();
+    polish();
+    if (m_suggester != nullptr) {
+        m_suggester->accepted(at, taken);
+    }
+    // All of it taken: what comes next is asked.
+    if (m_suggestion.isEmpty() && m_suggester != nullptr) {
+        m_suggestTimer.start();
+    }
+}
+
+void EditorView::acceptSuggestion()
+{
+    if (!m_suggestion.isEmpty()) {
+        takeSuggestion(m_suggestion.size());
+    }
+}
+
+void EditorView::acceptSuggestionLine()
+{
+    if (m_suggestion.isEmpty()) {
+        return;
+    }
+    // Up to its next line break (past one it starts with: the next line then).
+    const qsizetype from{m_suggestion.startsWith(QChar::LineSeparator) ? 1 : 0};
+    const qsizetype end{m_suggestion.indexOf(QChar::LineSeparator, from)};
+    takeSuggestion(end < 0 ? m_suggestion.size() : end);
+}
+
+void EditorView::acceptSuggestionWord()
+{
+    if (m_suggestion.isEmpty()) {
+        return;
+    }
+    // Spaces, then a word or a run of other characters.
+    const auto wordy{[](QChar character) { return character.isLetterOrNumber() || character == u'_'; }};
+    const auto *const begin{m_suggestion.cbegin()};
+    const auto *const end{m_suggestion.cend()};
+    const auto *at{std::find_if_not(begin, end, [](QChar character) { return character.isSpace(); })};
+    if (at != end) {
+        const bool word{wordy(*at)};
+        at = std::find_if(at, end, [&](QChar character) { return character.isSpace() || wordy(character) != word; });
+    }
+    takeSuggestion(at - begin);
+}
+
+bool EditorView::handleSuggestionKey(const QKeyEvent *event)
+{
+    if (m_suggestion.isEmpty()) {
+        return false;
+    }
+    // Arrows come with the keypad's modifier on macOS.
+    const Qt::KeyboardModifiers modifiers{event->modifiers() & ~Qt::KeypadModifier};
+    switch (event->key()) {
+    case Qt::Key_Tab:
+        if (modifiers != Qt::NoModifier) {
+            return false;
+        }
+        acceptSuggestion();
+        return true;
+    case Qt::Key_Backtab:
+        acceptSuggestionLine();
+        return true;
+    case Qt::Key_Right:
+        if (modifiers != Qt::AltModifier) {
+            return false;
+        }
+        acceptSuggestionWord();
+        return true;
+    case Qt::Key_Escape:
+        dismissSuggestion();
+        return true;
+    default:
+        return false;
+    }
 }
 
 void EditorView::setAccentColor(const QColor &color)
@@ -756,12 +968,19 @@ qreal EditorView::textLeft() const
 
 qsizetype EditorView::unfoldedRow(qsizetype line) const
 {
-    return indexed() ? m_wrapIndex.rowOf(line) : line;
+    if (indexed()) {
+        return m_wrapIndex.rowOf(line);
+    }
+    return line > m_ghostLine ? line + m_ghostRows : line;
 }
 
 qsizetype EditorView::unfoldedLine(qsizetype row) const
 {
-    return indexed() ? m_wrapIndex.lineAt(row) : std::clamp(row, qsizetype{0}, buffer().lineCount() - 1);
+    if (indexed()) {
+        return m_wrapIndex.lineAt(row);
+    }
+    const qsizetype line{row > m_ghostLine ? std::max(m_ghostLine, row - m_ghostRows) : row};
+    return std::clamp(line, qsizetype{0}, buffer().lineCount() - 1);
 }
 
 qsizetype EditorView::rowOfLine(qsizetype line) const
@@ -786,7 +1005,7 @@ qsizetype EditorView::lineAtRow(qsizetype row) const
 
 qsizetype EditorView::totalRows() const
 {
-    const qsizetype rows{indexed() ? m_wrapIndex.totalRows() : buffer().lineCount()};
+    const qsizetype rows{indexed() ? m_wrapIndex.totalRows() : buffer().lineCount() + m_ghostRows};
     if (m_folds.isEmpty()) {
         return rows;
     }
@@ -895,6 +1114,9 @@ QRectF EditorView::positionRect(qsizetype position) const
         layout = owned.get();
     }
     const qreal span{laid != nullptr ? static_cast<qreal>(laid->span) : 1.0};
+    if (laid != nullptr) {
+        column = laid->shown(column);
+    }
     const QTextLine textLine{layout->lineForTextPosition(static_cast<int>(column))};
     const qreal top{
         (static_cast<qreal>(rowOfLine(line)) * m_lineHeight) + (textLine.isValid() ? visualTop(textLine) : 0.0)
@@ -924,7 +1146,7 @@ qsizetype EditorView::positionAtRow(qsizetype row, qreal x) const
     if (visualLine + 1 < layout->lineCount() && column >= textLine.textStart() + textLine.textLength()) {
         column = textLine.textStart() + textLine.textLength() - 1;
     }
-    return buffer().lineStart(line) + column;
+    return buffer().lineStart(line) + (laid != nullptr ? laid->unshown(column) : column);
 }
 
 void EditorView::notifyTextChanged(qsizetype position, const QString &removed, const QString &inserted)
@@ -2168,6 +2390,33 @@ qsizetype EditorView::positionAt(const QPointF &point) const
 namespace
 {
 
+// `formats` of a line with `length` characters of a suggestion put at
+// `column`: those past it moved over, one across it split; it faint.
+QList<QTextLayout::FormatRange>
+withSuggestion(const QList<QTextLayout::FormatRange> &formats, qsizetype column, qsizetype length, QRgb color)
+{
+    QList<QTextLayout::FormatRange> result;
+    result.reserve(formats.size() + 2);
+    const auto at{static_cast<qint32>(column)};
+    const auto shift{static_cast<qint32>(length)};
+    for (const QTextLayout::FormatRange &range : formats) {
+        const qint32 end{range.start + range.length};
+        if (end <= at) {
+            result.append(range);
+        } else if (range.start >= at) {
+            result.append({.start = range.start + shift, .length = range.length, .format = range.format});
+        } else {
+            result.append({.start = range.start, .length = at - range.start, .format = range.format});
+            result.append({.start = at + shift, .length = end - at, .format = range.format});
+        }
+    }
+    QTextCharFormat faint;
+    faint.setForeground(QColor::fromRgba(color));
+    result.append({.start = at, .length = shift, .format = faint});
+    std::ranges::stable_sort(result, {}, &QTextLayout::FormatRange::start);
+    return result;
+}
+
 // The server's styles in place of the highlighting's where its tokens are,
 // as Qt Creator's replace them (what the token's style leaves unset is the
 // plain text's, not the highlighting's).
@@ -2220,12 +2469,22 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
         variant |= raw ? RawLookVariant : PresentedVariant;
     }
     QString text{displayText(line)};
+    // The suggestion, after the caret, in its line's layout: the line's
+    // styles past it moved over.
+    const qsizetype ghost{
+        !m_suggestion.isEmpty() && line == cursorLine && m_preedit.isEmpty() ? m_cursor - buffer().lineStart(line)
+                                                                             : qsizetype{-1}
+    };
+    const QString lineText{text};
+    if (ghost >= 0) {
+        text.insert(ghost, m_suggestion);
+    }
     const QList<TextDocument::SemanticToken> &semantic{
         composing ? QList<TextDocument::SemanticToken>{} : m_document->semanticTokens(line)
     };
-    const auto reusable{std::ranges::find_if(m_rows, [&text, &state, &semantic, &look, variant](const Row &row) {
-        return row.layout != nullptr && row.variant == variant && row.text == text && row.state == state &&
-               row.semantic == semantic && row.look == look;
+    const auto reusable{std::ranges::find_if(m_rows, [&text, &state, &semantic, &look, variant, ghost](const Row &row) {
+        return row.layout != nullptr && row.variant == variant && row.ghost == ghost && row.text == text &&
+               row.state == state && row.semantic == semantic && row.look == look;
     })};
     if (reusable != m_rows.end()) {
         Row row{std::move(*reusable)};
@@ -2240,9 +2499,11 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
         .layout = {},
         .state = std::move(state),
         .semantic = semantic,
+        .ghost = ghost,
+        .ghostLength = ghost >= 0 ? m_suggestion.size() : 0,
     };
     QList<QTextLayout::FormatRange> formats{
-        highlighted ? highlighter().formats(line, text, row.state) : QList<QTextLayout::FormatRange>{}
+        highlighted ? highlighter().formats(line, lineText, row.state) : QList<QTextLayout::FormatRange>{}
     };
     row.opens = highlighted ? highlighter().openedRegions() : 0;
     if (!semantic.isEmpty()) {
@@ -2253,7 +2514,7 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
         if (!raw && (look.block & sdk::LineLook::CodeBlock) == 0U) {
             formats.clear();
         }
-        formats.append(lookFormats(look, text, raw));
+        formats.append(lookFormats(look, lineText, raw));
         std::ranges::stable_sort(formats, {}, &QTextLayout::FormatRange::start);
         row.span = headingSpan(look.heading);
     }
@@ -2261,6 +2522,9 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
     row.text = text;
     if (!raw) {
         layoutScripts(row, formats);
+    }
+    if (ghost >= 0) {
+        formats = withSuggestion(formats, ghost, row.ghostLength, withAlpha(m_colors.text, 0.42));
     }
     row.layout = layoutText(text, composing ? m_cursor - buffer().lineStart(line) : -1, formats, row.span);
     measureRows(row, raw);
@@ -2609,6 +2873,7 @@ void EditorView::layoutDecorations()
 
 QRectF EditorView::caretRect(const Row &row, qsizetype column) const
 {
+    column = row.shown(column);
     const QTextLine textLine{row.layout->lineForTextPosition(static_cast<int>(column))};
     return {
         textLine.cursorToX(static_cast<int>(column)),
@@ -2665,6 +2930,8 @@ void EditorView::appendSelectionRects(
 
 void EditorView::appendRangeRects(QList<QRectF> &rects, const Row &row, qsizetype start, qsizetype end) const
 {
+    start = row.shown(start, true);
+    end = row.shown(end);
     for (qint32 index{0}; index < row.layout->lineCount(); ++index) {
         const QTextLine textLine{row.layout->lineAt(index)};
         const qsizetype from{std::max(start, qsizetype{textLine.textStart()})};
@@ -2929,7 +3196,8 @@ void EditorView::layoutInvisibles()
         for (const Row &row : m_rows) {
             for (qsizetype column{0}; column < row.text.size(); ++column) {
                 const QChar character{row.text.at(column)};
-                if (character != QLatin1Char(' ') && character != QLatin1Char('\t')) {
+                const bool suggested{row.ghost >= 0 && column >= row.ghost && column < row.ghost + row.ghostLength};
+                if (suggested || (character != QLatin1Char(' ') && character != QLatin1Char('\t'))) {
                     continue;
                 }
                 const QTextLine textLine{row.layout->lineForTextPosition(static_cast<int>(column))};
@@ -4092,7 +4360,7 @@ void EditorView::keyPressEvent(QKeyEvent *event)
     if (event->key() == Qt::Key_Control) {
         updateLink(event->modifiers());
     }
-    if (handleMoveEach(event) || handleNavigation(event) || handleDeletion(event)) {
+    if (handleSuggestionKey(event) || handleMoveEach(event) || handleNavigation(event) || handleDeletion(event)) {
         return;
     }
     // Escape leaves only the main caret.
@@ -4117,6 +4385,12 @@ void EditorView::keyPressEvent(QKeyEvent *event)
     const Qt::KeyboardModifiers modifiers{event->modifiers()};
     const bool printable{!text.isEmpty() && text.front().isPrint()};
     if (printable && !modifiers.testFlag(Qt::ControlModifier) && !modifiers.testFlag(Qt::MetaModifier)) {
+        // Typed as the suggestion goes on: it stays, shorter.
+        if (!hasSelection() && m_suggestion.startsWith(text)) {
+            takeSuggestion(text.size());
+            emit textTyped(text);
+            return;
+        }
         if (!typePair(text)) {
             insert(text);
         }
@@ -4404,6 +4678,7 @@ void EditorView::focusInEvent(QFocusEvent *event)
 void EditorView::focusOutEvent(QFocusEvent *event)
 {
     QQuickItem::focusOutEvent(event);
+    dismissSuggestion();
     restartBlink();
 }
 

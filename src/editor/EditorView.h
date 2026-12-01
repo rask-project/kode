@@ -2,6 +2,7 @@
 
 #include "Commenting.h"
 #include "Folding.h"
+#include "InlineSuggester.h"
 #include "LinePresenter.h"
 #include "SyntaxHighlighter.h"
 #include "TextBuffer.h"
@@ -145,6 +146,10 @@ class EditorView : public QQuickItem
     Q_PROPERTY(kode::LinePresenter *presenter READ presenter WRITE setPresenter NOTIFY presenterChanged)
     // The presenter is used (else the text shows as it is: the source).
     Q_PROPERTY(bool presenting READ presenting WRITE setPresenting NOTIFY presenterChanged)
+    // Suggestions after the caret as one types (a plugin's), shown faint:
+    // Tab takes them, ⇧Tab their first line, ⌥→ a word, Escape dismisses.
+    Q_PROPERTY(kode::InlineSuggester *suggester READ suggester WRITE setSuggester NOTIFY suggesterChanged)
+    Q_PROPERTY(bool suggesting READ suggesting NOTIFY suggestionChanged)
     // A presenter's links, bullets, checkboxes and quotes; its code's band.
     Q_PROPERTY(QColor accentColor READ accentColor WRITE setAccentColor NOTIFY colorsChanged)
     Q_PROPERTY(QColor codeColor READ codeColor WRITE setCodeColor NOTIFY colorsChanged)
@@ -240,6 +245,11 @@ public:
     void setPresenter(LinePresenter *presenter);
     [[nodiscard]] bool presenting() const noexcept { return (m_flags & Presenting) != 0U; }
     void setPresenting(bool presenting);
+    [[nodiscard]] InlineSuggester *suggester() const { return m_suggester.data(); }
+    void setSuggester(InlineSuggester *suggester);
+    [[nodiscard]] bool suggesting() const noexcept { return !m_suggestion.isEmpty(); }
+    // The suggestion shown (its line breaks '\n').
+    [[nodiscard]] QString suggestion() const;
     [[nodiscard]] QColor accentColor() const { return QColor::fromRgba(m_colors.accent); }
     void setAccentColor(const QColor &color);
     [[nodiscard]] QColor codeColor() const { return QColor::fromRgba(m_colors.code); }
@@ -319,6 +329,13 @@ public:
     // Unfolds what is folded under the caret's line.
     Q_INVOKABLE void unfold();
     Q_INVOKABLE void unfoldAll();
+    // A suggestion for the caret now (else asked once typing pauses).
+    Q_INVOKABLE void suggest();
+    // The suggestion shown into the text: all of it, its first line, its next word.
+    Q_INVOKABLE void acceptSuggestion();
+    Q_INVOKABLE void acceptSuggestionLine();
+    Q_INVOKABLE void acceptSuggestionWord();
+    Q_INVOKABLE void dismissSuggestion();
 
 signals:
     void documentChanged();
@@ -342,6 +359,8 @@ signals:
     void syntaxChanged();
     void syntaxThemeChanged();
     void presenterChanged();
+    void suggesterChanged();
+    void suggestionChanged();
     // A ⌘click on a presented link: what it points to, as written.
     void linkActivated(const QString &target);
     void searchChanged();
@@ -419,11 +438,25 @@ private:
         qreal top{0.0};
         // The folding regions it opens and leaves open.
         qsizetype opens{0};
+        // The suggestion shown in it: its column (-1: none) and length.
+        qsizetype ghost{-1};
+        qsizetype ghostLength{0};
         // How the presenter shows it (empty: as it is), and the rows each of
         // its visual lines takes (2 for a large heading); all its rows.
         sdk::LineLook look;
         qsizetype span{1};
         qsizetype rows{1};
+
+        // A column of its line where its layout has it: past the suggestion
+        // (`starting`: a range starting where it is too); and back.
+        [[nodiscard]] qsizetype shown(qsizetype column, bool starting = false) const noexcept
+        {
+            return ghost >= 0 && (column > ghost || (starting && column == ghost)) ? column + ghostLength : column;
+        }
+        [[nodiscard]] qsizetype unshown(qsizetype column) const noexcept
+        {
+            return ghost < 0 || column <= ghost ? column : std::max(ghost, column - ghostLength);
+        }
     };
     static constexpr quint64 Plain{0U};
     static constexpr quint64 Highlighted{1U};
@@ -553,6 +586,17 @@ private:
     [[nodiscard]] bool editingLine(qsizetype line, qsizetype cursorLine) const;
     // The presenter, or what it shows, changed: everything laid out again.
     void lookChanged();
+    // The caret moved: a suggestion shown elsewhere goes, one is asked once typing pauses.
+    void followCaretForSuggestion();
+    void requestSuggestion(bool asked);
+    void suggestionArrived(qint64 ticket, const QString &text);
+    // `text` (from the suggestion's start) into the text, the rest still shown.
+    void takeSuggestion(qsizetype length);
+    // The suggestion's keys; true when one was taken.
+    [[nodiscard]] bool handleSuggestionKey(const QKeyEvent *event);
+    void showGhostRows(bool shown);
+    // The row laid out with the suggestion, out of date once it changes.
+    void dropGhostRow();
     // Its scripts' layouts; `formats` hides them in its own.
     void layoutScripts(Row &row, QList<QTextLayout::FormatRange> &formats) const;
     [[nodiscard]] qreal scriptShift(const Row &row) const;
@@ -770,6 +814,7 @@ private:
     std::unique_ptr<TextDocument> m_ownDocument;
     QPointer<TextDocument> m_document;
     QPointer<LinePresenter> m_presenter;
+    QPointer<InlineSuggester> m_suggester;
     WrapIndex m_wrapIndex;
     folding::FoldIndex m_folds;
     std::unique_ptr<TextSearch> m_search;
@@ -814,6 +859,8 @@ private:
     QSet<QString> m_loadingImages;
     QRectF m_caretRect;
     QString m_preedit;
+    // Shown after the caret at m_suggestAt (line breaks as U+2028, so a row's layout breaks there).
+    QString m_suggestion;
     QString m_syntaxTheme;
     QFont m_font;
     QElapsedTimer m_lastDoubleClick;
@@ -822,6 +869,8 @@ private:
     QTimer m_highlightTimer;
     QTimer m_searchTimer;
     QTimer m_blinkTimer;
+    // Typing paused: a suggestion is asked.
+    QTimer m_suggestTimer;
     qreal m_contentX{0.0};
     qreal m_contentY{0.0};
     qreal m_lineHeight{16.0};
@@ -850,6 +899,12 @@ private:
     // The word shown as a link while ⌘ is held over it; -1: none.
     qsizetype m_linkStart{-1};
     qsizetype m_linkEnd{-1};
+    // Where the suggestion asked (m_suggestTicket, 0: none) or shown is, its line and the rows
+    // its line breaks add (without the wrap index, which measures them).
+    qsizetype m_suggestAt{-1};
+    qsizetype m_ghostLine{0};
+    qsizetype m_ghostRows{0};
+    qint64 m_suggestTicket{0};
     quint64 m_nextRowId{1};
     // Bumped when the composition changes, so its line is laid out again
     // (above Plain, Highlighted and Guessed).

@@ -838,6 +838,15 @@ ApplicationWindow {
             }
             MenuItem {
                 action: Action {
+                    text: qsTr("Suggest")
+                    enabled: (root.editor?.suggester ?? null) !== null
+                    // ⌃G, as llama.cpp's plugins.
+                    shortcut: "Meta+G"
+                    onTriggered: root.activeView.suggest()
+                }
+            }
+            MenuItem {
+                action: Action {
                     id: quickFixAction
 
                     text: qsTr("Quick Fix…")

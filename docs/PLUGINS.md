@@ -20,7 +20,7 @@ What drives the design: what each planned plugin needs from Kode.
 | Git | `kode-plugin-git` | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view** |
 | CMake | `kode-plugin-cmake` | configure, build, run, presets and targets; errors in the documents | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder |
 | Agents (ACP) | `kode-plugin-agents` | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…) | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
-| Completion | `kode-plugin-complete` | inline suggestions (ghost text) from a model the user names (Qwen2.5-Coder on Ollama, llama.cpp, vLLM, any OpenAI-compatible API) | an **inline completion** provider in the editor; HTTP with streaming; the API key in the Keychain; settings |
+| Sufflør | `kode-sufflor` | suggestions after the caret as one types (ghost text) from a local model: llama.cpp's server first (fill-in-the-middle, `/infill`), Ollama, Codestral and OpenAI-compatible APIs later | a **suggester** in the editor; HTTP (local first; TLS with P6); the API key in the Keychain; settings |
 
 Later ones fit the same points: a terminal (or handing off to Konsoll),
 tasks for other build systems, more viewers (PDF, hex).
@@ -276,7 +276,7 @@ each needs is in the last column.
 | `diagnostics` | problems in documents (waves, the status bar's count, Quick Fix) from a plugin's source (`cmake`), files not open included | `DiagnosticSet.set(url, [...])` | `TextDocument`'s diagnostics by source (the server's and the linter's are two already: generalized) |
 | `decorations` | marks in the gutter (added/changed/removed lines), a line's background, per document | `DecorationSet.set(document, [...])` | `EditorView` draws them (one geometry node, the rows in view only, as the indent guides) |
 | `fileDecorations` | the sidebar's tree: a color and a letter per file (git's M, A, ?) | `FileDecorations.set(folder, {path: decoration})` | `FileTree`'s `decoration` role, `Sidebar`'s delegate |
-| `inlineCompletion` | ghost text after the caret (Tab accepts, a word with ⌥→, Escape dismisses; typing what it shows keeps it) | `complete({document, position, before, after})` → text, cancelled when the caret moves | `EditorView` draws a row's ghost text (laid out with the row; nothing per frame); asked once typing pauses (300 ms, a timer, no allocation per key) |
+| `suggesters` | ghost text after the caret (Tab accepts, ⇧Tab its first line, ⌥→ a word, Escape dismisses; typing what it shows keeps it; Edit > Suggest, ⌃G, asks now) | `Suggester`: `request(ticket, document, position, asked)`, `cancel(ticket)`, `answer(ticket, text)` | `EditorView` lays the suggestion out in the caret's row (its line breaks as rows; the columns past it moved over); asked once typing pauses (100 ms, a timer, no allocation per key); `InlineSuggester`, a `PluginSuggester` per document over the plugin's one `Suggester` |
 | `languageServers`, `formatters`, `linters` | entries as Settings' custom ones, from a plugin (no code: a data-only plugin) | — | `LanguageServers`/`Formatters`/`Linters` take the plugins' tables after the user's |
 | `buildFolder` | the folder whose `compile_commands.json` clangd, clang-tidy and qmlls use | `Workspace.buildFolder = url` | `LanguageServers`' `compilationDatabasePath` and qmlls' `-b`, `Linters`, from it when set, else as now |
 
@@ -474,18 +474,19 @@ as buttons), `terminal/*` (a `Process` with its output). The agent runs
 where the folder is (on a host, there). The current document, selection
 and problems attachable to a prompt.
 
-### Completion
+### Sufflør
 
-`inlineCompletion` for every syntax (on/off per syntax). Settings: the
-endpoint, its kind — OpenAI-compatible `/v1/completions` with a
-fill-in-the-middle template (Qwen2.5-Coder's
-`<|fim_prefix|>…<|fim_suffix|>…<|fim_middle|>` by default, editable), or
-Ollama's `/api/generate` with `suffix` —, the model, the API key
-(`Secrets`), max tokens, temperature, context (lines before and after,
-bounded). Each request from `DocumentRef.textAround()` (never the whole
-text), streamed through `Http`, cut at the first line past the block,
-cancelled when the caret moves or the text changes; at most one in flight.
-A status item: the model and whether it answers.
+`suggesters` for every syntax (`"*"`). llama.cpp's `/infill` as llama.vim and
+llama.qtcreator ask it: the lines around the caret (256 before, 64 after),
+`n_indent`, `cache_prompt`, the longest prompt and predict times; chunks of
+other places in `input_extra` (the document left, this one far above and
+below; those like the lines sent dropped); answers cached by context; one
+request at a time, a newer one replacing it; none while typing in the middle
+of a line (more than 8 characters after the caret) unless asked. Settings:
+the endpoint, API key, model, on as one types, the sizes and times. Later:
+Ollama (`/api/generate` with `suffix`), Codestral (`/v1/fim/completions`),
+OpenAI-compatible APIs with a FIM template, a status item (the model, its
+time).
 
 ---
 
@@ -505,7 +506,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P6 — Processes, JSON-RPC, HTTP, secrets | ⬜ |
 | P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
 | P8 — Building; CMake | ⬜ |
-| P9 — Inline completion; Completion | ⬜ |
+| P9 — Inline completion; Sufflør | 🟡 |
 | P10 — Agents (ACP) | ⬜ |
 
 ### P0 — The SDK library and the host ✅
@@ -600,7 +601,8 @@ too.
 the zip; ✅ `KodeSdk-<version>-macos-arm64.tar.xz` from `release.yml`;
 ✅ the exported symbols against the last released SDK in `ci.yml`
 (`tools/check-sdk-abi.sh`); ✅ Markdown (`rask-project/kode-markdown`) on it,
-its CI and release workflows; ⬜ `rask-project/kode-plugin-template`
+its CI and release workflows; ✅ `rask-project/kode-plugin-template` (a
+GitHub template: Sort Lines, a command with a QML service and C++)
 (CI: build against the SDK artifact, qmllint, tests; release: the zip).
 Markdown and Images moved onto it.
 **Done when:** a tag on `kode-markdown` publishes a zip that Kode
@@ -655,13 +657,18 @@ plugin.
 **Done when:** Kode's own project configures, builds and runs from Kode,
 its errors in the documents, clangd on the chosen build.
 
-### P9 — Inline completion; Completion
+### P9 — Inline completion; Sufflør
 
-Ghost text in `EditorView` (a row's suggestion laid out with it; Tab, ⌥→,
-Escape), the provider's request on a pause and its cancelling. The
-Completion plugin against Ollama with Qwen2.5-Coder.
-Tests (`tst_editorview`): ghost text shown, accepted whole or by word,
-kept while typed over, gone on a move; no request while typing.
+Ghost text in `EditorView` (a row's suggestion laid out with it; Tab, ⇧Tab,
+⌥→, Escape), the provider's request on a pause and its cancelling. The
+Sufflør plugin against llama.cpp's server with Qwen2.5-Coder.
+Tests (`tst_editorview`): ghost text shown, accepted whole, by line or by
+word, kept while typed over, gone on a move, late answers dropped; no
+request while typing.
+Status: ✅ SDK 1.2's `Suggester` (and `DocumentRef.lineAt()`/`lineStart()`),
+the editor's side, Edit > Suggest, the manifest's settings in Settings >
+Plugins (a slice of P5); ✅ `rask-project/kode-sufflor` with llama.cpp;
+⬜ `editor-bench`; ⬜ other providers; ⬜ the API key in the Keychain (P6).
 **Done when:** suggestions from a local Qwen appear as one pauses and Tab
 takes them; typing costs nothing more than before (`editor-bench`).
 

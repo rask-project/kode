@@ -92,6 +92,16 @@ QString DocumentRef::textRange(qint64 position, qint64 count) const
     return d->host->text(d->id, start, std::clamp<qint64>(count, 0, size - start));
 }
 
+qint64 DocumentRef::lineAt(qint64 position) const
+{
+    return d->host->lineAt(d->id, std::clamp(position, qint64{0}, length()));
+}
+
+qint64 DocumentRef::lineStart(qint64 line) const
+{
+    return d->host->lineStart(d->id, std::clamp(line, qint64{0}, std::max(qint64{0}, lineCount() - 1)));
+}
+
 QString DocumentRef::line(qint64 line) const
 {
     if (line < 0 || line >= lineCount()) {

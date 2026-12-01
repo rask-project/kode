@@ -1,5 +1,6 @@
 #pragma once
 
+#include "InlineSuggester.h"
 #include "LinePresenter.h"
 #include "Manifest.h"
 
@@ -19,7 +20,8 @@ class QJSEngine;
 namespace kode::sdk
 {
 class Command;
-}
+class Suggester;
+} // namespace kode::sdk
 
 namespace kode
 {
@@ -27,6 +29,7 @@ namespace kode
 class Document;
 class PluginHost;
 class PluginPresenter;
+class PluginSuggester;
 
 // A menu's commands from the plugins (docs/PLUGINS.md, section 6), from
 // their manifests: shown before any plugin loads. Its rows are those whose
@@ -104,6 +107,8 @@ public:
         // Its commands' titles, and those whose shortcut Kode already uses.
         CommandsRole,
         ConflictsRole,
+        // Its manifest's settings: each {key, title, type}.
+        SettingsRole,
     };
     Q_ENUM(Role)
 
@@ -143,6 +148,9 @@ public:
     // How a plugin shows `document`'s lines, it being of `syntax` (a binding asks
     // again when it changes): one presenter per document; null: none.
     Q_INVOKABLE [[nodiscard]] kode::LinePresenter *presenterFor(kode::Document *document, const QString &syntax);
+    // What a plugin suggests after the caret in `document`, of `syntax`: one per
+    // document over the plugin's one suggester; null: none.
+    Q_INVOKABLE [[nodiscard]] kode::InlineSuggester *suggesterFor(kode::Document *document, const QString &syntax);
     // Loads `id`'s module and makes its service; true when it is active.
     bool activate(const QString &id);
     [[nodiscard]] bool isActive(const QString &id) const;
@@ -152,8 +160,9 @@ public:
     [[nodiscard]] const plugins::Manifest *manifest(qsizetype index) const;
     [[nodiscard]] QUrl folder(qsizetype index) const;
     [[nodiscard]] QObject *service(const QString &id) const;
-    [[nodiscard]] QVariant setting(const QString &id, const QString &key) const;
-    void setSetting(const QString &id, const QString &key, const QVariant &value);
+    // A plugin's setting (its default until set), for it and Settings.
+    Q_INVOKABLE [[nodiscard]] QVariant setting(const QString &id, const QString &key) const;
+    Q_INVOKABLE void setSetting(const QString &id, const QString &key, const QVariant &value);
     void registerCommand(sdk::Command &command);
 
 signals:
@@ -199,6 +208,8 @@ private:
     [[nodiscard]] std::pair<Entry *, QString>
     componentFor(QList<plugins::ComponentFor> plugins::Manifest::*list, const QString &syntax);
     void changed(const QString &id);
+    // `entry`'s suggester `name`, made once; null when it fails (its error kept).
+    [[nodiscard]] sdk::Suggester *suggester(Entry &entry, const QString &name);
 
     QPointer<PluginHost> m_host;
     QPointer<QQmlEngine> m_engine;
@@ -212,6 +223,11 @@ private:
     // Children of this: components by "<id>/<name>", presenters by document.
     QHash<QString, QPointer<QQmlComponent>> m_components;
     QHash<const Document *, QPointer<PluginPresenter>> m_presenters;
+    // Children of this: suggesters by "<id>/<name>", their adapters by document.
+    QHash<QString, QPointer<sdk::Suggester>> m_suggesters;
+    QHash<const Document *, QPointer<PluginSuggester>> m_suggesterViews;
+    // Each adapter's, so their tickets differ.
+    qint64 m_suggesterSerial{0};
     QStringList m_reserved;
     quint64 m_flags{0};
 };

@@ -2,7 +2,7 @@
 # backing the QML module Kode.Sdk, embedded in Kode.app. Versioned on its
 # own: plugins load in any Kode with the same major and a later minor.
 set(KODE_SDK_VERSION_MAJOR 1)
-set(KODE_SDK_VERSION_MINOR 1)
+set(KODE_SDK_VERSION_MINOR 2)
 set(KODE_SDK_VERSION "${KODE_SDK_VERSION_MAJOR}.${KODE_SDK_VERSION_MINOR}.0")
 set(KODE_SDK_VERSION_MAJOR ${KODE_SDK_VERSION_MAJOR} PARENT_SCOPE)
 set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)
@@ -15,6 +15,7 @@ set(public_headers
     src/Kode/Sdk/LineLook.h
     src/Kode/Sdk/Plugin.h
     src/Kode/Sdk/Presenter.h
+    src/Kode/Sdk/Suggester.h
     src/Kode/Sdk/Types.h
     src/Kode/Sdk/ViewRef.h
     src/Kode/Sdk/Workspace.h
@@ -26,6 +27,7 @@ set(sources
     src/Kode/Sdk/Host.cpp
     src/Kode/Sdk/Plugin.cpp
     src/Kode/Sdk/Presenter.cpp
+    src/Kode/Sdk/Suggester.cpp
     src/Kode/Sdk/ViewRef.cpp
     src/Kode/Sdk/Workspace.cpp
 )

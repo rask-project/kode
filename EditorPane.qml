@@ -162,6 +162,11 @@ Item {
         textEditor.completion.trigger();
     }
 
+    // A plugin's suggestion after the caret, now.
+    function suggest() {
+        textEditor.editor.suggest();
+    }
+
     // F4: the header of a source file, or its source.
     function switchHeaderSource() {
         pane.locationTicket = pane.document ? OpenDocuments.switchHeaderSource(pane.document) : 0;
@@ -645,6 +650,8 @@ Item {
         editor.defaultIndentWidth: Preferences.indentWidth
         // A plugin's look for the document's lines (Markdown's live preview).
         editor.presenter: pane.document ? Plugins.presenterFor(pane.document, pane.document.textDocument.syntax) : null
+        // A plugin's suggestions after the caret (Sufflør's).
+        editor.suggester: pane.document && !pane.document.loading ? Plugins.suggesterFor(pane.document, pane.document.textDocument.syntax) : null
         editor.accentColor: SystemColors.controlAccent
         editor.codeColor: Qt.alpha(SystemColors.text, 0.06)
         editor.onLinkActivated: target => pane.openLink(target)

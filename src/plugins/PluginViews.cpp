@@ -5,6 +5,7 @@
 #include "PluginHost.h"
 
 #include <Kode/Sdk/Presenter.h>
+#include <Kode/Sdk/Suggester.h>
 
 #include <algorithm>
 
@@ -23,6 +24,57 @@ PluginPresenter::PluginPresenter(QString key, sdk::Presenter &presenter, QObject
 sdk::LineLook PluginPresenter::look(qsizetype line)
 {
     return m_presenter != nullptr ? m_presenter->look(line) : sdk::LineLook{};
+}
+
+namespace
+{
+
+// Each adapter's tickets: its serial times this, plus its count.
+constexpr qint64 ticketsPerSerial{0x1'0000'0000};
+
+} // namespace
+
+PluginSuggester::PluginSuggester(
+    QString key,
+    sdk::Suggester &suggester,
+    sdk::DocumentRef *document,
+    qint64 serial,
+    QObject *parent
+)
+    : InlineSuggester{parent}
+    , m_suggester{&suggester}
+    , m_document{document}
+    , m_key{std::move(key)}
+    , m_serial{serial}
+{
+    connect(&suggester, &sdk::Suggester::answered, this, [this](qint64 ticket, const QString &text) {
+        if (ticket / ticketsPerSerial == m_serial) {
+            emit suggested(ticket, text);
+        }
+    });
+}
+
+qint64 PluginSuggester::request(qint64 position, bool asked)
+{
+    const qint64 ticket{(m_serial * ticketsPerSerial) + (++m_count)};
+    if (m_suggester != nullptr && m_document != nullptr) {
+        m_suggester->request(ticket, m_document, position, asked);
+    }
+    return ticket;
+}
+
+void PluginSuggester::cancel(qint64 ticket)
+{
+    if (m_suggester != nullptr) {
+        m_suggester->cancel(ticket);
+    }
+}
+
+void PluginSuggester::accepted(qint64 position, const QString &text)
+{
+    if (m_suggester != nullptr && m_document != nullptr) {
+        m_suggester->accepted(m_document, position, text);
+    }
 }
 
 PluginView::PluginView(QObject *parent) : sdk::ViewRef{parent} {}
