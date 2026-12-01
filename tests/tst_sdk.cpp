@@ -390,7 +390,10 @@ void TestSdk::failsAndCancelsHttp()
 
     StandInServer server;
     server.answer = [](const QByteArray &) {
-        QList<QByteArray> parts{"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"};
+        // A stream: NSURLSession holds back an untyped (or text/plain) answer to sniff its type.
+        QList<QByteArray> parts{
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"
+        };
         for (qint32 i{0}; i < 40; ++i) {
             parts.append(chunk("more\n"));
         }

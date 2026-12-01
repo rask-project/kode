@@ -19,6 +19,7 @@ set(public_headers
     src/Kode/Sdk/Suggester.h
     src/Kode/Sdk/Types.h
     src/Kode/Sdk/ViewRef.h
+    src/Kode/Sdk/ViewerRef.h
     src/Kode/Sdk/Workspace.h
 )
 set(sources
@@ -31,6 +32,7 @@ set(sources
     src/Kode/Sdk/Presenter.cpp
     src/Kode/Sdk/Suggester.cpp
     src/Kode/Sdk/ViewRef.cpp
+    src/Kode/Sdk/ViewerRef.cpp
     src/Kode/Sdk/Workspace.cpp
 )
 

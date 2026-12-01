@@ -142,10 +142,16 @@ PluginHost::PluginHost(OpenDocuments &documents, QQmlEngine *engine, QObject *pa
     m_plugins = std::make_unique<Plugins>(*this, engine);
     connect(m_plugins.get(), &Plugins::settingChanged, this, &PluginHost::settingChanged);
     connect(&documents, &OpenDocuments::documentsChanged, this, &PluginHost::sync);
+    documents.setViewers([plugins = m_plugins.get()](const QUrl &file) { return plugins->viewerFor(file); });
     sync();
 }
 
-PluginHost::~PluginHost() = default;
+PluginHost::~PluginHost()
+{
+    if (!m_open.isNull()) {
+        m_open->setViewers({});
+    }
+}
 
 PluginHost *PluginHost::create(QQmlEngine *engine, QJSEngine * /*scriptEngine*/)
 {

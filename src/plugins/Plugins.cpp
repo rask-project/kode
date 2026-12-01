@@ -458,6 +458,29 @@ Plugins::componentFor(QList<plugins::ComponentFor> plugins::Manifest::*list, con
     return {nullptr, {}};
 }
 
+QString Plugins::viewerFor(const QUrl &file) const
+{
+    if (safeMode()) {
+        return {};
+    }
+    const QString name{file.fileName()};
+    for (const Entry &entry : m_plugins) {
+        if (!entry.usable()) {
+            continue;
+        }
+        if (const QString component{plugins::viewerFor(entry.manifest.viewers, name)}; !component.isEmpty()) {
+            return entry.manifest.id + u'/' + component;
+        }
+    }
+    return {};
+}
+
+QQmlComponent *Plugins::viewerComponent(const QString &viewer)
+{
+    Entry *const entry{find(viewer.section(u'/', 0, 0))};
+    return entry != nullptr ? component(*entry, viewer.section(u'/', 1)) : nullptr;
+}
+
 QQmlComponent *Plugins::toolbarFor(const QString &syntax)
 {
     const auto [entry, name]{componentFor(&plugins::Manifest::toolbars, syntax)};

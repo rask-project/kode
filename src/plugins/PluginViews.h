@@ -5,6 +5,7 @@
 #include "LinePresenter.h"
 
 #include <Kode/Sdk/ViewRef.h>
+#include <Kode/Sdk/ViewerRef.h>
 
 #include <QPointer>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -97,6 +98,35 @@ signals:
 private:
     QPointer<EditorView> m_editor;
     QPointer<Document> m_target;
+};
+
+// A viewed document as its viewer sees it (sdk::ViewerRef): one per split
+// showing it, each with its own unsaved changes.
+class PluginViewer : public sdk::ViewerRef
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(PluginViewer)
+    Q_PROPERTY(kode::Document *target READ target WRITE setTarget NOTIFY urlChanged)
+public:
+    explicit PluginViewer(QObject *parent = nullptr);
+    ~PluginViewer() override;
+    PluginViewer(const PluginViewer &) = delete;
+    PluginViewer &operator=(const PluginViewer &) = delete;
+    PluginViewer(PluginViewer &&) = delete;
+    PluginViewer &operator=(PluginViewer &&) = delete;
+
+    [[nodiscard]] Document *target() const { return m_target.data(); }
+    void setTarget(Document *target);
+
+    [[nodiscard]] QUrl url() const override;
+    [[nodiscard]] bool modified() const override;
+    void setModified(bool modified) override;
+    void saveFinished(const QString &error) override;
+
+private:
+    QPointer<Document> m_target;
+    QMetaObject::Connection m_saving;
+    QMetaObject::Connection m_moved;
 };
 
 } // namespace kode

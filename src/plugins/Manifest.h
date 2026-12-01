@@ -46,6 +46,14 @@ struct ComponentFor {
     QString component;
 };
 
+// A component of the module showing files Kode does not edit as text, by
+// type (a UTType: public.image) or extension, in a split (section 8).
+struct Viewer {
+    QStringList types;
+    QStringList extensions;
+    QString component;
+};
+
 struct Manifest {
     QString id;
     QString name;
@@ -65,6 +73,7 @@ struct Manifest {
     QList<ComponentFor> toolbars;
     QList<ComponentFor> presenters;
     QList<ComponentFor> suggesters;
+    QList<Viewer> viewers;
     qint32 sdkMajor{0};
     qint32 sdkMinor{0};
 };
@@ -78,6 +87,8 @@ struct Manifest {
 // The component of `list` for `syntax` ("*" in its syntaxes: any); empty: none.
 [[nodiscard]] QString componentFor(const QList<ComponentFor> &list, const QString &syntax);
 
+// The component of `viewers` for `fileName`; empty: none.
+[[nodiscard]] QString viewerFor(const QList<Viewer> &viewers, const QString &fileName);
 // `when` holds for a document of `syntax` and `scheme`.
 [[nodiscard]] bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme);
 

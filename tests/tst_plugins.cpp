@@ -1,9 +1,12 @@
 #include "tst_plugins.h"
 
+#include "Document.h"
 #include "Manifest.h"
 #include "OpenDocuments.h"
 #include "PluginHost.h"
+#include "PluginViews.h"
 #include "Plugins.h"
+#include "TextDocument.h"
 
 #include <QAction>
 #include <QDir>
@@ -135,6 +138,9 @@ void TestPlugins::refusesManifests_data()
                           << u"unknown menu"_s;
     QTest::newRow("condition") << manifestWith(u"\"title\": \"Run\""_s, u"\"title\": \"Run\", \"when\": \"x > 1\""_s)
                                << u"not understood"_s;
+    QTest::newRow("viewer"
+    ) << manifestWith(u"\"commands\""_s, u"\"viewers\": [{\"types\": [\"public.image\"]}], \"commands\""_s)
+      << u"viewers"_s;
 }
 
 void TestPlugins::refusesManifests()
@@ -258,6 +264,80 @@ void TestPlugins::refusesZips()
     QVERIFY2(spy.at(0).at(0).toString().contains(error), qPrintable(spy.at(0).at(0).toString()));
     QCOMPARE(kode.plugins().count(), 0);
     QVERIFY(QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestPlugins::opensAFileInAViewer()
+{
+    const QString installed{m_files.filePath(u"viewers"_s)};
+    writePlugin(
+        m_files,
+        u"viewers/demo"_s,
+        manifestWith(
+            u"\"commands\""_s,
+            u"\"viewers\": [{\"types\": [\"public.image\"], \"extensions\": [\"ICO\", \"demo\"], \"component\": \"Viewer\"}], \"commands\""_s
+        )
+    );
+    Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    QVERIFY(roleOf(plugins, u"demo"_s, kode::Plugins::ErrorRole).toString().isEmpty());
+    // By type (PNG, HEIC conform to public.image), by extension (any case); not text.
+    QCOMPARE(plugins.viewerFor(QUrl::fromLocalFile(u"/a/b.png"_s)), u"demo/Viewer"_s);
+    QCOMPARE(plugins.viewerFor(QUrl{u"ssh://box/home/me/photo.HEIC"_s}), u"demo/Viewer"_s);
+    QCOMPARE(plugins.viewerFor(QUrl::fromLocalFile(u"/a/favicon.ico"_s)), u"demo/Viewer"_s);
+    QCOMPARE(plugins.viewerFor(QUrl::fromLocalFile(u"/a/thing.demo"_s)), u"demo/Viewer"_s);
+    QVERIFY(plugins.viewerFor(QUrl::fromLocalFile(u"/a/main.cpp"_s)).isEmpty());
+    QVERIFY(plugins.viewerFor(QUrl::fromLocalFile(u"/a/Makefile"_s)).isEmpty());
+
+    // Opened as a viewed document: no text read, nothing to save.
+    const QUrl image{createFile(m_files, u"picture.png"_s)};
+    kode::Document *const viewed{kode.documents.open(image)};
+    QVERIFY(viewed != nullptr);
+    QCOMPARE(viewed->viewer(), u"demo/Viewer"_s);
+    QCOMPARE(viewed->fileUrl(), image);
+    QCOMPARE(viewed->textDocument()->length(), 0);
+    QCOMPARE(kode.documents.open(image), viewed);
+    QSignalSpy saved{viewed, &kode::Document::saved};
+    QSignalSpy failed{viewed, &kode::Document::saveFailed};
+    QVERIFY(viewed->save());
+    QCOMPARE(saved.size(), 1);
+    QVERIFY(!viewed->modified());
+    QVERIFY(!viewed->reload());
+
+    // Its views' changes: Kode's Save asks the views that have some, done when they answered.
+    kode::PluginViewer first;
+    kode::PluginViewer second;
+    first.setTarget(viewed);
+    second.setTarget(viewed);
+    QCOMPARE(first.url(), image);
+    QSignalSpy firstAsked{&first, &kode::sdk::ViewerRef::saveRequested};
+    QSignalSpy secondAsked{&second, &kode::sdk::ViewerRef::saveRequested};
+    first.setModified(true);
+    QVERIFY(viewed->modified());
+    QVERIFY(viewed->save());
+    QCOMPARE(firstAsked.size(), 1);
+    QCOMPARE(secondAsked.size(), 0);
+    QCOMPARE(saved.size(), 1);
+    first.saveFinished(u"The disk is full."_s);
+    QCOMPARE(failed.size(), 1);
+    QVERIFY(viewed->modified());
+    first.saveFinished({});
+    QCOMPARE(saved.size(), 2);
+    QVERIFY(!viewed->modified() && !first.modified());
+    // A view that goes takes its changes along.
+    {
+        kode::PluginViewer gone;
+        gone.setTarget(viewed);
+        gone.setModified(true);
+        QVERIFY(viewed->modified());
+    }
+    QVERIFY(!viewed->modified());
+    kode::Document *const text{kode.documents.open(createFile(m_files, u"notes.txt"_s))};
+    QVERIFY(text != nullptr && text->viewer().isEmpty());
+
+    // Turned off: the file is no longer the plugin's.
+    plugins.setEnabled(u"demo"_s, false);
+    const Kode next{installed, {}};
+    QVERIFY(next.plugins().viewerFor(image).isEmpty());
 }
 
 void TestPlugins::showsCommandsWithoutLoading()

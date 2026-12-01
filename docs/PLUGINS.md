@@ -268,7 +268,7 @@ each needs is in the last column.
 | `toolbars` | a bar under a split's bar while its document has one of the syntaxes | `view: ViewRef` | `EditorPane`'s `Loader` (`Plugins.toolbarFor()`) |
 | `presenters` | how the lines of a document of the syntaxes look in the editor (live preview) | `document: DocumentRef` (a `Presenter`, C++) | `EditorView`'s `presenter` (`Plugins.presenterFor()`, one per document): rows laid out with the look, headings over several rows, shapes drawn in one geometry node |
 | `previews` | a split beside the active one, showing a document another way, following its edits | `document: DocumentRef`, `view: ViewRef` (scroll sync) | `EditorPane` showing either a `TextEditor` or a plugin's item (section 8); the split's session saved with the plugin and preview |
-| `viewers` | a split showing a file Kode does not edit as text, by UTType or extension (images, PDF) | `url`, `Files` | `OpenDocuments` asks the viewers before handing a binary file to the system's app; a viewer's split saved in the session |
+| `viewers` | a split showing a file Kode does not edit as text, by UTType (conforming: `public.image`) or extension (images, PDF): `{types, extensions, component}` | `viewer` (`ViewerRef`: `url`, `modified`, `saveRequested()`/`saveFinished()`), `Files` | `OpenDocuments` asks the viewers before reading a file as text (here or on a host); a viewer's split saved in the session as its file |
 | `panelPages` | a page of the panel (right or bottom, as Apply Fixes), its title, icon | `window: WindowRef` | `Panel`'s `titles`/`pages`/`icons` and its `Loader` from Kode's pages plus the plugins' |
 | `sidebarPages` | a page of the sidebar beside the folder's tree (as Xcode's navigators: Project, Changes…), an icon in a row under the title bar | `window` | `Sidebar` with pages (the tree the first, the row hidden while it is the only one) |
 | `statusItems` | the window's status bar, left of the language server | `window` | `WindowStatusBar`'s items from the plugins' (width bounded) |
@@ -330,6 +330,17 @@ something else:
   Forward, Ctrl+Tab, Open Recent and the session treat it as any document.
 - `Splits::state()` saves `{file, plugin, contribution}` per leaf; restoring
   without the plugin falls back to the file as text, or the start page.
+
+✅ Viewers (P2b): a `Document` with a `viewer` ("plugin/Component", no
+text, no language server or linter), chosen by `Plugins::viewerFor()` when
+`OpenDocuments` opens a file; `EditorPane` loads the component instead of
+the editor and gives its root `viewer`, a `PluginViewer` (`sdk::ViewerRef`)
+per split: the plugin sets `modified`, which the document's `modified` (the
+title, "Save changes?", the quit review) follows; Kode's Save emits
+`saveRequested()` on the views with changes, the document saved once each
+answered `saveFinished()`. The session keeps the file: reopened, the viewer
+again; without the plugin, as before (text, or the system's app). Previews
+remain.
 
 ---
 
@@ -514,7 +525,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P0 — The SDK library and the host | ✅ |
 | P1 — Plugins found, enabled, loaded; commands | ✅ |
 | P2 — Toolbars and presenters; Markdown | ✅ |
-| P2b — Previews and viewers in a split; Images | ⬜ |
+| P2b — Previews and viewers in a split; Images | 🟡 |
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | 🟡 |
 | P4 — Installing: the registry, Settings > Plugins | 🟡 |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
@@ -609,6 +620,10 @@ Tests: a viewer chosen before the system's app, the session restoring it
 and falling back without the plugin.
 **Done when:** a PNG in the sidebar opens in a split, on a host's folder
 too.
+**Status:** viewers done in Kode (tests: chosen by type and extension, a
+host's file too; a viewed document's saving through its views; turned
+off, no longer chosen). Images (`rask-project/kode-images`) next; previews
+remain.
 
 ### P3 — Packaging
 

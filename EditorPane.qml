@@ -62,7 +62,10 @@ Item {
     signal applyFixesRequested
 
     function focusEditor() {
-        textEditor.editor.forceActiveFocus();
+        if (viewer.item)
+            (viewer.item as Item).forceActiveFocus();
+        else
+            textEditor.editor.forceActiveFocus();
     }
 
     // Shows the find bar (with the replace row when `replacing`), focused.
@@ -629,7 +632,7 @@ Item {
             pane.quickFix();
         }
 
-        visible: pane.document !== null
+        visible: pane.document !== null && pane.document.viewer === ""
         // A large file still being read: nothing to edit yet.
         enabled: !(pane.document?.loading ?? false)
         anchors.top: searchBar.bottom
@@ -664,6 +667,50 @@ Item {
         editor.onNavigationPoint: (line, column) => documentHistory.add(pane.document, line, column)
     }
 
+    // What the viewer sees of the document (its file, Kode's saving).
+    PluginViewer {
+        id: pluginViewer
+
+        target: viewer.kind !== "" ? pane.document : null
+    }
+
+    // A plugin shows the document instead (an image: docs/PLUGINS.md, section 8); it gets `viewer`.
+    Loader {
+        id: viewer
+
+        readonly property string kind: pane.document?.viewer ?? ""
+
+        anchors.top: bar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        active: kind !== ""
+        sourceComponent: kind !== "" ? Plugins.viewerComponent(kind) : null
+        onLoaded: {
+            if (pane.active)
+                pane.focusEditor();
+        }
+
+        // A click in it makes this split the active one, as the editor's focus does.
+        TapHandler {
+            gesturePolicy: TapHandler.DragThreshold
+            onTapped: pane.activated()
+        }
+    }
+    Binding {
+        target: viewer.item
+        property: "viewer"
+        value: pluginViewer
+        when: viewer.item !== null
+    }
+
+    Label {
+        anchors.centerIn: viewer
+        visible: viewer.kind !== "" && viewer.status !== Loader.Ready && viewer.status !== Loader.Loading
+        text: qsTr("“%1” cannot be shown: its plugin did not load.").arg(pane.title)
+        color: SystemColors.secondaryLabel
+    }
+
     Label {
         anchors.centerIn: textEditor
         visible: pane.document?.loading ?? false
@@ -678,7 +725,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 26
-        active: pane.document !== null && !pane.document.loading
+        active: pane.document !== null && !pane.document.loading && pane.document.viewer === ""
 
         sourceComponent: StatusBar {
             editor: textEditor.editor

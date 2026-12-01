@@ -1,5 +1,7 @@
 #include "Manifest.h"
 
+#include "FileTypes.h"
+
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -140,6 +142,25 @@ std::expected<QList<ComponentFor>, QString> readComponents(const QJsonArray &arr
     return components;
 }
 
+std::expected<QList<Viewer>, QString> readViewers(const QJsonArray &array)
+{
+    static const QRegularExpression name{u"^[A-Z][A-Za-z0-9]*$"_s};
+    QList<Viewer> viewers;
+    for (const auto &value : array) {
+        const QJsonObject object{value.toObject()};
+        Viewer viewer{
+            .types = strings(object.value(u"types"_s)),
+            .extensions = strings(object.value(u"extensions"_s)),
+            .component = object.value(u"component"_s).toString(),
+        };
+        if ((viewer.types.isEmpty() && viewer.extensions.isEmpty()) || !name.match(viewer.component).hasMatch()) {
+            return std::unexpected{tr("Each of its viewers needs types or extensions and a component.")};
+        }
+        viewers.emplace_back(std::move(viewer));
+    }
+    return viewers;
+}
+
 std::expected<void, QString> readContributions(Manifest &manifest, const QJsonObject &contributes)
 {
     auto toolbars{readComponents(contributes.value(u"toolbars"_s).toArray(), u"toolbars"_s)};
@@ -157,6 +178,11 @@ std::expected<void, QString> readContributions(Manifest &manifest, const QJsonOb
         return std::unexpected{suggesters.error()};
     }
     manifest.suggesters = std::move(*suggesters);
+    auto viewers{readViewers(contributes.value(u"viewers"_s).toArray())};
+    if (!viewers) {
+        return std::unexpected{viewers.error()};
+    }
+    manifest.viewers = std::move(*viewers);
     for (const auto &value : contributes.value(u"commands"_s).toArray()) {
         auto command{readCommand(value.toObject(), manifest.id + u'.')};
         if (!command) {
@@ -208,6 +234,7 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .toolbars = {},
         .presenters = {},
         .suggesters = {},
+        .viewers = {},
         .sdkMajor = sdk.size() == 2 ? sdk.at(0).toInt() : 0,
         .sdkMinor = sdk.size() == 2 ? sdk.at(1).toInt() : 0,
     };
@@ -226,6 +253,19 @@ QString componentFor(const QList<ComponentFor> &list, const QString &syntax)
         return component.syntaxes.contains(syntax) || component.syntaxes.contains(u"*"_s);
     })};
     return found != list.end() ? found->component : QString{};
+}
+
+QString viewerFor(const QList<Viewer> &viewers, const QString &fileName)
+{
+    const QString extension{fileName.section(u'.', -1).toLower()};
+    const bool hasExtension{fileName.contains(u'.')};
+    const auto found{std::ranges::find_if(viewers, [&](const Viewer &viewer) {
+        return (hasExtension && viewer.extensions.contains(extension, Qt::CaseInsensitive)) ||
+               std::ranges::any_of(viewer.types, [&fileName](const QString &type) {
+                   return conformsToType(fileName, type);
+               });
+    })};
+    return found != viewers.end() ? found->component : QString{};
 }
 
 bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme)

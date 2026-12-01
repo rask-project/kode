@@ -212,6 +212,11 @@ Guidance for AI agents working in this repository.
   binary file (a NUL in its first 8000 bytes, as git tells, or a type the
   system knows as not text — `src/FileTypes.mm`, `UTType` — and not UTF-8)
   goes to the system's app for it (`QDesktopServices`). A
+  file a plugin's viewer claims (`setViewers()`, `Plugins::viewerFor()`:
+  by UTType or extension, here or on a host) opens as a viewed `Document`
+  (`view()`: a `viewer`, no text; modified while one of its views says so,
+  `viewSaveRequested()`/`viewSaved()`), shown by `EditorPane`'s viewer
+  `Loader`. A
   `kode:///path` URL (from the `kode` command, for a file that does not
   exist yet: `open` refuses those) opens empty (`Document::startFile()`;
   saving writes it, making its folders).
@@ -454,7 +459,8 @@ Guidance for AI agents working in this repository.
   edits in one undo step, `presenting`), `Presenter` and `LineLook` (how a
   document's lines look: SDK 1.1), `Suggester` (suggestions after the caret:
   `request()` by ticket, `answer()`; SDK 1.2, with `DocumentRef.lineAt()`/
-  `lineStart()`), `Http`/`HttpReply` (HTTP and HTTPS through NSURLSession,
+  `lineStart()`), `ViewerRef` (a viewer's file and Kode's saving:
+  `modified`, `saveRequested()`, `saveFinished()`; SDK 1.3), `Http`/`HttpReply` (HTTP and HTTPS through NSURLSession,
   `Http.mm`: the session's callbacks forwarded to the reply's thread,
   streamed by lines; SDK 1.3). Plugins see only these: nothing of the
   `Kode` module.
@@ -481,7 +487,9 @@ Guidance for AI agents working in this repository.
   `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
   `LinePresenter`; `PluginSuggester`, its `Suggester` as the editor's
   `InlineSuggester`, its tickets told apart by a serial; `PluginView`, the
-  `ViewRef` over a split's editor).
+  `ViewRef` over a split's editor; `PluginViewer`, the `ViewerRef` a
+  viewer gets: its document's file and saving, its changes counted in the
+  document's `modified`).
   `PluginMenuItem.qml` — one in the menus
   (`EditorWindow.qml`: File, Edit, View, Navigate, and a Tools menu made
   when it has any); Settings > Plugins lists them.

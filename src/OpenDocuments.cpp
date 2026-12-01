@@ -177,6 +177,11 @@ Document *OpenDocuments::open(const QUrl &file)
         document->startFile(local);
         return adopt(std::move(document));
     }
+    // A plugin shows it (an image), here or on a host.
+    if (const QString viewer{m_viewerFor ? m_viewerFor(local) : QString{}}; !viewer.isEmpty()) {
+        document->view(local, viewer);
+        return adopt(std::move(document));
+    }
     // Not text: the system's app for it opens it, as a double click in the Finder.
     if (local.isLocalFile() && isBinaryFile(local.toLocalFile())) {
         QDesktopServices::openUrl(local);
@@ -323,12 +328,15 @@ Document *OpenDocuments::adopt(Pointer document)
         numberUntitled();
         emit documentsChanged();
     });
-    // Linted as it opens (once read) and as it is saved.
-    connect(adopted, &Document::loadingChanged, this, [this, adopted] { lintOpened(adopted); });
-    QTimer::singleShot(0, adopted, [this, adopted] { lintOpened(adopted); });
-    connect(adopted, &Document::saved, this, [this, adopted] { m_linters.lintFile(pathOf(adopted)); });
     m_documents.insert(m_documents.begin(), std::move(document));
-    m_languageServers.add(adopted);
+    // Shown by a plugin: no text for linters and servers.
+    if (adopted->viewer().isEmpty()) {
+        // Linted as it opens (once read) and as it is saved.
+        connect(adopted, &Document::loadingChanged, this, [this, adopted] { lintOpened(adopted); });
+        QTimer::singleShot(0, adopted, [this, adopted] { lintOpened(adopted); });
+        connect(adopted, &Document::saved, this, [this, adopted] { m_linters.lintFile(pathOf(adopted)); });
+        m_languageServers.add(adopted);
+    }
     numberUntitled();
     emit documentsChanged();
     return adopted;

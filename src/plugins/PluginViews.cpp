@@ -183,4 +183,65 @@ void PluginView::focus()
     }
 }
 
+PluginViewer::PluginViewer(QObject *parent) : sdk::ViewerRef{parent} {}
+
+PluginViewer::~PluginViewer()
+{
+    setTarget(nullptr);
+}
+
+void PluginViewer::setTarget(Document *target)
+{
+    if (m_target == target) {
+        return;
+    }
+    if (!m_target.isNull()) {
+        m_target->setViewModified(this, false);
+        disconnect(m_saving);
+        disconnect(m_moved);
+    }
+    m_target = target;
+    if (target != nullptr) {
+        m_saving = connect(target, &Document::viewSaveRequested, this, [this] {
+            if (modified()) {
+                emit saveRequested();
+            }
+        });
+        m_moved = connect(target, &Document::fileUrlChanged, this, &PluginViewer::urlChanged);
+    }
+    emit urlChanged();
+    emit modifiedChanged();
+}
+
+QUrl PluginViewer::url() const
+{
+    return m_target.isNull() ? QUrl{} : m_target->fileUrl();
+}
+
+bool PluginViewer::modified() const
+{
+    return !m_target.isNull() && m_target->viewModified(this);
+}
+
+void PluginViewer::setModified(bool modified)
+{
+    if (m_target.isNull() || this->modified() == modified) {
+        return;
+    }
+    m_target->setViewModified(this, modified);
+    emit modifiedChanged();
+}
+
+void PluginViewer::saveFinished(const QString &error)
+{
+    if (m_target.isNull()) {
+        return;
+    }
+    const bool was{modified()};
+    m_target->viewSaved(this, error);
+    if (was != modified()) {
+        emit modifiedChanged();
+    }
+}
+
 } // namespace kode

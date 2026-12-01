@@ -150,6 +150,10 @@ public:
     // The shortcuts of `window`'s actions and shortcuts (the first window's): Kode's, which plugins' commands give way
     // to.
     Q_INVOKABLE void reserveShortcuts(QObject *window);
+    // The viewer a plugin has for `file` ("plugin/Component", its type or extension); empty: none.
+    [[nodiscard]] QString viewerFor(const QUrl &file) const;
+    // A viewer's component (Document.viewer), the plugin activated; null: it cannot load.
+    Q_INVOKABLE [[nodiscard]] QQmlComponent *viewerComponent(const QString &viewer);
     // The toolbar a plugin gives documents of `syntax` (the plugin activated); null: none.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *toolbarFor(const QString &syntax);
     // How a plugin shows `document`'s lines, it being of `syntax` (a binding asks

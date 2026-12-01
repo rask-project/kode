@@ -102,7 +102,7 @@ void Document::followMove(const QUrl &fileUrl)
 
 bool Document::modified() const
 {
-    return m_text.modified() || (m_flags & FormatChanged) != 0U;
+    return m_text.modified() || (m_flags & FormatChanged) != 0U || !m_modifiedViews.isEmpty();
 }
 
 void Document::setFormatChanged(bool changed)
@@ -142,12 +142,12 @@ bool Document::load(const QUrl &fileUrl)
 
 bool Document::reopen(const QString &encoding)
 {
-    return !m_fileUrl.isEmpty() && read(m_fileUrl, encoding, false);
+    return !m_fileUrl.isEmpty() && m_viewer.isEmpty() && read(m_fileUrl, encoding, false);
 }
 
 bool Document::reload()
 {
-    return !m_fileUrl.isEmpty() && read(m_fileUrl, m_format.encoding, true);
+    return !m_fileUrl.isEmpty() && m_viewer.isEmpty() && read(m_fileUrl, m_format.encoding, true);
 }
 
 void Document::watch()
@@ -395,6 +395,15 @@ bool Document::save()
 
 bool Document::saveAs(const QUrl &fileUrl)
 {
+    // Its viewer's views save what they changed.
+    if (!m_viewer.isEmpty()) {
+        if (m_modifiedViews.isEmpty()) {
+            emit saved();
+        } else {
+            emit viewSaveRequested();
+        }
+        return true;
+    }
     // Its text is not there yet: saving would empty the file.
     if (loading()) {
         emit errorOccurred(tr("“%1” is still being opened.").arg(fileName()));
@@ -524,6 +533,37 @@ void Document::clear()
     emit modifiedChanged();
     setFileUrl({});
     watch();
+}
+
+void Document::view(const QUrl &fileUrl, const QString &viewer)
+{
+    m_viewer = viewer;
+    setFileUrl(fileUrl);
+}
+
+void Document::setViewModified(const QObject *view, bool modified)
+{
+    const bool was{!m_modifiedViews.isEmpty()};
+    m_modifiedViews.removeAll(view);
+    if (modified) {
+        m_modifiedViews.emplace_back(view);
+    }
+    if (was != !m_modifiedViews.isEmpty()) {
+        emit modifiedChanged();
+    }
+}
+
+void Document::viewSaved(const QObject *view, const QString &error)
+{
+    if (!error.isEmpty()) {
+        emit errorOccurred(error);
+        emit saveFailed();
+        return;
+    }
+    setViewModified(view, false);
+    if (m_modifiedViews.isEmpty()) {
+        emit saved();
+    }
 }
 
 void Document::startFile(const QUrl &fileUrl)

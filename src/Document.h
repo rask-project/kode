@@ -47,6 +47,8 @@ class Document : public QObject
     Q_PROPERTY(QStringList encodings READ encodings CONSTANT)
     // A large file is being read: the text shows when it is ready.
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    // A plugin's viewer shows it ("plugin/Component", docs/PLUGINS.md section 8): no text; empty: text.
+    Q_PROPERTY(QString viewer READ viewer NOTIFY fileUrlChanged)
 public:
     explicit Document(QObject *parent = nullptr);
     ~Document() override;
@@ -65,6 +67,7 @@ public:
     void setCrlf(bool crlf);
     [[nodiscard]] static QStringList encodings() { return codec::encodings(); }
     [[nodiscard]] bool loading() const noexcept { return (m_flags & Loading) != 0U; }
+    [[nodiscard]] QString viewer() const { return m_viewer; }
 
     // Each returns false and emits errorOccurred() when it fails (a large or
     // remote file: later, and loadFailed() too if nothing was read before).
@@ -83,6 +86,12 @@ public:
     Q_INVOKABLE void clear();
     // An empty document for `fileUrl`, a file that does not exist yet: saving writes it.
     void startFile(const QUrl &fileUrl);
+    // `fileUrl` shown by `viewer`, a plugin's: nothing read; modified while one of its views says
+    // so; saving asks them (viewSaveRequested()), done when each answered viewSaved().
+    void view(const QUrl &fileUrl, const QString &viewer);
+    void setViewModified(const QObject *view, bool modified);
+    [[nodiscard]] bool viewModified(const QObject *view) const { return m_modifiedViews.contains(view); }
+    void viewSaved(const QObject *view, const QString &error);
     // The file was renamed or moved to `fileUrl` (from Kode's sidebar): the text stays.
     void followMove(const QUrl &fileUrl);
 
@@ -97,6 +106,8 @@ signals:
     void loadFailed();
     void saved();
     void saveFailed();
+    // Its views with changes must save them.
+    void viewSaveRequested();
 
 private:
     static constexpr quint64 Crlf{1U << 0U};
@@ -143,6 +154,9 @@ private:
 
     TextDocument m_text;
     QUrl m_fileUrl;
+    QString m_viewer;
+    // Its viewer's views with unsaved changes; borrowed (each leaves before it goes).
+    QList<const QObject *> m_modifiedViews;
     codec::Format m_format;
     QFileSystemWatcher m_watcher;
     QTimer m_checkTimer;
