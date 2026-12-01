@@ -13,6 +13,7 @@ private slots:
     void sortsFoldersFirstByName();
     void showsHiddenFilesOnRequest();
     void dropsTheTrailingSlash();
+    void showsPackagesAsFiles();
     void createsUntitledEntries();
     void renamesUnlessTaken();
     void renamesToAPath();

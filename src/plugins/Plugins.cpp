@@ -19,6 +19,7 @@
 #include <QSettings>
 
 #include <algorithm>
+#include <ranges>
 
 #include <sys/xattr.h>
 
@@ -160,6 +161,8 @@ Plugins::Plugins(PluginHost &host, QQmlEngine *engine) : m_host{&host}, m_engine
         }
     });
     connect(&host, &PluginHost::activeFolderChanged, this, [this]() { activateForFolder(m_host->activeFolder()); });
+    connect(this, &Plugins::countChanged, this, &Plugins::viewersChanged);
+    connect(this, &Plugins::dataChanged, this, &Plugins::viewersChanged);
 }
 
 Plugins::~Plugins() = default;
@@ -466,6 +469,21 @@ QString Plugins::viewerFor(const QUrl &file) const
 QString Plugins::previewFor(const QUrl &file) const
 {
     return shownBy(&plugins::Manifest::previews, file);
+}
+
+QStringList Plugins::viewedExtensions() const
+{
+    QStringList extensions;
+    if (safeMode()) {
+        return extensions;
+    }
+    for (const Entry &entry : m_plugins | std::views::filter(&Entry::usable)) {
+        for (const plugins::Viewer &viewer : entry.manifest.viewers) {
+            extensions.append(viewer.extensions);
+        }
+    }
+    extensions.removeDuplicates();
+    return extensions;
 }
 
 QString Plugins::shownBy(QList<plugins::Viewer> plugins::Manifest::*list, const QUrl &file) const

@@ -244,6 +244,7 @@ Item {
 
         folder: sidebar.folder
         showHidden: Preferences.showHiddenFiles
+        packages: Plugins.viewedExtensions
         // Entries arrive: they may shift the file's row, or list it at last.
         onFolderLoaded: url => {
             if (sidebar.revealPending || sidebar.currentFile.toString().startsWith(url.toString() + "/"))

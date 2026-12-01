@@ -94,6 +94,8 @@ class Plugins : public QAbstractListModel
     Q_PROPERTY(bool safeMode READ safeMode CONSTANT)
     // A zip being installed (install()).
     Q_PROPERTY(bool installing READ installing NOTIFY installingChanged)
+    // The extensions plugins' viewers show: a folder with one is a package, shown as a file (an .icon).
+    Q_PROPERTY(QStringList viewedExtensions READ viewedExtensions NOTIFY viewersChanged)
 public:
     enum Role : quint16 {
         IdRole = Qt::UserRole + 1,
@@ -154,6 +156,7 @@ public:
     [[nodiscard]] QString viewerFor(const QUrl &file) const;
     // The same for a text file a plugin previews (Document.preview).
     [[nodiscard]] QString previewFor(const QUrl &file) const;
+    [[nodiscard]] QStringList viewedExtensions() const;
     // A viewer's component (Document.viewer), the plugin activated; null: it cannot load.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *viewerComponent(const QString &viewer);
     // The toolbar a plugin gives documents of `syntax` (the plugin activated); null: none.
@@ -185,6 +188,7 @@ signals:
     void crashedChanged();
     void settingChanged(const QString &plugin, const QString &key);
     void installingChanged();
+    void viewersChanged();
     // `name` installed; `restart`: it replaced one loaded (or being made), which stays until Kode opens again.
     void installed(const QString &name, bool restart);
     void installFailed(const QString &error);

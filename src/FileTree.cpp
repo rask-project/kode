@@ -94,6 +94,23 @@ void FileTree::setFolder(const QUrl &url)
     emit rootIndexChanged();
 }
 
+void FileTree::setPackages(const QStringList &packages)
+{
+    if (m_packages == packages) {
+        return;
+    }
+    beginResetModel();
+    m_packages = packages;
+    endResetModel();
+    emit packagesChanged();
+    emit rootIndexChanged();
+}
+
+bool FileTree::isPackage(const QString &name) const
+{
+    return name.contains(u'.') && m_packages.contains(name.section(u'.', -1), Qt::CaseInsensitive);
+}
+
 void FileTree::setShowHidden(bool show)
 {
     if (show == showHidden()) {
@@ -161,6 +178,9 @@ QModelIndex FileTree::indexOf(const QUrl &file)
 
 bool FileTree::isFolder(const QUrl &url) const
 {
+    if (isPackage(url.fileName())) {
+        return false;
+    }
     return remote() ? m_remote.knowsFolder(url.path()) : QFileInfo{url.toLocalFile()}.isDir();
 }
 
@@ -331,7 +351,10 @@ QString FileTree::iconSource(const QString &path, bool folder)
 
 bool FileTree::isFolderAt(const QModelIndex &source) const
 {
-    return remote() ? m_remote.isFolder(source) : m_files.isDir(source);
+    if (!(remote() ? m_remote.isFolder(source) : m_files.isDir(source))) {
+        return false;
+    }
+    return !isPackage(nameAt(source));
 }
 
 QString FileTree::nameAt(const QModelIndex &source) const
@@ -347,13 +370,18 @@ QUrl FileTree::urlAt(const QModelIndex &source) const
     return QUrl::fromLocalFile(m_files.filePath(source));
 }
 
+bool FileTree::hasChildren(const QModelIndex &parent) const
+{
+    return (!parent.isValid() || isFolderAt(mapToSource(parent))) && QSortFilterProxyModel::hasChildren(parent);
+}
+
 QVariant FileTree::data(const QModelIndex &index, qint32 role) const
 {
     switch (role) {
     case IconSourceRole: {
         const QModelIndex source{mapToSource(index)};
         if (!remote()) {
-            return iconSource(m_files.filePath(source), m_files.isDir(source));
+            return iconSource(m_files.filePath(source), isFolderAt(source));
         }
         // Not on this Mac: the system's folder or file icon, or a code file's.
         if (m_remote.isFolder(source)) {

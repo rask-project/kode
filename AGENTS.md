@@ -118,7 +118,9 @@ Guidance for AI agents working in this repository.
   `QFileSystemModel` (a `remote::RemoteTree` for an ssh:// folder: `remote`,
   its operations made on the host after showing) (folders read in its thread, changes on disk
   followed): the name column, folders first, names by `QCollator`
-  (numeric), hidden files on request; `rootIndex` for the view and the
+  (numeric), hidden files on request, a package a plugin's viewer shows
+  (`packages`, from `Plugins.viewedExtensions`: an .icon) as a file, as the
+  Finder; `rootIndex` for the view and the
   roles `iconSource`, `isFolder`, `fileUrl`, `parentFolder`; the folder is
   kept without a trailing slash (the Finder sends one); `indexOf()` reads the folders
   down to a file (TreeView reads a folder only while it has no entries).
@@ -219,7 +221,8 @@ Guidance for AI agents working in this repository.
   `Loader`; one a plugin previews (`Plugins::previewFor()`, asked first: an
   SVG) is text with a `preview`, its split showing the component until
   View > Show Source (⌥⌘↩, `EditorPane.showingSource`), which reads and
-  edits the text through `ViewerRef.document`. A
+  edits the text through `ViewerRef.document`. Such a package is a file, not a folder
+  (`isFolder()`; the Finder's trailing slash dropped). A
   `kode:///path` URL (from the `kode` command, for a file that does not
   exist yet: `open` refuses those) opens empty (`Document::startFile()`;
   saving writes it, making its folders).

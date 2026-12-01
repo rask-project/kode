@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -94,6 +95,23 @@ void TestFileTree::dropsTheTrailingSlash()
     QCOMPARE(tree.parentFolder(), QUrl::fromLocalFile(QFileInfo{m_dir.path()}.absolutePath()));
     tree.setFolder(QUrl::fromLocalFile(QStringLiteral("/")));
     QVERIFY(tree.parentFolder().isEmpty());
+}
+
+void TestFileTree::showsPackagesAsFiles()
+{
+    const QTemporaryDir dir;
+    QVERIFY(QDir{dir.path()}.mkpath(QStringLiteral("Look.icon/Assets")));
+    QVERIFY(QDir{dir.path()}.mkdir(QStringLiteral("zeta")));
+    kode::FileTree tree;
+    tree.setPackages({QStringLiteral("icon")});
+    tree.setFolder(QUrl::fromLocalFile(dir.path()));
+    QTRY_COMPARE(names(tree), (QStringList{QStringLiteral("zeta"), QStringLiteral("Look.icon")}));
+    const QModelIndex package{tree.index(1, 0, tree.rootIndex())};
+    QVERIFY(!package.data(kode::FileTree::IsFolderRole).toBool());
+    QVERIFY(!tree.hasChildren(package));
+    QVERIFY(!tree.isFolder(QUrl::fromLocalFile(dir.filePath(QStringLiteral("Look.icon")))));
+    tree.setPackages({});
+    QTRY_COMPARE(names(tree), (QStringList{QStringLiteral("Look.icon"), QStringLiteral("zeta")}));
 }
 
 void TestFileTree::createsUntitledEntries()

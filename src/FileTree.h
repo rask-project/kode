@@ -36,6 +36,8 @@ class FileTree : public QSortFilterProxyModel
     Q_PROPERTY(QModelIndex rootIndex READ rootIndex NOTIFY rootIndexChanged)
     // The folder is on a host (no Finder there).
     Q_PROPERTY(bool remote READ remote NOTIFY folderChanged)
+    // Extensions of packages shown as files, as the Finder does (those a plugin's viewer shows: an .icon).
+    Q_PROPERTY(QStringList packages READ packages WRITE setPackages NOTIFY packagesChanged)
 public:
     enum Role : quint16 {
         // "image://codeicon/<language>" for a code file (CodeIcons), else
@@ -56,6 +58,8 @@ public:
     void setShowHidden(bool show);
     [[nodiscard]] QModelIndex rootIndex() const;
     [[nodiscard]] bool remote() const { return m_folder.scheme() == QLatin1String("ssh"); }
+    [[nodiscard]] QStringList packages() const { return m_packages; }
+    void setPackages(const QStringList &packages);
     // `file` is in the folder (at any depth).
     Q_INVOKABLE [[nodiscard]] bool contains(const QUrl &file) const;
     // The entry of `file`, invalid when it is not in the folder. The folders
@@ -88,11 +92,13 @@ public:
     [[nodiscard]] static QString iconSource(const QString &path, bool folder);
 
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
+    [[nodiscard]] bool hasChildren(const QModelIndex &parent) const override;
     [[nodiscard]] QHash<qint32, QByteArray> roleNames() const override;
 
 signals:
     void folderChanged();
     void showHiddenChanged();
+    void packagesChanged();
     void rootIndexChanged();
     // The entries of the folder `url` were read (they arrive from another thread).
     void folderLoaded(const QUrl &url);
@@ -106,6 +112,7 @@ protected:
 
 private:
     [[nodiscard]] bool isFolderAt(const QModelIndex &source) const;
+    [[nodiscard]] bool isPackage(const QString &name) const;
     [[nodiscard]] QString nameAt(const QModelIndex &source) const;
     [[nodiscard]] QUrl urlAt(const QModelIndex &source) const;
     [[nodiscard]] remote::Connection *connection();
@@ -131,6 +138,7 @@ private:
     remote::RemoteTree m_remote;
     QCollator m_collator;
     QUrl m_folder;
+    QStringList m_packages;
     // The files cut here, until pasted.
     QList<QUrl> m_cut;
 };

@@ -29,6 +29,15 @@ QUrl localFile(const QUrl &url)
     return QUrl::fromLocalFile(QDir::cleanPath(url.path()));
 }
 
+// A package as the Finder sends it (`…/kode.icon/`), named as a file.
+QUrl withoutSlash(const QUrl &url)
+{
+    if (url.path().size() <= 1 || !url.path().endsWith(u'/')) {
+        return url;
+    }
+    return url.adjusted(QUrl::StripTrailingSlash);
+}
+
 // Not text: a NUL byte in its first 8000 bytes (as git tells), or a type the
 // system knows as not text (PDF…) and bytes that are not UTF-8 (a TypeScript
 // .ts is an MPEG stream to the system).
@@ -167,7 +176,7 @@ Document *OpenDocuments::find(const QUrl &file) const
 
 Document *OpenDocuments::open(const QUrl &file)
 {
-    const QUrl local{localFile(file)};
+    const QUrl local{withoutSlash(localFile(file))};
     if (Document *const open{find(local)}) {
         return open;
     }
@@ -196,8 +205,12 @@ Document *OpenDocuments::open(const QUrl &file)
     return adopt(std::move(document));
 }
 
-bool OpenDocuments::isFolder(const QUrl &url)
+bool OpenDocuments::isFolder(const QUrl &url) const
 {
+    // A package a plugin's viewer shows (an .icon) is a file, as in the Finder.
+    if (m_viewerFor && !m_viewerFor(withoutSlash(url)).isEmpty()) {
+        return false;
+    }
     // A host's folder is named with a trailing slash (`kode ssh://box/src/`): there is no asking it here.
     if (url.scheme() == QLatin1String("ssh")) {
         return url.path().endsWith(u'/');

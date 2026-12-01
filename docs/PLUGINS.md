@@ -472,6 +472,12 @@ margins and trim, adjustments (a `MultiEffect` live), sharpen, invert,
 markup, parts pixelated or blacked out, a color picked, compare with
 saved, each one undo step; export at a quality and scale (macOS and
 Windows icons of every size); its metadata told, left out when saved. An
+Icon Composer icon (`.icon`, a package: Kode shows it as a file) drawn by
+Apple's renderer (`ictool`, with Xcode; else an approximation) in its six
+appearances and three platforms; its background, groups' shadow,
+translucency, specular and opacity, layers' glass, opacity and hiding
+edited in `icon.json`, a layer's SVG opened in Kode and drawn again once
+saved. An
 SVG drawn at any zoom beside its text: a shape chosen by a click, its fill
 and stroke and a color everywhere edited in the text, groups hidden while
 looking. Read through `Files` (a host's image too).

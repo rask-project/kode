@@ -76,7 +76,7 @@ public:
     // `from` (a file or folder) was renamed or moved to `to`: the documents of it, or in it, follow.
     Q_INVOKABLE void fileMoved(const QUrl &from, const QUrl &to);
     // `url` is a folder on disk (a window's folder, not a document).
-    Q_INVOKABLE [[nodiscard]] static bool isFolder(const QUrl &url);
+    Q_INVOKABLE [[nodiscard]] bool isFolder(const QUrl &url) const;
     // On a host (ssh://).
     Q_INVOKABLE [[nodiscard]] static bool isRemote(const QUrl &url);
     // How a folder is kept in Open Recent: a host's with a trailing slash (isFolder() tells it then).
