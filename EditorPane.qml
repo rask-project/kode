@@ -35,6 +35,8 @@ Item {
     property NativeWindow nativeWindow: null
 
     readonly property EditorView editor: textEditor.editor
+    // A plugin's viewer shows the document (an image); null: its text, or nothing.
+    readonly property PluginViewer viewer: viewerLoader.item ? pluginViewer : null
     // The documents this split showed, for Back and Forward.
     readonly property DocumentHistory history: documentHistory
     readonly property url fileUrl: document ? document.fileUrl : ""
@@ -62,8 +64,8 @@ Item {
     signal applyFixesRequested
 
     function focusEditor() {
-        if (viewer.item)
-            (viewer.item as Item).forceActiveFocus();
+        if (viewerLoader.item)
+            (viewerLoader.item as Item).forceActiveFocus();
         else
             textEditor.editor.forceActiveFocus();
     }
@@ -671,12 +673,12 @@ Item {
     PluginViewer {
         id: pluginViewer
 
-        target: viewer.kind !== "" ? pane.document : null
+        target: viewerLoader.kind !== "" ? pane.document : null
     }
 
     // A plugin shows the document instead (an image: docs/PLUGINS.md, section 8); it gets `viewer`.
     Loader {
-        id: viewer
+        id: viewerLoader
 
         readonly property string kind: pane.document?.viewer ?? ""
 
@@ -698,15 +700,15 @@ Item {
         }
     }
     Binding {
-        target: viewer.item
+        target: viewerLoader.item
         property: "viewer"
         value: pluginViewer
-        when: viewer.item !== null
+        when: viewerLoader.item !== null
     }
 
     Label {
-        anchors.centerIn: viewer
-        visible: viewer.kind !== "" && viewer.status !== Loader.Ready && viewer.status !== Loader.Loading
+        anchors.centerIn: viewerLoader
+        visible: viewerLoader.kind !== "" && viewerLoader.status !== Loader.Ready && viewerLoader.status !== Loader.Loading
         text: qsTr("“%1” cannot be shown: its plugin did not load.").arg(pane.title)
         color: SystemColors.secondaryLabel
     }

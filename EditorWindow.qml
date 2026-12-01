@@ -48,7 +48,9 @@ ApplicationWindow {
     readonly property EditorPane activeView: windowSplits.activeView as EditorPane
     readonly property Document activeDocument: activeView ? activeView.document : null
     // Null on the start page.
-    readonly property EditorView editor: activeDocument ? activeView.editor : null
+    readonly property EditorView editor: activeDocument && !activeView.viewer ? activeView.editor : null
+    // The active split's plugin viewer (an image's): Undo, Redo and View's zoom go to it.
+    readonly property PluginViewer viewer: activeView ? activeView.viewer : null
 
     // Shows `document` in `view` (the active split); an untouched new
     // document it replaces is closed when no other split shows it.
@@ -674,17 +676,17 @@ ApplicationWindow {
             MenuItem {
                 action: Action {
                     text: qsTr("Undo")
-                    enabled: root.editor?.canUndo ?? false
+                    enabled: root.viewer ? root.viewer.canUndo : (root.editor?.canUndo ?? false)
                     shortcut: StandardKey.Undo
-                    onTriggered: root.editor.undo()
+                    onTriggered: root.viewer ? root.viewer.undo() : root.editor.undo()
                 }
             }
             MenuItem {
                 action: Action {
                     text: qsTr("Redo")
-                    enabled: root.editor?.canRedo ?? false
+                    enabled: root.viewer ? root.viewer.canRedo : (root.editor?.canRedo ?? false)
                     shortcut: StandardKey.Redo
-                    onTriggered: root.editor.redo()
+                    onTriggered: root.viewer ? root.viewer.redo() : root.editor.redo()
                 }
             }
             MenuSeparator {}
@@ -1088,24 +1090,24 @@ ApplicationWindow {
                 action: Action {
                     text: qsTr("Bigger")
                     shortcut: StandardKey.ZoomIn
-                    enabled: Preferences.fontSize < Preferences.largestFontSize
-                    onTriggered: Preferences.fontSize += 1
+                    enabled: root.viewer !== null || Preferences.fontSize < Preferences.largestFontSize
+                    onTriggered: root.viewer ? root.viewer.zoom(1) : Preferences.fontSize += 1
                 }
             }
             MenuItem {
                 action: Action {
                     text: qsTr("Smaller")
                     shortcut: StandardKey.ZoomOut
-                    enabled: Preferences.fontSize > Preferences.smallestFontSize
-                    onTriggered: Preferences.fontSize -= 1
+                    enabled: root.viewer !== null || Preferences.fontSize > Preferences.smallestFontSize
+                    onTriggered: root.viewer ? root.viewer.zoom(-1) : Preferences.fontSize -= 1
                 }
             }
             MenuItem {
                 action: Action {
                     text: qsTr("Actual Size")
                     shortcut: "Ctrl+0"
-                    enabled: Preferences.fontSize !== Preferences.defaultFontSize
-                    onTriggered: Preferences.fontSize = Preferences.defaultFontSize
+                    enabled: root.viewer !== null || Preferences.fontSize !== Preferences.defaultFontSize
+                    onTriggered: root.viewer ? root.viewer.zoom(0) : Preferences.fontSize = Preferences.defaultFontSize
                 }
             }
             MenuSeparator {

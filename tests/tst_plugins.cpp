@@ -323,6 +323,15 @@ void TestPlugins::opensAFileInAViewer()
     first.saveFinished({});
     QCOMPARE(saved.size(), 2);
     QVERIFY(!viewed->modified() && !first.modified());
+    // Kode's Undo, Redo and zoom go to the view of the active split.
+    QSignalSpy undone{&first, &kode::sdk::ViewerRef::undoRequested};
+    QSignalSpy zoomed{&first, &kode::sdk::ViewerRef::zoomRequested};
+    first.setCanUndo(true);
+    QVERIFY(first.canUndo() && !first.canRedo());
+    first.undo();
+    first.zoom(-1);
+    QCOMPARE(undone.size(), 1);
+    QCOMPARE(zoomed.at(0).at(0).toInt(), -1);
     // A view that goes takes its changes along.
     {
         kode::PluginViewer gone;

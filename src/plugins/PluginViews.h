@@ -122,6 +122,10 @@ public:
     [[nodiscard]] bool modified() const override;
     void setModified(bool modified) override;
     void saveFinished(const QString &error) override;
+    // Kode's menus, while its split is active.
+    Q_INVOKABLE void undo() { emit undoRequested(); }
+    Q_INVOKABLE void redo() { emit redoRequested(); }
+    Q_INVOKABLE void zoom(qint32 step) { emit zoomRequested(step); }
 
 private:
     QPointer<Document> m_target;
