@@ -1487,11 +1487,35 @@ Window {
             }
         }
         // Plugins: those found (installed, or being made: kode --plugin),
-        // each on or off, or why it was refused.
+        // each on or off, or why it was refused; one with settings opens a
+        // page of its own (its manifest's settings), as System Settings'.
         ColumnLayout {
+            id: pluginsPage
+
+            // The plugin whose page shows; empty: the list.
+            property string shown
+            property string shownName
+            property var shownSettings: []
+
+            function open(id: string, name: string, settings: var) {
+                pluginsPage.shownName = name;
+                pluginsPage.shownSettings = settings;
+                pluginsPage.shown = id;
+            }
+
             spacing: 6
 
+            Connections {
+                target: settings
+
+                function onCurrentIndexChanged() {
+                    pluginsPage.shown = "";
+                }
+            }
+
             FormGroup {
+                visible: pluginsPage.shown === ""
+
                 FormRow {
                     label: Plugins.count > 0 ? qsTr("Plugins") : qsTr("No plugins installed")
                     detail: Plugins.safeMode ? qsTr("Safe mode: none is loaded until Kode opens normally") : qsTr("A plugin turned off is unloaded the next time Kode opens")
@@ -1513,9 +1537,13 @@ Window {
                         required property bool on
                         required property bool development
                         required property list<string> conflicts
+                        required property var settings
+                        readonly property bool configurable: pluginRow.on && pluginRow.error === "" && pluginRow.settings.length > 0
 
                         label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
                         detail: pluginRow.error !== "" ? pluginRow.error : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
+                        selectable: pluginRow.configurable
+                        onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name, pluginRow.settings)
                         leading: IconImage {
                             name: pluginRow.symbol !== "" ? pluginRow.symbol : "puzzlepiece.extension"
                             sourceSize.width: 16
@@ -1528,67 +1556,69 @@ Window {
                             checked: pluginRow.on
                             onToggled: Plugins.setEnabled(pluginRow.pluginId, checked)
                         }
+                        BarButton {
+                            visible: pluginRow.configurable
+                            icon.name: "chevron.right"
+                            toolTip: qsTr("%1's settings").arg(pluginRow.name)
+                            onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name, pluginRow.settings)
+                        }
                     }
                 }
             }
-            // Each plugin's own settings (its manifest's), while it is on.
-            Repeater {
-                model: Plugins
 
-                delegate: ColumnLayout {
-                    id: pluginSettings
+            // A plugin's page: back to the list, then its settings.
+            RowLayout {
+                visible: pluginsPage.shown !== ""
+                spacing: 4
 
-                    required property string pluginId
-                    required property string name
-                    required property bool on
-                    required property var settings
+                BarButton {
+                    icon.name: "chevron.left"
+                    toolTip: qsTr("Plugins")
+                    onClicked: pluginsPage.shown = ""
+                }
+                Label {
+                    text: pluginsPage.shownName
+                    font.bold: true
+                }
+            }
 
-                    Layout.fillWidth: true
-                    Layout.topMargin: 12
-                    visible: pluginSettings.on && pluginSettings.settings.length > 0
-                    spacing: 6
+            FormGroup {
+                visible: pluginsPage.shown !== ""
 
-                    Label {
-                        text: pluginSettings.name
-                        font.bold: true
-                    }
-                    FormGroup {
-                        Repeater {
-                            model: pluginSettings.settings
+                Repeater {
+                    model: pluginsPage.shown !== "" ? pluginsPage.shownSettings : []
 
-                            delegate: FormRow {
-                                id: settingRow
+                    delegate: FormRow {
+                        id: settingRow
 
-                                required property var modelData
-                                required property int index
-                                readonly property string key: settingRow.modelData.key
-                                readonly property string type: settingRow.modelData.type
-                                readonly property var value: Plugins.setting(pluginSettings.pluginId, settingRow.key)
+                        required property var modelData
+                        required property int index
+                        readonly property string key: settingRow.modelData.key
+                        readonly property string type: settingRow.modelData.type
+                        readonly property var value: Plugins.setting(pluginsPage.shown, settingRow.key)
 
-                                label: settingRow.modelData.title
-                                showSeparator: settingRow.index > 0
+                        label: settingRow.modelData.title
+                        showSeparator: settingRow.index > 0
 
-                                Switch {
-                                    visible: settingRow.type === "bool"
-                                    checked: settingRow.value === true || settingRow.value === "true"
-                                    onToggled: Plugins.setSetting(pluginSettings.pluginId, settingRow.key, checked)
-                                }
-                                SpinBox {
-                                    visible: settingRow.type === "int"
-                                    editable: true
-                                    from: 0
-                                    to: 1000000
-                                    value: Number(settingRow.value)
-                                    onValueModified: Plugins.setSetting(pluginSettings.pluginId, settingRow.key, value)
-                                }
-                                FilledTextField {
-                                    visible: settingRow.type !== "bool" && settingRow.type !== "int"
-                                    Layout.preferredWidth: 260
-                                    text: settingRow.value === undefined ? "" : String(settingRow.value)
-                                    echoMode: settingRow.type === "secret" ? TextInput.Password : TextInput.Normal
-                                    onEditingFinished: Plugins.setSetting(pluginSettings.pluginId, settingRow.key, text)
-                                }
-                            }
+                        Switch {
+                            visible: settingRow.type === "bool"
+                            checked: settingRow.value === true || settingRow.value === "true"
+                            onToggled: Plugins.setSetting(pluginsPage.shown, settingRow.key, checked)
+                        }
+                        SpinBox {
+                            visible: settingRow.type === "int"
+                            editable: true
+                            from: 0
+                            to: 1000000
+                            value: Number(settingRow.value)
+                            onValueModified: Plugins.setSetting(pluginsPage.shown, settingRow.key, value)
+                        }
+                        FilledTextField {
+                            visible: settingRow.type !== "bool" && settingRow.type !== "int"
+                            Layout.preferredWidth: 260
+                            text: settingRow.value === undefined ? "" : String(settingRow.value)
+                            echoMode: settingRow.type === "secret" ? TextInput.Password : TextInput.Normal
+                            onEditingFinished: Plugins.setSetting(pluginsPage.shown, settingRow.key, text)
                         }
                     }
                 }
