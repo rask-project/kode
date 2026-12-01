@@ -471,7 +471,7 @@ Guidance for AI agents working in this repository.
   manifests' toolbars and presenters by syntax, a presenter per document;
   `suggesterFor()`, a manifest's suggester (`"*"`: any syntax), made once,
   an adapter per document; `settings`, the manifests' settings, for
-  a plugin's page in Settings > Plugins, its row's chevron),
+  a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron),
   `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
   `LinePresenter`; `PluginSuggester`, its `Suggester` as the editor's
   `InlineSuggester`, its tickets told apart by a serial; `PluginView`, the

@@ -527,14 +527,8 @@ QVariant Plugins::data(const QModelIndex &index, qint32 role) const
         std::ranges::transform(manifest.commands, std::back_inserter(titles), &plugins::Command::title);
         return titles;
     }
-    case SettingsRole: {
-        QVariantList settings;
-        for (const plugins::Setting &setting : manifest.settings) {
-            settings.append(QVariantMap{{u"key"_s, setting.key}, {u"title"_s, setting.title}, {u"type"_s, setting.type}}
-            );
-        }
-        return settings;
-    }
+    case SettingsRole:
+        return settingsOf(manifest.id);
     case ConflictsRole: {
         QStringList conflicts;
         for (const plugins::Command &command : manifest.commands) {
@@ -661,6 +655,19 @@ QObject *Plugins::service(const QString &id) const
 {
     const Entry *const entry{find(id)};
     return entry != nullptr ? entry->service.get() : nullptr;
+}
+
+QVariantList Plugins::settingsOf(const QString &id) const
+{
+    const Entry *const entry{find(id)};
+    QVariantList settings;
+    if (entry == nullptr) {
+        return settings;
+    }
+    for (const plugins::Setting &setting : entry->manifest.settings) {
+        settings.append(QVariantMap{{u"key"_s, setting.key}, {u"title"_s, setting.title}, {u"type"_s, setting.type}});
+    }
+    return settings;
 }
 
 QVariant Plugins::setting(const QString &id, const QString &key) const

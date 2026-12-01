@@ -75,6 +75,8 @@ Window {
     }
 
     NativeWindow {
+        id: native
+
         window: root
         color: Appearance.dark ? "#1e1e1e" : "#e8e8e8"
         alpha: 0.9
@@ -85,6 +87,8 @@ Window {
 
         anchors.fill: parent
         titleBarHeight: Math.max(root.SafeArea.margins.top, 28)
+        navigation: true
+        nativeWindow: native
         sections: [
             {
                 title: qsTr("Appearance"),
@@ -1492,26 +1496,14 @@ Window {
         ColumnLayout {
             id: pluginsPage
 
-            // The plugin whose page shows; empty: the list.
-            property string shown
-            property string shownName
-            property var shownSettings: []
+            // The plugin whose page shows (the layout's sub-page); empty: the list.
+            readonly property string shown: settings.subpage
 
-            function open(id: string, name: string, settings: var) {
-                pluginsPage.shownName = name;
-                pluginsPage.shownSettings = settings;
-                pluginsPage.shown = id;
+            function open(id: string, name: string) {
+                settings.open(id, name);
             }
 
             spacing: 6
-
-            Connections {
-                target: settings
-
-                function onCurrentIndexChanged() {
-                    pluginsPage.shown = "";
-                }
-            }
 
             FormGroup {
                 visible: pluginsPage.shown === ""
@@ -1543,7 +1535,7 @@ Window {
                         label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
                         detail: pluginRow.error !== "" ? pluginRow.error : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
                         selectable: pluginRow.configurable
-                        onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name, pluginRow.settings)
+                        onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         leading: IconImage {
                             name: pluginRow.symbol !== "" ? pluginRow.symbol : "puzzlepiece.extension"
                             sourceSize.width: 16
@@ -1560,33 +1552,18 @@ Window {
                             visible: pluginRow.configurable
                             icon.name: "chevron.right"
                             toolTip: qsTr("%1's settings").arg(pluginRow.name)
-                            onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name, pluginRow.settings)
+                            onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         }
                     }
                 }
             }
 
-            // A plugin's page: back to the list, then its settings.
-            RowLayout {
-                visible: pluginsPage.shown !== ""
-                spacing: 4
-
-                BarButton {
-                    icon.name: "chevron.left"
-                    toolTip: qsTr("Plugins")
-                    onClicked: pluginsPage.shown = ""
-                }
-                Label {
-                    text: pluginsPage.shownName
-                    font.bold: true
-                }
-            }
-
+            // A plugin's page (back to the list: the title bar's back button).
             FormGroup {
                 visible: pluginsPage.shown !== ""
 
                 Repeater {
-                    model: pluginsPage.shown !== "" ? pluginsPage.shownSettings : []
+                    model: pluginsPage.shown !== "" ? Plugins.settingsOf(pluginsPage.shown) : []
 
                     delegate: FormRow {
                         id: settingRow

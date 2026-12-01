@@ -160,6 +160,8 @@ public:
     [[nodiscard]] const plugins::Manifest *manifest(qsizetype index) const;
     [[nodiscard]] QUrl folder(qsizetype index) const;
     [[nodiscard]] QObject *service(const QString &id) const;
+    // A plugin's manifest's settings, each {key, title, type} (SettingsRole's).
+    Q_INVOKABLE [[nodiscard]] QVariantList settingsOf(const QString &id) const;
     // A plugin's setting (its default until set), for it and Settings.
     Q_INVOKABLE [[nodiscard]] QVariant setting(const QString &id, const QString &key) const;
     Q_INVOKABLE void setSetting(const QString &id, const QString &key, const QVariant &value);
