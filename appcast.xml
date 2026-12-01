@@ -6,6 +6,39 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.3</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.3</link>
+      <sparkle:version>1.5.0.103</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.3</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 01 Dec 2026 18:34:06 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Plugins install from their zip, and Settings moves as System Settings does.
+
+## Plugins
+
+- **Install…** (Settings > Plugins): choose a plugin's zip, as its release
+  offers it (the dialog opens in Downloads). Kode checks it, warns that a
+  plugin runs with your rights, and puts it in place, replacing an older
+  version; it shows at once (a plugin already loaded takes over the next
+  time Kode opens).
+- **Markdown 0.1.0** and **Sufflør 0.1.0** are released as zips:
+  <https://github.com/rask-project/kode-markdown/releases> and
+  <https://github.com/rask-project/kode-sufflor/releases>.
+- A plugin unzipped by the Finder from a download is no longer loaded: macOS
+  would stop Kode asking about its library. Its row says to install it with
+  Install… instead.
+- A plugin whose library hangs or crashes Kode while loading is turned off
+  at the next launch, also when it has no service (Sufflør).
+
+## Settings
+
+- Back and forward before the title (⌘[ and ⌘]), as in System Settings; a
+  plugin's settings are a page of their own under Plugins.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.3/Kode-1.5.0-beta.3-arm64.zip" length="46105736" type="application/octet-stream" sparkle:edSignature="U0cLIRybLvAvXyiImZOWE+JNGtL5wWBrHFhdxopgOw3Ucwbr+9XdvoYXFreF/9/M1oDQJ1a/XpFNNn0VHU10AA=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.2</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.2</link>
       <sparkle:version>1.5.0.102</sparkle:version>
