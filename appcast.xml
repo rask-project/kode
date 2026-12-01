@@ -6,6 +6,48 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.1</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.1</link>
+      <sparkle:version>1.5.0.101</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.1</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 01 Dec 2026 15:09:14 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Plugins, for those who write them: Kode loads plugins built on its SDK, and
+this release publishes the SDK. A beta: installing plugins from Settings
+comes later; for now a plugin is loaded with `--plugin-folder`.
+
+## Plugins
+
+- **Kode's plugin SDK 1.1** (`KodeSdk-1.1.0-macos-arm64.tar.xz` below): the
+  headers, `libKodeSdk`, the QML types plugins import, and CMake's
+  `find_package(KodeSdk)` with `kode_add_plugin()`, which builds a plugin
+  and packs its zip. `docs/PLUGINS.md` has what a plugin can do.
+- **What a plugin adds:** commands in the menus (with shortcuts and
+  conditions), settings, a toolbar under a split's bar, and how a
+  document's lines look (styles, hidden syntax, bullets, checkboxes,
+  tables, images, headings).
+- **Loading one:** `Kode --plugin-folder <the plugin's folder>`; hold ⌥
+  while Kode starts (or `--safe-mode`) to start without plugins. A plugin
+  that crashed Kode while loading is turned off on the next launch.
+- **Markdown** (`rask-project/kode-markdown`), the first plugin: Markdown
+  formatted as you write it, in the editor itself, with a formatting bar.
+
+## Editor
+
+- Half a view of room past the last line.
+- The scroll follows lines that turn out taller once laid out (images,
+  headings): the end of the document is always reachable.
+
+## Fixes
+
+- The title bar's buttons sometimes stopped taking clicks.
+- Ctrl+Tab's switcher no longer reports an error when one of its documents
+  was closed.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.1/Kode-1.5.0-beta.1-arm64.zip" length="46063302" type="application/octet-stream" sparkle:edSignature="RCiAoMqoSv6U20xTpAQXa5VUW7o1dXzSzK8HzmQOBrBR+/PNEoXfHLu1H+3Yw16lcB+E/zhKALXHYKAVJZcKBw=="/>
+    </item>
+    <item>
       <title>Kode 1.4.0</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.4.0</link>
       <sparkle:version>1.4.0.1000</sparkle:version>
