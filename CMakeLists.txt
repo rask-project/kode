@@ -69,6 +69,9 @@ set(RASK_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(RASK_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(external/rask)
 
+# The plugins' SDK (docs/PLUGINS.md): libKodeSdk and Kode.Sdk, embedded in Kode.app.
+add_subdirectory(sdk)
+
 # kode-remote (the agent) and kode-askpass, both bundled in Kode.app.
 add_subdirectory(remote)
 
@@ -87,7 +90,7 @@ qt_add_qml_module(kode
     URI Kode
     VERSION 1.0
     # For qmllint and qmlcachegen: where rask's modules are built.
-    IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}/external/rask/qml"
+    IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}/external/rask/qml" "${CMAKE_CURRENT_BINARY_DIR}/sdk/qml"
     QML_FILES
         ConnectToServer.qml
         ApplyFixes.qml
@@ -128,6 +131,8 @@ qt_add_qml_module(kode
         src/FileTypes.mm
         src/FontFamilies.h
         src/FontFamilies.mm
+        src/plugins/PluginHost.h
+        src/plugins/PluginHost.cpp
         src/Preferences.h
         src/Preferences.cpp
         src/Session.h
@@ -236,14 +241,14 @@ qt_add_resources(kode syntax_themes
 )
 
 # The generated QML type registrations include the headers by their bare name.
-target_include_directories(kode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/editor ${CMAKE_CURRENT_SOURCE_DIR}/src/format ${CMAKE_CURRENT_SOURCE_DIR}/src/lint ${CMAKE_CURRENT_SOURCE_DIR}/src/lsp ${CMAKE_CURRENT_SOURCE_DIR}/src/remote)
+target_include_directories(kode PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/editor ${CMAKE_CURRENT_SOURCE_DIR}/src/format ${CMAKE_CURRENT_SOURCE_DIR}/src/lint ${CMAKE_CURRENT_SOURCE_DIR}/src/lsp ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins ${CMAKE_CURRENT_SOURCE_DIR}/src/remote)
 
 # No exceptions (AGENTS.md), as Qt itself: errors are returned, running out of memory ends the app.
 target_compile_options(kode PRIVATE -fno-exceptions)
 
 # Flag padded class layouts in Debug (the member ordering rule in AGENTS.md),
 # on our sources only: Qt's generated code and rask's trip it.
-set_property(SOURCE main.cpp src/Document.cpp src/DocumentHistory.cpp src/FileIcons.cpp src/FileKinds.cpp src/FileOperations.cpp src/FileSearch.cpp src/FileTree.cpp src/Preferences.cpp src/Session.cpp src/Syntaxes.cpp src/OpenDocuments.cpp src/Splits.cpp src/TextCodec.cpp src/editor/TextBuffer.cpp src/editor/TextDocument.cpp src/editor/EditorView.cpp src/editor/Commenting.cpp src/editor/Folding.cpp src/editor/EditorAccessible.cpp
+set_property(SOURCE main.cpp src/Document.cpp src/DocumentHistory.cpp src/FileIcons.cpp src/FileKinds.cpp src/FileOperations.cpp src/FileSearch.cpp src/FileTree.cpp src/Preferences.cpp src/Session.cpp src/Syntaxes.cpp src/OpenDocuments.cpp src/plugins/PluginHost.cpp src/Splits.cpp src/TextCodec.cpp src/editor/TextBuffer.cpp src/editor/TextDocument.cpp src/editor/EditorView.cpp src/editor/Commenting.cpp src/editor/Folding.cpp src/editor/EditorAccessible.cpp
     src/editor/SyntaxHighlighter.cpp src/editor/Matching.cpp src/editor/Minimap.cpp src/editor/TextSearch.cpp src/lsp/Completion.cpp src/lsp/Fixes.cpp src/lsp/LanguageServer.cpp src/lsp/LanguageServers.cpp src/lsp/HostInstall.cpp src/lsp/Protocol.cpp src/lsp/SemanticTokens.cpp src/editor/Indentation.cpp src/editor/WrapIndex.cpp
     src/format/Formatter.cpp src/format/Formatters.cpp src/format/TextDiff.cpp src/lint/LintOutput.cpp src/lint/LintProject.cpp src/lint/Linters.cpp src/lint/LintersHost.cpp
     remote/protocol/Frame.cpp src/remote/Connection.cpp src/remote/Files.cpp src/remote/Host.cpp src/remote/Hosts.cpp src/remote/RemoteFolder.cpp src/remote/RemoteProcess.cpp src/remote/RemoteTree.cpp src/remote/Ssh.cpp src/remote/SshKey.cpp
@@ -316,6 +321,7 @@ target_link_libraries(kode
         # The SVG image plugin, for the Settings icons: deployed with it.
         Qt6::Svg
         KF6::SyntaxHighlighting
+        KodeSdk::Sdk
         Rask::Application
         Rask::Controls
         Rask::Platform
@@ -330,7 +336,7 @@ target_link_libraries(kode
 set_source_files_properties(src/FileTypes.mm src/FontFamilies.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 # Before the bundle is signed below: its signature covers the libraries.
-rask_embed_libraries(kode LIBRARIES KF6::SyntaxHighlighting Rask::Application Rask::Controls Rask::Platform Rask::Window Rask::Dialogs Rask::Updater)
+rask_embed_libraries(kode LIBRARIES KF6::SyntaxHighlighting KodeSdk::Sdk Rask::Application Rask::Controls Rask::Platform Rask::Window Rask::Dialogs Rask::Updater)
 
 install(TARGETS kode
     BUNDLE DESTINATION .

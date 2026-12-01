@@ -1,0 +1,68 @@
+#pragma once
+
+#include <Kode/Sdk/DocumentRef.h>
+#include <Kode/Sdk/kodesdk_export.h>
+
+#include <QList>
+#include <QObject>
+#include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+#include <memory>
+
+class QQmlEngine;
+class QJSEngine;
+
+namespace kode::sdk
+{
+
+class Host;
+class WorkspacePrivate;
+
+// Kode's open documents and the active window's, for plugins (QML: the
+// Workspace singleton; C++: Workspace::shared()).
+class KODE_SDK_EXPORT Workspace : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    // Most recently shown first.
+    Q_PROPERTY(QList<kode::sdk::DocumentRef *> documents READ documents NOTIFY documentsChanged)
+    // The document in view in the active window; null: none.
+    Q_PROPERTY(kode::sdk::DocumentRef *activeDocument READ activeDocument NOTIFY activeDocumentChanged)
+    // The active window's folder (file:// or ssh://), empty without one.
+    Q_PROPERTY(QUrl folder READ folder NOTIFY folderChanged)
+public:
+    explicit Workspace(Host &host);
+    ~Workspace() override;
+    Workspace(const Workspace &) = delete;
+    Workspace &operator=(const Workspace &) = delete;
+    Workspace(Workspace &&) = delete;
+    Workspace &operator=(Workspace &&) = delete;
+
+    // The one of Kode's host; null without one.
+    [[nodiscard]] static Workspace *shared() noexcept;
+    [[nodiscard]] static Workspace *create(QQmlEngine *engine, QJSEngine *scriptEngine);
+
+    [[nodiscard]] QList<DocumentRef *> documents() const;
+    [[nodiscard]] DocumentRef *activeDocument() const;
+    [[nodiscard]] QUrl folder() const;
+    // The open document of `file`, or null.
+    Q_INVOKABLE [[nodiscard]] kode::sdk::DocumentRef *document(const QUrl &file) const;
+    // Opens `file` in the active window, at line and column (0-based) when given.
+    Q_INVOKABLE void open(const QUrl &file, qint32 line = -1, qint32 column = -1);
+
+signals:
+    void documentsChanged();
+    void activeDocumentChanged();
+    void folderChanged();
+    void documentOpened(kode::sdk::DocumentRef *document);
+    // Before it goes.
+    void documentClosed(kode::sdk::DocumentRef *document);
+    void documentSaved(kode::sdk::DocumentRef *document);
+
+private:
+    std::unique_ptr<WorkspacePrivate> d;
+};
+
+} // namespace kode::sdk

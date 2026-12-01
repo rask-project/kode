@@ -9,6 +9,8 @@
 #include "Formatters.h"
 #include "LanguageServers.h"
 #include "Linters.h"
+#include "OpenDocuments.h"
+#include "PluginHost.h"
 #include "TextDocument.h"
 #include "remote/Connection.h"
 #include "remote/Files.h"
@@ -17,6 +19,8 @@
 #include "remote/RemoteFolder.h"
 #include "remote/RemoteProcess.h"
 #include "remote/Ssh.h"
+
+#include <Kode/Sdk/Files.h>
 
 #include <QDir>
 #include <QFile>
@@ -1778,6 +1782,61 @@ void TestRemote::forgetsAPromptWhoseSshWent()
 // and CounterView.qml), KODE_TEST_AGENTS (the agents, <os>-<arch>/kode-remote)
 // and KODE_TEST_SERVER_FOLDERS (the host's folders with clangd and qmlls, ':'
 // between them).
+void TestRemote::reachesAHostsFilesForPlugins()
+{
+    const RemoteHost host;
+    kode::OpenDocuments documents;
+    const kode::PluginHost plugins{documents};
+    const QUrl file{host.url(u"plugin/made/notes.txt"_s)};
+
+    bool written{false};
+    kode::sdk::Files::write(file, "on the host", nullptr, [&written](const std::expected<void, QString> &result) {
+        written = result.has_value();
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(written, 20000);
+    QFile onDisk{host.path(u"plugin/made/notes.txt"_s)};
+    QVERIFY(onDisk.open(QIODevice::ReadOnly));
+    QCOMPARE(onDisk.readAll(), "on the host"_ba);
+
+    QByteArray read;
+    kode::sdk::Files::read(file, nullptr, [&read](const std::expected<QByteArray, QString> &result) {
+        read = result.value_or(QByteArray{});
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(read, "on the host"_ba, 20000);
+
+    std::optional<kode::sdk::FileEntry> entry;
+    kode::sdk::Files::stat(file, nullptr, [&entry](const std::expected<kode::sdk::FileEntry, QString> &result) {
+        entry = result.value_or(kode::sdk::FileEntry{});
+    });
+    QTRY_VERIFY_WITH_TIMEOUT(entry.has_value(), 20000);
+    QCOMPARE(entry->name, u"notes.txt"_s);
+    QVERIFY(entry->exists());
+    QCOMPARE(entry->size, 11);
+
+    std::optional<kode::sdk::FileEntry> missing;
+    kode::sdk::Files::stat(
+        host.url(u"plugin/none"_s),
+        nullptr,
+        [&missing](const std::expected<kode::sdk::FileEntry, QString> &result) {
+            missing = result.value_or(kode::sdk::FileEntry{.name = u"error"_s});
+        }
+    );
+    QTRY_VERIFY_WITH_TIMEOUT(missing.has_value(), 20000);
+    QVERIFY(!missing->exists());
+
+    QList<kode::sdk::FileEntry> listed;
+    kode::sdk::Files::list(
+        host.url(u"plugin"_s),
+        nullptr,
+        [&listed](const std::expected<QList<kode::sdk::FileEntry>, QString> &result) {
+            listed = result.value_or(QList<kode::sdk::FileEntry>{});
+        }
+    );
+    QTRY_COMPARE_WITH_TIMEOUT(listed.size(), 1, 20000);
+    QCOMPARE(listed.constFirst().name, u"made"_s);
+    QVERIFY(listed.constFirst().folder());
+}
+
 void TestRemote::formatsOnARealHost()
 {
     const QString destination{qEnvironmentVariable("KODE_TEST_HOST")};

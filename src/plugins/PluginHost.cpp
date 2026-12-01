@@ -1,0 +1,393 @@
+#include "PluginHost.h"
+
+#include "Document.h"
+#include "OpenDocuments.h"
+#include "TextDocument.h"
+#include "remote/Files.h"
+#include "remote/Hosts.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFuture>
+#include <QPromise>
+#include <QQmlEngine>
+#include <QSaveFile>
+#include <QThreadPool>
+
+#include <algorithm>
+#include <utility>
+
+namespace kode
+{
+
+namespace
+{
+
+sdk::FileEntry entryOf(const QFileInfo &info)
+{
+    return sdk::FileEntry{
+        .name = info.fileName(),
+        .size = info.isDir() ? -1 : info.size(),
+        .flags = (info.isDir() ? sdk::FileEntry::Folder : 0U) | (info.exists() ? sdk::FileEntry::Exists : 0U),
+    };
+}
+
+sdk::FileEntry entryOf(const remote::files::Entry &entry)
+{
+    return sdk::FileEntry{
+        .name = entry.name.section(QLatin1Char('/'), -1),
+        .size = entry.isFolder() ? -1 : entry.version.size,
+        .flags = (entry.isFolder() ? sdk::FileEntry::Folder : 0U) |
+                 (entry.type != QLatin1String("missing") ? sdk::FileEntry::Exists : 0U),
+    };
+}
+
+std::expected<QByteArray, QString> readLocal(const QString &path)
+{
+    QFile file{path};
+    if (!file.open(QIODevice::ReadOnly)) {
+        return std::unexpected{file.errorString()};
+    }
+    return file.readAll();
+}
+
+std::expected<void, QString> writeLocal(const QString &path, const QByteArray &bytes)
+{
+    if (!QDir{}.mkpath(QFileInfo{path}.absolutePath())) {
+        return std::unexpected{QObject::tr("Could not make the folder of %1.").arg(path)};
+    }
+    QSaveFile file{path};
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
+        return std::unexpected{file.errorString()};
+    }
+    return {};
+}
+
+std::expected<QList<sdk::FileEntry>, QString> listLocal(const QString &path)
+{
+    const QDir folder{path};
+    if (!folder.exists()) {
+        return std::unexpected{QObject::tr("%1 is not a folder.").arg(path)};
+    }
+    QList<sdk::FileEntry> entries;
+    for (const QFileInfo &info :
+         folder.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDir::Name | QDir::DirsFirst)) {
+        entries.emplace_back(entryOf(info));
+    }
+    return entries;
+}
+
+// `work` on a worker, `done` with its result on the GUI thread unless
+// `context` (or, without one, the host) is gone by then.
+template <typename Result>
+void runLocal(QObject &host, const QObject *context, std::function<Result()> work, std::function<void(Result)> done)
+{
+    QPromise<Result> promise;
+    QFuture<Result> future{promise.future()};
+    QThreadPool::globalInstance()->start([promise = std::move(promise), work = std::move(work)]() mutable {
+        promise.start();
+        promise.addResult(work());
+        promise.finish();
+    });
+    const QPointer<const QObject> guard{context != nullptr ? context : &host};
+    future.then(&host, [guard, done = std::move(done)](Result result) {
+        if (guard != nullptr) {
+            done(std::move(result));
+        }
+    });
+}
+
+// `done`, unless `context` (when given) is gone by then.
+template <typename Result> class Guarded
+{
+public:
+    Guarded(const QObject *context, std::function<void(Result)> done)
+        : m_guard{context != nullptr ? context : &remote::Hosts::shared()}
+        , m_done{std::move(done)}
+    {}
+
+    void operator()(Result result) const
+    {
+        if (m_guard != nullptr) {
+            m_done(std::move(result));
+        }
+    }
+
+private:
+    QPointer<const QObject> m_guard;
+    std::function<void(Result)> m_done;
+};
+
+// `ready` with the connection of `url`'s host once online, or why not.
+void withHost(const QUrl &url, const QObject *context, remote::Host::Ready ready)
+{
+    remote::Host *const host{remote::Hosts::shared().forUrl(url)};
+    if (host == nullptr) {
+        ready(std::unexpected{QObject::tr("This is not a host Kode can reach.")});
+        return;
+    }
+    host->whenOnline(context != nullptr ? context : host, std::move(ready));
+}
+
+} // namespace
+
+PluginHost::PluginHost(OpenDocuments &documents, QObject *parent) : sdk::Host{parent}, m_open{&documents}
+{
+    connect(&documents, &OpenDocuments::documentsChanged, this, &PluginHost::sync);
+    sync();
+}
+
+PluginHost::~PluginHost() = default;
+
+PluginHost *PluginHost::create(QQmlEngine *engine, QJSEngine * /*scriptEngine*/)
+{
+    auto *const documents{engine->singletonInstance<OpenDocuments *>("Kode", "OpenDocuments")};
+    // The engine owns its singletons.
+    return std::make_unique<PluginHost>(*documents).release();
+}
+
+void PluginHost::setActiveDocument(Document *document)
+{
+    if (m_active == document) {
+        return;
+    }
+    m_active = document;
+    emit activeDocumentChanged();
+}
+
+void PluginHost::setActiveFolder(const QUrl &folder)
+{
+    if (m_folder == folder) {
+        return;
+    }
+    m_folder = folder;
+    emit activeFolderChanged();
+}
+
+void PluginHost::sync()
+{
+    QSet<const Document *> open;
+    for (const QVariant &value : m_open->documents()) {
+        auto *const document{value.value<Document *>()};
+        open.insert(document);
+        if (!m_ids.contains(document)) {
+            const quint64 id{m_next++};
+            m_ids.insert(document, id);
+            m_documents.insert(id, document);
+            follow(document, id);
+            emit documentOpened(id);
+        }
+    }
+    const QList<const Document *> known{m_ids.keys()};
+    for (const Document *const document : known) {
+        if (open.contains(document)) {
+            continue;
+        }
+        const quint64 id{m_ids.take(document)};
+        if (Document *const gone{m_documents.take(id).data()}; gone != nullptr) {
+            disconnect(gone, nullptr, this, nullptr);
+            disconnect(gone->textDocument(), nullptr, this, nullptr);
+        }
+        emit documentClosed(id);
+    }
+}
+
+void PluginHost::follow(Document *document, quint64 id)
+{
+    const auto edited{[this, id]() { emit documentEdited(id); }};
+    const auto state{[this, id]() { emit documentStateChanged(id); }};
+    const TextDocument *const text{document->textDocument()};
+    connect(text, &TextDocument::replaced, this, edited);
+    connect(text, &TextDocument::reset, this, edited);
+    connect(text, &TextDocument::syntaxChanged, this, state);
+    connect(document, &Document::fileUrlChanged, this, state);
+    connect(document, &Document::modifiedChanged, this, state);
+    connect(document, &Document::loadingChanged, this, state);
+    connect(document, &Document::saved, this, [this, id]() { emit documentSaved(id); });
+}
+
+QList<quint64> PluginHost::documents() const
+{
+    QList<quint64> ids;
+    for (const QVariant &value : m_open->documents()) {
+        if (const quint64 id{idOf(value.value<Document *>())}; id != 0) {
+            ids.emplace_back(id);
+        }
+    }
+    return ids;
+}
+
+sdk::Host::DocumentState PluginHost::documentState(quint64 id) const
+{
+    Document *const document{this->document(id)};
+    if (document == nullptr) {
+        return {};
+    }
+    return DocumentState{
+        .url = document->fileUrl(),
+        .name = document->fileName(),
+        .syntax = document->textDocument()->syntax(),
+        .flags =
+            (document->modified() ? DocumentState::Modified : 0U) | (document->loading() ? DocumentState::Loading : 0U),
+    };
+}
+
+qint64 PluginHost::length(quint64 id) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument()->length() : 0;
+}
+
+qint64 PluginHost::lineCount(quint64 id) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument()->buffer().lineCount() : 0;
+}
+
+QString PluginHost::text(quint64 id, qint64 position, qint64 count) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument()->buffer().text(position, count) : QString{};
+}
+
+QString PluginHost::line(quint64 id, qint64 line) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument()->buffer().line(line) : QString{};
+}
+
+bool PluginHost::applyEdits(quint64 id, const QList<sdk::Edit> &edits)
+{
+    Document *const document{this->document(id)};
+    if (document == nullptr || document->loading()) {
+        return false;
+    }
+    QList<TextDocument::Change> changes;
+    changes.reserve(edits.size());
+    std::ranges::transform(edits, std::back_inserter(changes), [](const sdk::Edit &edit) {
+        return TextDocument::Change{
+            .range = TextDocument::Range{.position = edit.position, .count = edit.count},
+            .text = edit.text,
+        };
+    });
+    TextDocument *const text{document->textDocument()};
+    text->replaceEach(changes, text->place().caret);
+    return true;
+}
+
+bool PluginHost::save(quint64 id)
+{
+    Document *const document{this->document(id)};
+    return document != nullptr && !document->fileUrl().isEmpty() && document->save();
+}
+
+void PluginHost::open(const QUrl &file, qint32 line, qint32 column)
+{
+    emit openRequested(file, line, column);
+}
+
+void PluginHost::readFile(const QUrl &file, const QObject *context, BytesRead done)
+{
+    using Result = std::expected<QByteArray, QString>;
+    if (file.isLocalFile()) {
+        runLocal<Result>(*this, context, [path = file.toLocalFile()]() { return readLocal(path); }, std::move(done));
+        return;
+    }
+    withHost(file, context, [path = file.path(), done = Guarded<Result>{context, std::move(done)}](auto connection) {
+        if (!connection) {
+            done(Result{std::unexpected{connection.error()}});
+            return;
+        }
+        remote::files::read(connection->get(), path, [done](auto read) {
+            done(read ? Result{std::move(read->bytes)} : Result{std::unexpected{read.error().message}});
+        });
+    });
+}
+
+void PluginHost::writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done)
+{
+    using Result = std::expected<void, QString>;
+    if (file.isLocalFile()) {
+        runLocal<Result>(
+            *this,
+            context,
+            [path = file.toLocalFile(), bytes]() { return writeLocal(path, bytes); },
+            std::move(done)
+        );
+        return;
+    }
+    withHost(
+        file,
+        context,
+        [path = file.path(), bytes, done = Guarded<Result>{context, std::move(done)}](auto connection) {
+            if (!connection) {
+                done(Result{std::unexpected{connection.error()}});
+                return;
+            }
+            remote::files::write(connection->get(), path, bytes, std::nullopt, true, [done](auto written) {
+                done(written ? Result{} : Result{std::unexpected{written.error().message}});
+            });
+        }
+    );
+}
+
+void PluginHost::stat(const QUrl &url, const QObject *context, Stated done)
+{
+    using Result = std::expected<sdk::FileEntry, QString>;
+    if (url.isLocalFile()) {
+        runLocal<Result>(
+            *this,
+            context,
+            [path = url.toLocalFile()]() { return Result{entryOf(QFileInfo{path})}; },
+            std::move(done)
+        );
+        return;
+    }
+    withHost(url, context, [path = url.path(), done = Guarded<Result>{context, std::move(done)}](auto connection) {
+        if (!connection) {
+            done(Result{std::unexpected{connection.error()}});
+            return;
+        }
+        remote::files::stat(connection->get(), {path}, [done](auto entries) {
+            if (!entries || entries->isEmpty()) {
+                done(Result{std::unexpected{entries ? QString{} : entries.error().message}});
+                return;
+            }
+            done(Result{entryOf(entries->constFirst())});
+        });
+    });
+}
+
+void PluginHost::list(const QUrl &folder, const QObject *context, Listed done)
+{
+    using Result = std::expected<QList<sdk::FileEntry>, QString>;
+    if (folder.isLocalFile()) {
+        runLocal<Result>(*this, context, [path = folder.toLocalFile()]() { return listLocal(path); }, std::move(done));
+        return;
+    }
+    withHost(
+        folder,
+        context,
+        [path = folder.path(), done = Guarded<Result>{context, std::move(done)}](auto connection) {
+            if (!connection) {
+                done(Result{std::unexpected{connection.error()}});
+                return;
+            }
+            remote::files::list(connection->get(), path, [done](auto entries) {
+                if (!entries) {
+                    done(Result{std::unexpected{entries.error().message}});
+                    return;
+                }
+                QList<sdk::FileEntry> listed;
+                listed.reserve(entries->size());
+                std::ranges::transform(*entries, std::back_inserter(listed), [](const remote::files::Entry &entry) {
+                    return entryOf(entry);
+                });
+                done(Result{std::move(listed)});
+            });
+        }
+    );
+}
+
+} // namespace kode

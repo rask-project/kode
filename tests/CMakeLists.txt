@@ -300,6 +300,12 @@ set_tests_properties(tst_lsp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 qt_add_executable(tst_remote
     tst_remote.h
     tst_remote.cpp
+    ../src/plugins/PluginHost.h
+    ../src/plugins/PluginHost.cpp
+    ../src/OpenDocuments.h
+    ../src/OpenDocuments.cpp
+    ../src/FileTypes.h
+    ../src/FileTypes.mm
     ../src/Document.h
     ../src/Document.cpp
     ../src/FileTree.h
@@ -317,8 +323,9 @@ qt_add_executable(tst_remote
     ${lsp_sources}
     ${remote_sources}
 )
-target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
-target_link_libraries(tst_remote PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation")
+target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp ../src/plugins)
+target_link_libraries(tst_remote PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_remote PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 target_compile_definitions(tst_remote PRIVATE
     KODE_VERSION="${KODE_DISPLAY_VERSION}"
     KODE_REMOTE_AGENT="$<TARGET_FILE:kode-remote>"
@@ -363,3 +370,28 @@ target_link_libraries(tst_lint PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::Sy
 target_compile_definitions(tst_lint PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 add_test(NAME tst_lint COMMAND tst_lint)
 set_tests_properties(tst_lint PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+qt_add_executable(tst_sdk
+    tst_sdk.h
+    tst_sdk.cpp
+    ../src/plugins/PluginHost.h
+    ../src/plugins/PluginHost.cpp
+    ../src/OpenDocuments.h
+    ../src/OpenDocuments.cpp
+    ../src/FileTypes.h
+    ../src/FileTypes.mm
+    ../src/Document.h
+    ../src/Document.cpp
+    ../src/TextCodec.h
+    ../src/TextCodec.cpp
+    ${editor_sources}
+    ${format_sources}
+    ${lsp_sources}
+    ${remote_sources}
+)
+target_include_directories(tst_sdk PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp ../src/plugins)
+target_link_libraries(tst_sdk PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+target_compile_definitions(tst_sdk PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
+set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_sdk PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+add_test(NAME tst_sdk COMMAND tst_sdk)
+set_tests_properties(tst_sdk PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

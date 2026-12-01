@@ -433,6 +433,19 @@ Guidance for AI agents working in this repository.
   one already online chosen); connecting adds the host to Settings > Remote.
   `Kode.app` bundles the agents in `Contents/Resources/remote/<os>-<arch>`
   (this Mac's, and those in `KODE_REMOTE_AGENTS_DIR`).
+- `sdk/` — the plugins' SDK (`docs/PLUGINS.md`): `libKodeSdk.<major>.dylib`
+  backing the QML module `Kode.Sdk` (built into `sdk/qml`), versioned on
+  its own (`KODE_SDK_VERSION_*`), hidden symbols with `KODE_SDK_EXPORT`,
+  embedded by `rask_embed_libraries()`. `Host` (what plugins may ask, by
+  document ids; Kode implements it; not part of the SDK's compatibility),
+  `Workspace` (the documents, the active one and folder, opening),
+  `DocumentRef` (a document's text, edits by version in one undo step,
+  saving), `Files` (read, write, stat, list by URL, here or on a host).
+  Plugins see only these: nothing of the `Kode` module.
+- `src/plugins/` — Kode's side of plugins: `PluginHost` (QML singleton,
+  the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
+  `Main.qml` binds the active document and folder, and opens what a plugin
+  asks: `openRequested`).
 - `src/Session.{h,cpp}` — `Session` (QML singleton): each folder's state,
   in QSettings `session/folders` (JSON by canonical folder URL:
   `OpenDocuments::cleanFolder()` resolves links, as the Finder does).
@@ -690,7 +703,7 @@ Guidance for AI agents working in this repository.
   error, a member completed, a type styled, a missing ';' fixed),
   `tst_remote` (frames; Kode and a locally built `kode-remote` over stdio,
   and through the bridge and daemon; a host's project linted and fixed; `worksOnARealHost` against a real host
-  named by `KODE_TEST_HOST`…, skipped without one), `tst_splits` with stand-in views, `OpenDocuments` and `DocumentHistory`), run offscreen with
+  named by `KODE_TEST_HOST`…, skipped without one), `tst_splits` with stand-in views, `OpenDocuments` and `DocumentHistory`, `tst_sdk` (the SDK over `PluginHost`: documents, edits, files, from QML)), run offscreen with
   `ctest`; the sources under test are compiled into each test.
 - `cmake/` — `Info.plist.in`, `FinderKeys.plist.in` (the document types
   — the "Code" (Make Default) and "Text" lists and imported types shared with Konsoll's Neovim, so both

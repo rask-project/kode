@@ -1,0 +1,80 @@
+#pragma once
+
+#include <Kode/Sdk/Host.h>
+
+#include <QHash>
+#include <QPointer>
+#include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+class QQmlEngine;
+class QJSEngine;
+
+namespace kode
+{
+
+class Document;
+class OpenDocuments;
+
+// What plugins reach of Kode (docs/PLUGINS.md, section 4): the SDK's host,
+// over OpenDocuments and the files here and on hosts. Main.qml tells it the
+// active window's document and folder, and opens what a plugin asks.
+class PluginHost : public sdk::Host
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(kode::Document *activeDocument READ activeDocumentObject WRITE setActiveDocument NOTIFY
+                   activeDocumentChanged)
+    Q_PROPERTY(QUrl activeFolder READ activeFolder WRITE setActiveFolder NOTIFY activeFolderChanged)
+public:
+    explicit PluginHost(OpenDocuments &documents, QObject *parent = nullptr);
+    ~PluginHost() override;
+    PluginHost(const PluginHost &) = delete;
+    PluginHost &operator=(const PluginHost &) = delete;
+    PluginHost(PluginHost &&) = delete;
+    PluginHost &operator=(PluginHost &&) = delete;
+
+    [[nodiscard]] static PluginHost *create(QQmlEngine *engine, QJSEngine *scriptEngine);
+
+    [[nodiscard]] Document *activeDocumentObject() const { return m_active.data(); }
+    void setActiveDocument(Document *document);
+    void setActiveFolder(const QUrl &folder);
+    // The id plugins know `document` by; 0: not open.
+    [[nodiscard]] quint64 idOf(const Document *document) const { return m_ids.value(document); }
+
+    [[nodiscard]] QList<quint64> documents() const override;
+    [[nodiscard]] quint64 activeDocument() const override { return idOf(m_active.data()); }
+    [[nodiscard]] QUrl activeFolder() const override { return m_folder; }
+    [[nodiscard]] DocumentState documentState(quint64 id) const override;
+    [[nodiscard]] qint64 length(quint64 id) const override;
+    [[nodiscard]] qint64 lineCount(quint64 id) const override;
+    [[nodiscard]] QString text(quint64 id, qint64 position, qint64 count) const override;
+    [[nodiscard]] QString line(quint64 id, qint64 line) const override;
+    bool applyEdits(quint64 id, const QList<sdk::Edit> &edits) override;
+    bool save(quint64 id) override;
+    void open(const QUrl &file, qint32 line, qint32 column) override;
+
+    void readFile(const QUrl &file, const QObject *context, BytesRead done) override;
+    void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) override;
+    void stat(const QUrl &url, const QObject *context, Stated done) override;
+    void list(const QUrl &folder, const QObject *context, Listed done) override;
+
+signals:
+    // A plugin asks for `file` (line and column 0-based, -1: the file only).
+    void openRequested(const QUrl &file, qint32 line, qint32 column);
+
+private:
+    void sync();
+    void follow(Document *document, quint64 id);
+    [[nodiscard]] Document *document(quint64 id) const { return m_documents.value(id).data(); }
+
+    QPointer<OpenDocuments> m_open;
+    QPointer<Document> m_active;
+    QUrl m_folder;
+    QHash<quint64, QPointer<Document>> m_documents;
+    QHash<const Document *, quint64> m_ids;
+    quint64 m_next{1};
+};
+
+} // namespace kode

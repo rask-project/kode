@@ -1,0 +1,118 @@
+#include "Workspace.h"
+
+#include "Host.h"
+
+#include <QHash>
+#include <QJSEngine>
+#include <QPointer>
+
+namespace kode::sdk
+{
+
+class WorkspacePrivate
+{
+public:
+    explicit WorkspacePrivate(Host &host) : host{&host} {}
+
+    [[nodiscard]] DocumentRef *find(quint64 id) const { return documents.value(id).data(); }
+
+    // The host owns the Workspace: it outlives it.
+    QPointer<Host> host;
+    // Children of the Workspace, by id.
+    QHash<quint64, QPointer<DocumentRef>> documents;
+};
+
+Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
+{
+    // The host is still being made: nothing of it is asked here.
+    connect(&host, &Host::documentOpened, this, [this](quint64 id) {
+        if (d->documents.contains(id)) {
+            return;
+        }
+        auto *const document{std::make_unique<DocumentRef>(*d->host, id, this).release()};
+        d->documents.insert(id, document);
+        emit documentsChanged();
+        emit documentOpened(document);
+    });
+    connect(&host, &Host::documentClosed, this, [this](quint64 id) {
+        DocumentRef *const document{d->documents.take(id).data()};
+        if (document == nullptr) {
+            return;
+        }
+        emit document->closed();
+        emit documentClosed(document);
+        emit documentsChanged();
+        document->deleteLater();
+    });
+    connect(&host, &Host::documentEdited, this, [this](quint64 id) {
+        if (DocumentRef *const document{d->find(id)}; document != nullptr) {
+            document->noteEdited();
+        }
+    });
+    connect(&host, &Host::documentStateChanged, this, [this](quint64 id) {
+        if (DocumentRef *const document{d->find(id)}; document != nullptr) {
+            document->noteStateChanged();
+        }
+    });
+    connect(&host, &Host::documentSaved, this, [this](quint64 id) {
+        if (DocumentRef *const document{d->find(id)}; document != nullptr) {
+            emit document->saved();
+            emit documentSaved(document);
+        }
+    });
+    connect(&host, &Host::activeDocumentChanged, this, &Workspace::activeDocumentChanged);
+    connect(&host, &Host::activeFolderChanged, this, &Workspace::folderChanged);
+}
+
+Workspace::~Workspace() = default;
+
+Workspace *Workspace::shared() noexcept
+{
+    const Host *const host{Host::instance()};
+    return host != nullptr ? &host->workspace() : nullptr;
+}
+
+Workspace *Workspace::create(QQmlEngine * /*engine*/, QJSEngine * /*scriptEngine*/)
+{
+    Workspace *const workspace{shared()};
+    if (workspace != nullptr) {
+        QJSEngine::setObjectOwnership(workspace, QJSEngine::CppOwnership);
+    }
+    return workspace;
+}
+
+QList<DocumentRef *> Workspace::documents() const
+{
+    QList<DocumentRef *> documents;
+    for (const quint64 id : d->host->documents()) {
+        if (DocumentRef *const document{d->find(id)}; document != nullptr) {
+            documents.emplace_back(document);
+        }
+    }
+    return documents;
+}
+
+DocumentRef *Workspace::activeDocument() const
+{
+    return d->find(d->host->activeDocument());
+}
+
+QUrl Workspace::folder() const
+{
+    return d->host->activeFolder();
+}
+
+DocumentRef *Workspace::document(const QUrl &file) const
+{
+    const auto found{std::ranges::find_if(d->documents, [&file](const QPointer<DocumentRef> &document) {
+        return document != nullptr && document->url() == file;
+    })};
+    return found != d->documents.end() ? found->data() : nullptr;
+}
+
+void Workspace::open(const QUrl &file, qint32 line, qint32 column)
+{
+    d->host->open(file, line, column);
+}
+
+} // namespace kode::sdk

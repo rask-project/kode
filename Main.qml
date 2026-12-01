@@ -355,6 +355,34 @@ Item {
         }
     }
 
+    // What plugins see as active, and what they open.
+    Binding {
+        target: PluginHost
+        property: "activeDocument"
+        value: app.lastActiveWindow ? app.lastActiveWindow.activeDocument : null
+    }
+    Binding {
+        target: PluginHost
+        property: "activeFolder"
+        value: app.lastActiveWindow ? app.lastActiveWindow.folder : ""
+    }
+    Connections {
+        function onOpenRequested(file: url, line: int, column: int) {
+            const view = app.lastActiveWindow?.activeView ?? null;
+            if (!view) {
+                app.openFiles([file], null);
+                return;
+            }
+            view.goToLocation({
+                file: file,
+                line: line,
+                column: Math.max(0, column)
+            });
+        }
+
+        target: PluginHost
+    }
+
     // The language servers follow Settings.
     Binding {
         target: OpenDocuments.languageServers

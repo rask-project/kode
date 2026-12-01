@@ -1,0 +1,94 @@
+#pragma once
+
+#include <Kode/Sdk/Types.h>
+#include <Kode/Sdk/kodesdk_export.h>
+
+#include <QByteArray>
+#include <QList>
+#include <QObject>
+#include <QUrl>
+
+#include <expected>
+#include <functional>
+#include <memory>
+
+namespace kode::sdk
+{
+
+class Workspace;
+
+// What plugins may ask of Kode, implemented by Kode itself (one per
+// process) and reached only through the SDK's types: plugins never use it.
+// Not part of the SDK's compatibility: Kode and the SDK ship together.
+// Documents are named by ids, never by Kode's objects; a closed document's
+// id answers nothing.
+class KODE_SDK_EXPORT Host : public QObject
+{
+    Q_OBJECT
+public:
+    struct DocumentState {
+        static constexpr quint64 Modified{1U};
+        static constexpr quint64 Loading{2U};
+
+        QUrl url;
+        QString name;
+        QString syntax;
+        quint64 flags{0};
+    };
+
+    using BytesRead = std::function<void(std::expected<QByteArray, QString>)>;
+    using Written = std::function<void(std::expected<void, QString>)>;
+    using Stated = std::function<void(std::expected<FileEntry, QString>)>;
+    using Listed = std::function<void(std::expected<QList<FileEntry>, QString>)>;
+
+    explicit Host(QObject *parent = nullptr);
+    ~Host() override;
+    Host(const Host &) = delete;
+    Host &operator=(const Host &) = delete;
+    Host(Host &&) = delete;
+    Host &operator=(Host &&) = delete;
+
+    // The host Kode made, or null (a plugin's own test).
+    [[nodiscard]] static Host *instance() noexcept;
+    [[nodiscard]] Workspace &workspace() const noexcept { return *m_workspace; }
+
+    // Open documents, most recently shown first.
+    [[nodiscard]] virtual QList<quint64> documents() const = 0;
+    // The active window's document in view; 0: none.
+    [[nodiscard]] virtual quint64 activeDocument() const = 0;
+    // The active window's folder (file:// or ssh://), empty without one.
+    [[nodiscard]] virtual QUrl activeFolder() const = 0;
+    [[nodiscard]] virtual DocumentState documentState(quint64 id) const = 0;
+    [[nodiscard]] virtual qint64 length(quint64 id) const = 0;
+    [[nodiscard]] virtual qint64 lineCount(quint64 id) const = 0;
+    [[nodiscard]] virtual QString text(quint64 id, qint64 position, qint64 count) const = 0;
+    [[nodiscard]] virtual QString line(quint64 id, qint64 line) const = 0;
+    // `edits` by position, apart: one undo step; false (nothing made) otherwise.
+    virtual bool applyEdits(quint64 id, const QList<Edit> &edits) = 0;
+    virtual bool save(quint64 id) = 0;
+    // In the active window (a new one without); line and column 0-based, -1: the file only.
+    virtual void open(const QUrl &file, qint32 line, qint32 column) = 0;
+
+    // Files here or on a host; `done` runs on the GUI thread, unless `context` went first.
+    virtual void readFile(const QUrl &file, const QObject *context, BytesRead done) = 0;
+    // The file replaced at once (its folders made).
+    virtual void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) = 0;
+    virtual void stat(const QUrl &url, const QObject *context, Stated done) = 0;
+    virtual void list(const QUrl &folder, const QObject *context, Listed done) = 0;
+
+signals:
+    void documentOpened(quint64 id);
+    void documentClosed(quint64 id);
+    // Its text changed (an edit, a reload).
+    void documentEdited(quint64 id);
+    // Its url, name, syntax, modified or loading.
+    void documentStateChanged(quint64 id);
+    void documentSaved(quint64 id);
+    void activeDocumentChanged();
+    void activeFolderChanged();
+
+private:
+    std::unique_ptr<Workspace> m_workspace;
+};
+
+} // namespace kode::sdk

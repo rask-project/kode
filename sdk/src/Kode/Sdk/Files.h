@@ -1,0 +1,59 @@
+#pragma once
+
+#include <Kode/Sdk/Types.h>
+#include <Kode/Sdk/kodesdk_export.h>
+
+#include <QByteArray>
+#include <QJSValue>
+#include <QList>
+#include <QObject>
+#include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+#include <expected>
+#include <functional>
+
+namespace kode::sdk
+{
+
+// Files by URL, here (file://) or on a host (ssh://, through its agent):
+// a plugin's only way to a project's files, so that it works on both. Each
+// answer comes on the GUI thread, unless `context` was destroyed first.
+// In QML, callbacks take (error, value): error empty on success.
+class KODE_SDK_EXPORT Files : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+public:
+    explicit Files(QObject *parent = nullptr);
+
+    static void
+    read(const QUrl &file, const QObject *context, std::function<void(std::expected<QByteArray, QString>)> done);
+    // Replaces the file at once, making its folders.
+    static void write(
+        const QUrl &file,
+        const QByteArray &bytes,
+        const QObject *context,
+        std::function<void(std::expected<void, QString>)> done
+    );
+    // A missing file is an entry that does not exist, not an error.
+    static void
+    stat(const QUrl &url, const QObject *context, std::function<void(std::expected<FileEntry, QString>)> done);
+    static void list(
+        const QUrl &folder,
+        const QObject *context,
+        std::function<void(std::expected<QList<FileEntry>, QString>)> done
+    );
+
+    // callback(error, text): read as UTF-8.
+    Q_INVOKABLE void readText(const QUrl &file, const QJSValue &callback);
+    // callback(error)
+    Q_INVOKABLE void writeText(const QUrl &file, const QString &text, const QJSValue &callback);
+    // callback(error, {name, size, folder, exists})
+    Q_INVOKABLE void stat(const QUrl &url, const QJSValue &callback);
+    // callback(error, [{name, size, folder, exists}…])
+    Q_INVOKABLE void list(const QUrl &folder, const QJSValue &callback);
+};
+
+} // namespace kode::sdk

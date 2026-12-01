@@ -474,7 +474,7 @@ Each ends with something usable and tested; none depends on a later one.
 
 | Stage | Status |
 |---|---|
-| P0 — The SDK library and the host | ⬜ |
+| P0 — The SDK library and the host | ✅ |
 | P1 — Plugins found, enabled, loaded; commands | ⬜ |
 | P2 — Previews and viewers in a split; Markdown and Images | ⬜ |
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ⬜ |
@@ -486,17 +486,33 @@ Each ends with something usable and tested; none depends on a later one.
 | P9 — Inline completion; Completion | ⬜ |
 | P10 — Agents (ACP) | ⬜ |
 
-### P0 — The SDK library and the host
+### P0 — The SDK library and the host ✅
 
-`sdk/` (section 4): `KodeSdk` shared, `Kode.Sdk` QML module, embedded in
-`Kode.app`; `Host` and Kode's `src/plugins/Host`; the first services:
-`Plugin`, `Workspace`, `DocumentRef` (text, lines, changes, edits by
-version), `ViewRef`, `Files`, `Highlighting`, `Images`.
-Tests (`tst_sdk`): a document's text and edits through `DocumentRef` (a
-stale version refused, one undo step), a closed document answering
-nothing, `Files` here and through the stand-in host (`tst_remote`'s agent).
-**Done when:** Kode builds and runs with the SDK embedded, its services
-tested, `all_qmllint` clean.
+Done: `sdk/` — `libKodeSdk.1.dylib` (SDK 1.0, its own version), the QML
+module `Kode.Sdk` (built into `sdk/qml`, Kode's qmllint import path),
+hidden symbols and `KODE_SDK_EXPORT`, embedded in `Kode.app` with rask's.
+`Host` (`Kode/Sdk/Host.h`: what plugins may ask, by document ids; it owns
+the `Workspace`; not part of the SDK's compatibility), `Workspace`
+(singleton: the documents, most recent first, the active one and folder,
+`document(url)`, `open(url, line, column)`, opened/closed/saved),
+`DocumentRef` (url, name, syntax, modified, loading, remote, `version`,
+length, lines; `text()`, `textRange()`, `line()`; `applyEdits()` — by
+position, apart, for a version, one undo step —, `save()`; made and
+deleted by the Workspace, a closed one gone after `closed()`), `Files`
+(read, write — its folders made —, stat — a missing file an entry that
+does not exist —, list; here on a worker, on a host through its agent; C++
+callbacks by `std::expected`, QML's `(error, value)`; nothing called once
+its context is gone). Kode's side: `src/plugins/PluginHost` (QML
+singleton, the `Host` over `OpenDocuments`, `Document` and
+`remote::files`); `Main.qml` binds the active window's document and folder
+to it and opens what a plugin asks (`openRequested`).
+Moved to P2, where a plugin first needs them: `ViewRef`, `Highlighting`,
+`Images`. `Plugin` (a plugin's own id and settings) comes with P1.
+Tests: `tst_sdk` (the documents followed, text, edits in one undo step, a
+stale version and edits that do not fit refused, the active document and
+folder, opening, files here, the same from QML), `tst_remote`'s
+`reachesAHostsFilesForPlugins` (write, read, stat, list on the stand-in
+host).
 
 ### P1 — Plugins found, enabled, loaded; commands
 

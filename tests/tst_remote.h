@@ -106,6 +106,7 @@ private slots:
     void sharesOneHostsWithQml();
     void offersTheKeyChosen();
     void forgetsAPromptWhoseSshWent();
+    void reachesAHostsFilesForPlugins();
     // A real host over ssh (KODE_TEST_HOST; see the test), skipped without one.
     void formatsOnARealHost();
     void lintsOnARealHost();
