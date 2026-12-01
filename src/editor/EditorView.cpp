@@ -2502,7 +2502,7 @@ EditorView::Number EditorView::takeNumber(qsizetype line)
     return laidOut;
 }
 
-void EditorView::layoutRows()
+qsizetype EditorView::layoutRows()
 {
     // Lay out the lines in view, reusing the rows (and numbers) already laid
     // out: a row is found again by its text, wherever its line moved.
@@ -2533,12 +2533,15 @@ void EditorView::layoutRows()
     rows.reserve(shown);
     numbers.reserve(shown);
     qsizetype rowsAbove{0};
+    const qsizetype anchor{topLine()};
+    qsizetype shift{0};
     for (qsizetype line{first}; line < buffer().lineCount() && baseRow + rowsAbove <= lastRow;
          line = m_folds.nextShown(line + 1)) {
         Row row{takeRow(line, cursorLine)};
         row.top = static_cast<qreal>(rowsAbove) * m_lineHeight;
         // Measured: the estimate (and the rows below it) corrected.
         if (indexed() && m_wrapIndex.rows(line) != row.rows) {
+            shift += line < anchor ? row.rows - m_wrapIndex.rows(line) : 0;
             m_wrapIndex.setRows(line, row.rows);
         }
         rowsAbove += row.rows;
@@ -2557,6 +2560,7 @@ void EditorView::layoutRows()
         });
     });
     m_baseTop = topPadding + (static_cast<qreal>(baseRow) * m_lineHeight);
+    return shift;
 }
 
 void EditorView::highlightAhead()
@@ -3275,8 +3279,9 @@ void EditorView::dropImageRows(const QString &source)
     if (dropped.empty()) {
         return;
     }
+    // Laid out again: their lines measured anew, the others kept.
     m_rows.erase(dropped.begin(), dropped.end());
-    lookChanged();
+    polish();
 }
 
 void EditorView::appendTableShapes(const Row &row, QList<Shape> &shapes) const
@@ -3494,7 +3499,15 @@ bool EditorView::pressOnLook(const QPointF &point, Qt::KeyboardModifiers modifie
 void EditorView::updatePolish()
 {
     const qreal widestBefore{m_widestLine};
-    layoutRows();
+    // Lines measured (wrapped, headings, images) correct the estimate.
+    const qsizetype rowsBefore{totalRows()};
+    // A caret in view stays there as the lines before it are measured.
+    const auto caretInView{[this] {
+        const qreal top{topPadding + (static_cast<qreal>(rowOfLine(buffer().lineAt(m_cursor))) * m_lineHeight)};
+        return top >= m_contentY && top + m_lineHeight <= m_contentY + height();
+    }};
+    const bool caretShown{caretInView()};
+    const qsizetype shift{layoutRows()};
     layoutDecorations();
     layoutMatches();
     layoutInvisibles();
@@ -3504,8 +3517,14 @@ void EditorView::updatePolish()
     layoutLink();
     layoutMarks();
     layoutFoldMarks();
-    if (m_widestLine > widestBefore) {
+    if (m_widestLine > widestBefore || totalRows() != rowsBefore) {
         emit contentSizeChanged();
+    }
+    if (shift != 0) {
+        emit scrollRequested(m_contentY + (static_cast<qreal>(shift) * m_lineHeight));
+    }
+    if (totalRows() != rowsBefore && caretShown && !caretInView()) {
+        emit caretMoved();
     }
     update();
 }

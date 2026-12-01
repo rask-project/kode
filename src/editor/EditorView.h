@@ -649,7 +649,8 @@ private:
         const QList<QTextLayout::FormatRange> &formats = {},
         qsizetype span = 1
     ) const;
-    void layoutRows();
+    // The rows lines above the top one gained once measured (the scroll keeps it in place).
+    qsizetype layoutRows();
     [[nodiscard]] Row takeRow(qsizetype line, qsizetype cursorLine);
     // The variant of a row for `line` (not composing) and the state it starts in.
     [[nodiscard]] std::pair<quint64, KSyntaxHighlighting::State> rowStart(qsizetype line) const;
