@@ -91,7 +91,7 @@ Guidance for AI agents working in this repository.
   Symbols by name (`icon.name`, `IconImage`): Qt asks
   the system for them, nothing is drawn or bundled.
 - `TitleBarButton.qml` — the bars' buttons: `Rask.Controls`' `BarButton`
-  (flat, an SF Symbol), counted. `TitleBarButtons.qml` (singleton) counts those under the pointer; the
+  (flat, an SF Symbol), tracked. `TitleBarButtons.qml` (singleton) holds those under the pointer (a set: a leave twice cannot make it wrong); the
   window is dragged by its title bar only when none (`NativeWindow.movable`
   bound to it): set per button, leaving one could come after entering the
   next and leave the window draggable over a button, eating its clicks.

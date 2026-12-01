@@ -92,12 +92,9 @@ Item {
             id: headerHover
 
             cursorShape: move.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            onHoveredChanged: TitleBarButtons.hovered = Math.max(0, TitleBarButtons.hovered + (hovered ? 1 : -1))
+            onHoveredChanged: TitleBarButtons.hover(headerHover, hovered)
         }
-        Component.onDestruction: {
-            if (headerHover.hovered)
-                TitleBarButtons.hovered = Math.max(0, TitleBarButtons.hovered - 1);
-        }
+        Component.onDestruction: TitleBarButtons.hover(headerHover, false)
 
         DragHandler {
             id: move
