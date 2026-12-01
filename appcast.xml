@@ -6,6 +6,37 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.2</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.2</link>
+      <sparkle:version>1.5.0.102</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.2</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 01 Dec 2026 17:45:15 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Suggestions as you type, from plugins: the SDK grows to 1.2 for them, and
+each plugin's settings get a page of their own.
+
+## Plugins
+
+- **Kode's plugin SDK 1.2** (`KodeSdk-1.2.0-macos-arm64.tar.xz` below):
+  `Suggester`, for suggestions after the caret, and
+  `DocumentRef.lineAt()`/`lineStart()`. Plugins made for SDK 1.1 load as
+  before.
+- **Suggestions after the caret:** a plugin's suggestion shows faint after
+  the caret once you pause typing. Tab takes it, ⇧Tab its first line, ⌥→ its
+  next word; typing what it shows keeps the rest; Escape or any other move
+  dismisses it. Edit > Suggest (⌃G) asks for one now.
+- **Sufflør** (`rask-project/kode-sufflor`): suggestions from a local model
+  on llama.cpp's server (fill-in-the-middle).
+- **Settings > Plugins:** a plugin with settings opens a page of its own,
+  with its manifest's settings.
+- **Installing one:** unzip a plugin's release into
+  `~/Library/Application Support/rask-project/Kode/Plugins/`;
+  `--plugin-folder` adds a plugin being made.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.2/Kode-1.5.0-beta.2-arm64.zip" length="46083014" type="application/octet-stream" sparkle:edSignature="VIIKY2rMouHwccqLniaz61gzfTpiK+4+fD5hEuwPJL/Os71x7GelYfwlX94MZ50/subUPk3pbl//VJf764z4Cw=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.1</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.1</link>
       <sparkle:version>1.5.0.101</sparkle:version>
