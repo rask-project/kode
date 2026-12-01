@@ -368,7 +368,14 @@ Settings > Plugins (`PluginsPage.qml`, made when shown):
   why it was refused or disabled.
 - **Available:** the index's plugins not installed, Install.
 - **Install from File…:** a zip from disk, after an `Alert` saying it runs
-  with Kode's rights and was not reviewed.
+  with Kode's rights and was not reviewed. ✅ Done: "Install a plugin",
+  Install… (the dialog opens in Downloads; `Plugins.install()`,
+  `src/plugins/PluginArchive`): the zip listed first (`zipinfo`: one
+  folder, no absolute or `..` paths), unpacked by `ditto -x -k --noqtn`
+  into a hidden folder beside the plugins, no links, its manifest checked
+  (its id its folder's name, the SDK), then renamed into place over the old
+  one; listed at once, unless the one it replaces is loaded (or being
+  made): then from the next launch.
 - The index is read when the page shows and once a day at most (Updates'
   setting: "Check for plugin updates").
 
@@ -501,7 +508,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P2 — Toolbars and presenters; Markdown | ✅ |
 | P2b — Previews and viewers in a split; Images | ⬜ |
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | 🟡 |
-| P4 — Installing: the registry, Settings > Plugins | ⬜ |
+| P4 — Installing: the registry, Settings > Plugins | 🟡 |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
 | P6 — Processes, JSON-RPC, HTTP, secrets | ⬜ |
 | P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
@@ -619,6 +626,10 @@ id, a newer SDK — each refused, nothing left behind; an update replacing
 the old version.
 **Done when:** Markdown and Images install from Settings on a Kode that
 never had them.
+**Status:** Install from File… done (`PluginArchive`; tests: a zip
+installed over an older version, in its place in the list; refused without
+a manifest, with another id, without one folder at the top, not a zip —
+nothing left behind). The index, Available, Update and Remove remain.
 
 ### P5 — The window's places
 

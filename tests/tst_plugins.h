@@ -18,6 +18,9 @@ private slots:
     void refusesManifests();
     void evaluatesConditions();
     void listsThePluginsFound();
+    void installsAZip();
+    void refusesZips_data();
+    void refusesZips();
     void showsCommandsWithoutLoading();
     void activatesOnACommand();
     void activatesForASyntax();

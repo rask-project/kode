@@ -456,7 +456,11 @@ Guidance for AI agents working in this repository.
   `request()` by ticket, `answer()`; SDK 1.2, with `DocumentRef.lineAt()`/
   `lineStart()`). Plugins see only these: nothing of the
   `Kode` module.
-- `src/plugins/` — Kode's side of plugins: `PluginHost` (QML singleton,
+- `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
+  installed: listed by `zipinfo`, one folder and no `..`, unpacked by
+  `ditto --noqtn` beside the plugins, no links, its manifest checked, renamed
+  over the old one; `Plugins.install()`, Settings > Plugins' Install…, in
+  Downloads, after a warning), `PluginHost` (QML singleton,
   the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
   `Main.qml` binds the active document and folder, and opens what a plugin
   asks: `openRequested`; it owns `Plugins`), `Manifest` (`kode-plugin.json`

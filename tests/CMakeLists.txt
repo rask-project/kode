@@ -309,6 +309,8 @@ qt_add_executable(tst_remote
     ../src/plugins/Manifest.cpp
     ../src/plugins/PluginHost.h
     ../src/plugins/PluginHost.cpp
+    ../src/plugins/PluginArchive.h
+    ../src/plugins/PluginArchive.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
     ../src/plugins/PluginViews.h
@@ -389,6 +391,8 @@ qt_add_executable(tst_sdk
     ../src/plugins/Manifest.cpp
     ../src/plugins/PluginHost.h
     ../src/plugins/PluginHost.cpp
+    ../src/plugins/PluginArchive.h
+    ../src/plugins/PluginArchive.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
     ../src/plugins/PluginViews.h
@@ -423,6 +427,8 @@ qt_add_executable(tst_plugins
     ../src/plugins/Manifest.cpp
     ../src/plugins/PluginHost.h
     ../src/plugins/PluginHost.cpp
+    ../src/plugins/PluginArchive.h
+    ../src/plugins/PluginArchive.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
     ../src/plugins/PluginViews.h

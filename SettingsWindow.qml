@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
@@ -8,6 +9,7 @@ import QtQuick.Layouts
 
 import Rask.Application
 import Rask.Controls
+import Rask.Dialogs
 import Rask.Platform
 import Rask.Updater
 import Rask.Window
@@ -1554,6 +1556,67 @@ Window {
                             toolTip: qsTr("%1's settings").arg(pluginRow.name)
                             onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         }
+                    }
+                }
+            }
+
+            // Installing a plugin's zip (its release's), as the Finder would put it in the plugins' folder.
+            FormGroup {
+                id: installGroup
+
+                // What the last install did.
+                property string outcome
+
+                visible: pluginsPage.shown === ""
+
+                FormRow {
+                    label: qsTr("Install a plugin")
+                    detail: Plugins.installing ? qsTr("Installing…") : installGroup.outcome !== "" ? installGroup.outcome : qsTr("From its zip, as its release offers it")
+                    showSeparator: false
+
+                    Button {
+                        focusPolicy: Qt.TabFocus
+                        text: qsTr("Install…")
+                        enabled: !Plugins.installing
+                        // Always in Downloads, where a release's zip lands.
+                        onClicked: {
+                            pluginZipDialog.currentFolder = StandardPaths.writableLocation(StandardPaths.DownloadLocation);
+                            pluginZipDialog.open();
+                        }
+                    }
+                }
+
+                Connections {
+                    target: Plugins
+
+                    function onInstalled(name: string, restart: bool) {
+                        installGroup.outcome = restart ? qsTr("%1 installed: it takes over the next time Kode opens").arg(name) : qsTr("%1 installed").arg(name);
+                    }
+                    function onInstallFailed(error: string) {
+                        installGroup.outcome = qsTr("Not installed: %1").arg(error);
+                    }
+                }
+
+                FileDialog {
+                    id: pluginZipDialog
+
+                    title: qsTr("Install Plugin")
+                    nameFilters: [qsTr("Plugins (*.zip)")]
+                    onAccepted: installWarning.open()
+                }
+
+                // As the plan's Trust section says: a zip from disk was not reviewed.
+                Alert {
+                    id: installWarning
+
+                    window: root
+                    style: Alert.Warning
+                    text: qsTr("Install this plugin?")
+                    informativeText: qsTr("A plugin runs inside Kode with your rights: it can read your files, run programs and reach the network. Install only plugins you trust.")
+                    buttons: [qsTr("Install"), qsTr("Cancel")]
+                    onFinished: button => {
+                        if (button === 0)
+                            Plugins.install(pluginZipDialog.selectedFile);
                     }
                 }
             }

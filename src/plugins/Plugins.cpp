@@ -1,5 +1,6 @@
 #include "Plugins.h"
 
+#include "PluginArchive.h"
 #include "PluginHost.h"
 #include "PluginViews.h"
 
@@ -212,6 +213,55 @@ void Plugins::read(const QString &folder, bool development)
         return;
     }
     m_plugins.emplace_back(std::move(entry));
+}
+
+void Plugins::install(const QUrl &zip)
+{
+    if (m_archive != nullptr || m_installed.isEmpty()) {
+        return;
+    }
+    m_archive.reset(std::make_unique<PluginArchive>(zip.toLocalFile(), m_installed, SdkMajor, SdkMinor).release());
+    connect(m_archive.get(), &PluginArchive::finished, this, &Plugins::archiveFinished, Qt::QueuedConnection);
+    emit installingChanged();
+    m_archive->start();
+}
+
+void Plugins::archiveFinished(const QString &id, const QString &error)
+{
+    if (m_archive == nullptr) {
+        return;
+    }
+    m_archive.reset();
+    emit installingChanged();
+    if (!error.isEmpty()) {
+        emit installFailed(error);
+        return;
+    }
+    const auto old{std::ranges::find_if(m_plugins, [&id](const Entry &entry) { return entry.manifest.id == id; })};
+    // A loaded one stays (its library, its objects), as one being made does.
+    if (old != m_plugins.end() && (old->has(Entry::Active) || old->has(Entry::Development))) {
+        emit installed(old->manifest.name, true);
+        return;
+    }
+    if (old != m_plugins.end()) {
+        const auto row{static_cast<qint32>(std::distance(m_plugins.begin(), old))};
+        beginRemoveRows({}, row, row);
+        m_plugins.erase(old);
+        endRemoveRows();
+    }
+    // Where scan() puts it: installed ones by name, before those being made.
+    const auto place{std::ranges::find_if(m_plugins, [&id](const Entry &entry) {
+        return entry.has(Entry::Development) || entry.manifest.id > id;
+    })};
+    const auto row{static_cast<qint32>(std::distance(m_plugins.begin(), place))};
+    beginInsertRows({}, row, row);
+    read(QDir{m_installed}.filePath(id), false);
+    std::ranges::rotate(m_plugins.begin() + row, m_plugins.end() - 1, m_plugins.end());
+    endInsertRows();
+    emit countChanged();
+    rebuildCommands();
+    activeDocumentChanged();
+    emit installed(m_plugins.at(static_cast<std::size_t>(row)).manifest.name, false);
 }
 
 void Plugins::readCrashGuard()

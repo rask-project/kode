@@ -8,8 +8,10 @@
 #include <QAction>
 #include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QQmlEngine>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -40,6 +42,14 @@ QString writePlugin(const QTemporaryDir &dir, const QString &folder, const QByte
         file.write(manifest);
     }
     return path;
+}
+
+// `folder` (under `dir`) zipped as the Finder and package-plugin do: the folder at the top.
+QUrl zip(const QTemporaryDir &dir, const QString &folder, const QString &name)
+{
+    const QString path{dir.filePath(name)};
+    QProcess::execute(u"/usr/bin/ditto"_s, {u"-c"_s, u"-k"_s, u"--keepParent"_s, dir.filePath(folder), path});
+    return QUrl::fromLocalFile(path);
 }
 
 QUrl createFile(const QTemporaryDir &dir, const QString &name)
@@ -171,6 +181,76 @@ void TestPlugins::listsThePluginsFound()
     QVERIFY(roleOf(plugins, u"hello"_s, kode::Plugins::DevelopmentRole).toBool());
     QVERIFY(roleOf(plugins, u"hello"_s, kode::Plugins::EnabledRole).toBool());
     QVERIFY(!roleOf(plugins, u"hello"_s, kode::Plugins::ActiveRole).toBool());
+}
+
+void TestPlugins::installsAZip()
+{
+    const QString installed{m_files.filePath(u"zipped"_s)};
+    writePlugin(m_files, u"zipped/demo"_s, manifestWith(u"Demo\""_s, u"Old\""_s));
+    writePlugin(m_files, u"zipped/zeta"_s, manifestWith(u"\"demo"_s, u"\"zeta"_s));
+    const Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    QCOMPARE(roleOf(plugins, u"demo"_s, kode::Plugins::NameRole).toString(), u"Old"_s);
+
+    writePlugin(m_files, u"new/demo"_s, manifestWith({}, {}));
+    QFile extra{m_files.filePath(u"new/demo/qml/Extra.qml"_s)};
+    QVERIFY(QDir{}.mkpath(m_files.filePath(u"new/demo/qml"_s)) && extra.open(QIODevice::WriteOnly));
+    extra.close();
+    QSignalSpy spy{&plugins, &kode::Plugins::installed};
+    plugins.install(zip(m_files, u"new/demo"_s, u"demo.zip"_s));
+    QVERIFY(plugins.installing());
+    QVERIFY(spy.wait());
+    QCOMPARE(spy.at(0).at(0).toString(), u"Demo"_s);
+    QVERIFY(!spy.at(0).at(1).toBool());
+    QVERIFY(!plugins.installing());
+    QCOMPARE(plugins.count(), 2);
+    QCOMPARE(plugins.data(plugins.index(0), kode::Plugins::NameRole).toString(), u"Demo"_s);
+    QVERIFY(QFileInfo::exists(installed + u"/demo/qml/Extra.qml"_s));
+    // Nothing left beside the plugins.
+    QCOMPARE(
+        QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot),
+        (QStringList{u"demo"_s, u"zeta"_s})
+    );
+}
+
+void TestPlugins::refusesZips_data()
+{
+    QTest::addColumn<QString>("folder");
+    QTest::addColumn<QString>("error");
+    QTest::newRow("no manifest") << u"none"_s << u"no kode-plugin.json"_s;
+    QTest::newRow("misnamed") << u"misnamed"_s << u"folder's name"_s;
+    QTest::newRow("not a folder") << u"loose"_s << u"one folder"_s;
+    QTest::newRow("not a zip") << u"text"_s << u"not a zip"_s;
+}
+
+void TestPlugins::refusesZips()
+{
+    QFETCH(QString, folder);
+    QFETCH(QString, error);
+    QDir{}.mkpath(m_files.filePath(u"bad/none/qml"_s));
+    writePlugin(m_files, u"bad/misnamed"_s, manifestWith({}, {}));
+    writePlugin(m_files, u"bad/loose"_s, manifestWith({}, {}));
+    QUrl file;
+    if (folder == u"text"_s) {
+        file = createFile(m_files, u"text.zip"_s);
+    } else if (folder == u"loose"_s) {
+        // The manifest alone at the top, as zipping a folder's contents makes.
+        file = QUrl::fromLocalFile(m_files.filePath(u"loose.zip"_s));
+        QProcess::execute(
+            u"/usr/bin/ditto"_s,
+            {u"-c"_s, u"-k"_s, m_files.filePath(u"bad/loose/kode-plugin.json"_s), file.toLocalFile()}
+        );
+    } else {
+        file = zip(m_files, u"bad/"_s + folder, folder + u".zip"_s);
+    }
+    const QString installed{m_files.filePath(u"refused"_s)};
+    const Kode kode{installed, {}};
+    QSignalSpy spy{&kode.plugins(), &kode::Plugins::installFailed};
+    kode.plugins().install(file);
+    QVERIFY(spy.wait());
+    QVERIFY2(spy.at(0).at(0).toString().contains(error), qPrintable(spy.at(0).at(0).toString()));
+    QCOMPARE(kode.plugins().count(), 0);
+    QVERIFY(QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
 }
 
 void TestPlugins::showsCommandsWithoutLoading()

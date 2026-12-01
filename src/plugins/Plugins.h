@@ -27,6 +27,7 @@ namespace kode
 {
 
 class Document;
+class PluginArchive;
 class PluginHost;
 class PluginPresenter;
 class PluginSuggester;
@@ -91,6 +92,8 @@ class Plugins : public QAbstractListModel
     Q_PROPERTY(QString crashed READ crashed NOTIFY crashedChanged)
     // Launched with --safe-mode (or ⌥ held): none loads.
     Q_PROPERTY(bool safeMode READ safeMode CONSTANT)
+    // A zip being installed (install()).
+    Q_PROPERTY(bool installing READ installing NOTIFY installingChanged)
 public:
     enum Role : quint16 {
         IdRole = Qt::UserRole + 1,
@@ -130,10 +133,14 @@ public:
     [[nodiscard]] qint32 count() const noexcept { return static_cast<qint32>(m_plugins.size()); }
     [[nodiscard]] QString crashed() const { return m_crashed; }
     [[nodiscard]] bool safeMode() const noexcept { return (m_flags & SafeMode) != 0U; }
+    [[nodiscard]] bool installing() const noexcept { return m_archive != nullptr; }
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
     [[nodiscard]] QHash<qint32, QByteArray> roleNames() const override;
 
+    // Installs a plugin's zip into the installed plugins' folder (PluginArchive),
+    // replacing the one of its id; answered by installed() or installFailed().
+    Q_INVOKABLE void install(const QUrl &zip);
     // On or off from the next launch on; its commands go or come at once.
     Q_INVOKABLE void setEnabled(const QString &id, bool enabled);
     // The commands for `menu` (File, Edit, View, Navigate, Tools).
@@ -171,6 +178,10 @@ signals:
     void countChanged();
     void crashedChanged();
     void settingChanged(const QString &plugin, const QString &key);
+    void installingChanged();
+    // `name` installed; `restart`: it replaced one loaded (or being made), which stays until Kode opens again.
+    void installed(const QString &name, bool restart);
+    void installFailed(const QString &error);
 
 private:
     static constexpr quint64 SafeMode{1U};
@@ -201,6 +212,7 @@ private:
     void activeDocumentChanged();
     void activateFor(const QString &syntax);
     void activateForFolder(const QUrl &folder);
+    void archiveFinished(const QString &id, const QString &error);
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;
     [[nodiscard]] QString owner(const QString &command) const;
@@ -215,6 +227,7 @@ private:
 
     QPointer<PluginHost> m_host;
     QPointer<QQmlEngine> m_engine;
+    std::unique_ptr<PluginArchive, DeleteLater> m_archive;
     QString m_installed;
     QStringList m_development;
     QString m_crashed;
