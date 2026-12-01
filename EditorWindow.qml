@@ -240,7 +240,11 @@ ApplicationWindow {
         revealAnimation.to = root.panelVisible ? 1 : 0;
         revealAnimation.restart();
     }
-    Component.onCompleted: workArea.reveal = root.panelVisible ? 1 : 0
+    Component.onCompleted: {
+        workArea.reveal = root.panelVisible ? 1 : 0;
+        // Kode's shortcuts: the plugins' commands give way to them.
+        Plugins.reserveShortcuts(root);
+    }
 
     onActiveChanged: {
         if (active)
@@ -504,6 +508,10 @@ ApplicationWindow {
 
     menuBar: MenuBar {
         Menu {
+            id: fileMenu
+
+            readonly property PluginCommands plugins: Plugins.commandsIn("File")
+
             title: qsTr("File")
 
             MenuItem {
@@ -639,8 +647,28 @@ ApplicationWindow {
                     onTriggered: root.close()
                 }
             }
+            MenuSeparator {
+                visible: fileMenu.plugins.count > 0
+            }
+
+            // The plugins' commands for this menu (their manifests').
+            Instantiator {
+                model: fileMenu.plugins
+
+                delegate: PluginMenuItem {}
+
+                onObjectAdded: (index, object) => {
+                    fileMenu.addItem(object);
+                    (object as PluginMenuItem).added();
+                }
+                onObjectRemoved: (index, object) => fileMenu.removeItem(object)
+            }
         }
         Menu {
+            id: editMenu
+
+            readonly property PluginCommands plugins: Plugins.commandsIn("Edit")
+
             title: qsTr("Edit")
 
             MenuItem {
@@ -898,8 +926,28 @@ ApplicationWindow {
                     }
                 }
             }
+            MenuSeparator {
+                visible: editMenu.plugins.count > 0
+            }
+
+            // The plugins' commands for this menu (their manifests').
+            Instantiator {
+                model: editMenu.plugins
+
+                delegate: PluginMenuItem {}
+
+                onObjectAdded: (index, object) => {
+                    editMenu.addItem(object);
+                    (object as PluginMenuItem).added();
+                }
+                onObjectRemoved: (index, object) => editMenu.removeItem(object)
+            }
         }
         Menu {
+            id: viewMenu
+
+            readonly property PluginCommands plugins: Plugins.commandsIn("View")
+
             title: qsTr("View")
 
             MenuItem {
@@ -1051,8 +1099,28 @@ ApplicationWindow {
                     onTriggered: Preferences.fontSize = Preferences.defaultFontSize
                 }
             }
+            MenuSeparator {
+                visible: viewMenu.plugins.count > 0
+            }
+
+            // The plugins' commands for this menu (their manifests').
+            Instantiator {
+                model: viewMenu.plugins
+
+                delegate: PluginMenuItem {}
+
+                onObjectAdded: (index, object) => {
+                    viewMenu.addItem(object);
+                    (object as PluginMenuItem).added();
+                }
+                onObjectRemoved: (index, object) => viewMenu.removeItem(object)
+            }
         }
         Menu {
+            id: navigateMenu
+
+            readonly property PluginCommands plugins: Plugins.commandsIn("Navigate")
+
             title: qsTr("Navigate")
 
             MenuItem {
@@ -1120,6 +1188,47 @@ ApplicationWindow {
                     onTriggered: root.app.showAdjacentDocument(root, -1)
                 }
             }
+            MenuSeparator {
+                visible: navigateMenu.plugins.count > 0
+            }
+
+            // The plugins' commands for this menu (their manifests').
+            Instantiator {
+                model: navigateMenu.plugins
+
+                delegate: PluginMenuItem {}
+
+                onObjectAdded: (index, object) => {
+                    navigateMenu.addItem(object);
+                    (object as PluginMenuItem).added();
+                }
+                onObjectRemoved: (index, object) => navigateMenu.removeItem(object)
+            }
+        }
+        // Tools: the plugins' (before Window), shown while one puts a command there.
+        Instantiator {
+            model: Plugins.commandsIn("Tools").count > 0 ? 1 : 0
+
+            delegate: Menu {
+                id: toolsMenu
+
+                title: qsTr("Tools")
+
+                Instantiator {
+                    model: Plugins.commandsIn("Tools")
+
+                    delegate: PluginMenuItem {}
+
+                    onObjectAdded: (index, object) => {
+                        toolsMenu.insertItem(index, object);
+                        (object as PluginMenuItem).added();
+                    }
+                    onObjectRemoved: (index, object) => toolsMenu.removeItem(object)
+                }
+            }
+
+            onObjectAdded: (index, object) => root.menuBar.insertMenu(4, object)
+            onObjectRemoved: (index, object) => root.menuBar.removeMenu(object)
         }
         Menu {
             id: windowMenu

@@ -1,11 +1,15 @@
 #pragma once
 
+#include "Document.h"
+
 #include <Kode/Sdk/Host.h>
 
 #include <QHash>
 #include <QPointer>
 #include <QUrl>
+
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <memory>
 
 class QQmlEngine;
 class QJSEngine;
@@ -13,8 +17,8 @@ class QJSEngine;
 namespace kode
 {
 
-class Document;
 class OpenDocuments;
+class Plugins;
 
 // What plugins reach of Kode (docs/PLUGINS.md, section 4): the SDK's host,
 // over OpenDocuments and the files here and on hosts. Main.qml tells it the
@@ -28,7 +32,8 @@ class PluginHost : public sdk::Host
                    activeDocumentChanged)
     Q_PROPERTY(QUrl activeFolder READ activeFolder WRITE setActiveFolder NOTIFY activeFolderChanged)
 public:
-    explicit PluginHost(OpenDocuments &documents, QObject *parent = nullptr);
+    // `engine`: where plugins load; none, none can (a test).
+    explicit PluginHost(OpenDocuments &documents, QQmlEngine *engine = nullptr, QObject *parent = nullptr);
     ~PluginHost() override;
     PluginHost(const PluginHost &) = delete;
     PluginHost &operator=(const PluginHost &) = delete;
@@ -37,6 +42,7 @@ public:
 
     [[nodiscard]] static PluginHost *create(QQmlEngine *engine, QJSEngine *scriptEngine);
 
+    [[nodiscard]] Plugins &plugins() const noexcept { return *m_plugins; }
     [[nodiscard]] Document *activeDocumentObject() const { return m_active.data(); }
     void setActiveDocument(Document *document);
     void setActiveFolder(const QUrl &folder);
@@ -60,6 +66,12 @@ public:
     void stat(const QUrl &url, const QObject *context, Stated done) override;
     void list(const QUrl &folder, const QObject *context, Listed done) override;
 
+    [[nodiscard]] PluginInfo pluginFor(const QUrl &source) const override;
+    [[nodiscard]] QObject *service(const QString &plugin) const override;
+    [[nodiscard]] QVariant setting(const QString &plugin, const QString &key) const override;
+    void setSetting(const QString &plugin, const QString &key, const QVariant &value) override;
+    void registerCommand(sdk::Command &command) override;
+
 signals:
     // A plugin asks for `file` (line and column 0-based, -1: the file only).
     void openRequested(const QUrl &file, qint32 line, qint32 column);
@@ -70,6 +82,7 @@ private:
     [[nodiscard]] Document *document(quint64 id) const { return m_documents.value(id).data(); }
 
     QPointer<OpenDocuments> m_open;
+    std::unique_ptr<Plugins> m_plugins;
     QPointer<Document> m_active;
     QUrl m_folder;
     QHash<quint64, QPointer<Document>> m_documents;

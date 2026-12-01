@@ -2,6 +2,7 @@
 
 #include "Document.h"
 #include "OpenDocuments.h"
+#include "Plugins.h"
 #include "TextDocument.h"
 #include "remote/Files.h"
 #include "remote/Hosts.h"
@@ -132,8 +133,12 @@ void withHost(const QUrl &url, const QObject *context, remote::Host::Ready ready
 
 } // namespace
 
-PluginHost::PluginHost(OpenDocuments &documents, QObject *parent) : sdk::Host{parent}, m_open{&documents}
+PluginHost::PluginHost(OpenDocuments &documents, QQmlEngine *engine, QObject *parent)
+    : sdk::Host{parent}
+    , m_open{&documents}
 {
+    m_plugins = std::make_unique<Plugins>(*this, engine);
+    connect(m_plugins.get(), &Plugins::settingChanged, this, &PluginHost::settingChanged);
     connect(&documents, &OpenDocuments::documentsChanged, this, &PluginHost::sync);
     sync();
 }
@@ -144,7 +149,7 @@ PluginHost *PluginHost::create(QQmlEngine *engine, QJSEngine * /*scriptEngine*/)
 {
     auto *const documents{engine->singletonInstance<OpenDocuments *>("Kode", "OpenDocuments")};
     // The engine owns its singletons.
-    return std::make_unique<PluginHost>(*documents).release();
+    return std::make_unique<PluginHost>(*documents, engine).release();
 }
 
 void PluginHost::setActiveDocument(Document *document)
@@ -388,6 +393,41 @@ void PluginHost::list(const QUrl &folder, const QObject *context, Listed done)
             });
         }
     );
+}
+
+sdk::Host::PluginInfo PluginHost::pluginFor(const QUrl &source) const
+{
+    const qsizetype index{m_plugins->indexOfModule(source)};
+    const plugins::Manifest *const manifest{m_plugins->manifest(index)};
+    if (manifest == nullptr) {
+        return {};
+    }
+    return PluginInfo{
+        .id = manifest->id,
+        .name = manifest->name,
+        .version = manifest->version,
+        .folder = m_plugins->folder(index),
+    };
+}
+
+QObject *PluginHost::service(const QString &plugin) const
+{
+    return m_plugins->service(plugin);
+}
+
+QVariant PluginHost::setting(const QString &plugin, const QString &key) const
+{
+    return m_plugins->setting(plugin, key);
+}
+
+void PluginHost::setSetting(const QString &plugin, const QString &key, const QVariant &value)
+{
+    m_plugins->setSetting(plugin, key, value);
+}
+
+void PluginHost::registerCommand(sdk::Command &command)
+{
+    m_plugins->registerCommand(command);
 }
 
 } // namespace kode

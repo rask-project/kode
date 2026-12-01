@@ -1,0 +1,202 @@
+#pragma once
+
+#include "Manifest.h"
+
+#include <QAbstractListModel>
+#include <QHash>
+#include <QPointer>
+#include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+#include <memory>
+#include <vector>
+
+class QQmlEngine;
+class QJSEngine;
+
+namespace kode::sdk
+{
+class Command;
+}
+
+namespace kode
+{
+
+class PluginHost;
+
+// A menu's commands from the plugins (docs/PLUGINS.md, section 6), from
+// their manifests: shown before any plugin loads. Its rows are those whose
+// `when` holds for the active document, as VS Code's menus (a native menu
+// drops an item added disabled, and does not follow a hidden one).
+class PluginCommands : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("From Plugins.commandsIn().")
+    Q_PROPERTY(qint32 count READ count NOTIFY countChanged)
+public:
+    enum Role : quint16 {
+        CommandRole = Qt::UserRole + 1,
+        TitleRole,
+        IconRole,
+        ShortcutRole,
+    };
+    Q_ENUM(Role)
+
+    struct Entry {
+        plugins::Command command;
+        // The manifest's, unless Kode uses it: then none.
+        QString shortcut;
+    };
+
+    explicit PluginCommands(QObject *parent = nullptr);
+
+    [[nodiscard]] qint32 count() const noexcept { return static_cast<qint32>(m_shown.size()); }
+    [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
+    [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
+    [[nodiscard]] QHash<qint32, QByteArray> roleNames() const override;
+
+    // Every command of the menu; none shown until evaluate().
+    void reset(QList<Entry> entries);
+    // Shows those whose `when` holds for a document of `syntax` and `scheme`.
+    void evaluate(const QString &syntax, const QString &scheme);
+
+signals:
+    void countChanged();
+
+private:
+    QList<Entry> m_entries;
+    // The rows: indexes in m_entries.
+    QList<qsizetype> m_shown;
+};
+
+// The plugins Kode found (docs/PLUGINS.md, section 7): installed ones and
+// those under development (`--plugin-folder`), each with its manifest or why it
+// was refused; enabled or not; activated on their events, loaded into the
+// engine then (its module, its service). Owned by PluginHost.
+class Plugins : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(qint32 count READ count NOTIFY countChanged)
+    // A plugin disabled because Kode ended while loading it; empty: none.
+    Q_PROPERTY(QString crashed READ crashed NOTIFY crashedChanged)
+    // Launched with --safe-mode (or ⌥ held): none loads.
+    Q_PROPERTY(bool safeMode READ safeMode CONSTANT)
+public:
+    enum Role : quint16 {
+        IdRole = Qt::UserRole + 1,
+        NameRole,
+        VersionRole,
+        DescriptionRole,
+        RepositoryRole,
+        IconRole,
+        FolderRole,
+        ErrorRole,
+        EnabledRole,
+        ActiveRole,
+        DevelopmentRole,
+        // Its commands' titles, and those whose shortcut Kode already uses.
+        CommandsRole,
+        ConflictsRole,
+    };
+    Q_ENUM(Role)
+
+    Plugins(PluginHost &host, QQmlEngine *engine);
+    ~Plugins() override;
+    Plugins(const Plugins &) = delete;
+    Plugins &operator=(const Plugins &) = delete;
+    Plugins(Plugins &&) = delete;
+    Plugins &operator=(Plugins &&) = delete;
+
+    [[nodiscard]] static Plugins *create(QQmlEngine *engine, QJSEngine *scriptEngine);
+
+    // Where installed plugins are (a folder each), and plugins being made (their build folders).
+    void setFolders(const QString &installed, const QStringList &development);
+    void setSafeMode(bool safe) noexcept { m_flags = safe ? (m_flags | SafeMode) : (m_flags & ~SafeMode); }
+    // Reads the manifests (again).
+    void scan();
+
+    [[nodiscard]] qint32 count() const noexcept { return static_cast<qint32>(m_plugins.size()); }
+    [[nodiscard]] QString crashed() const { return m_crashed; }
+    [[nodiscard]] bool safeMode() const noexcept { return (m_flags & SafeMode) != 0U; }
+    [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
+    [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
+    [[nodiscard]] QHash<qint32, QByteArray> roleNames() const override;
+
+    // On or off from the next launch on; its commands go or come at once.
+    Q_INVOKABLE void setEnabled(const QString &id, bool enabled);
+    // The commands for `menu` (File, Edit, View, Navigate, Tools).
+    Q_INVOKABLE [[nodiscard]] kode::PluginCommands *commandsIn(const QString &menu) const;
+    // Runs `command`, activating its plugin first.
+    Q_INVOKABLE void run(const QString &command);
+    // The shortcuts of `window`'s actions and shortcuts (the first window's): Kode's, which plugins' commands give way
+    // to.
+    Q_INVOKABLE void reserveShortcuts(QObject *window);
+    // Loads `id`'s module and makes its service; true when it is active.
+    bool activate(const QString &id);
+    [[nodiscard]] bool isActive(const QString &id) const;
+
+    // The host's, for the SDK.
+    [[nodiscard]] qsizetype indexOfModule(const QUrl &source) const;
+    [[nodiscard]] const plugins::Manifest *manifest(qsizetype index) const;
+    [[nodiscard]] QUrl folder(qsizetype index) const;
+    [[nodiscard]] QObject *service(const QString &id) const;
+    [[nodiscard]] QVariant setting(const QString &id, const QString &key) const;
+    void setSetting(const QString &id, const QString &key, const QVariant &value);
+    void registerCommand(sdk::Command &command);
+
+signals:
+    void countChanged();
+    void crashedChanged();
+    void settingChanged(const QString &plugin, const QString &key);
+
+private:
+    static constexpr quint64 SafeMode{1U};
+
+    struct DeleteLater {
+        void operator()(QObject *object) const { object->deleteLater(); }
+    };
+    struct Entry {
+        static constexpr quint64 Enabled{1U};
+        static constexpr quint64 Active{2U};
+        static constexpr quint64 Development{4U};
+
+        plugins::Manifest manifest;
+        QString folder;
+        QString error;
+        std::unique_ptr<QObject, DeleteLater> service;
+        quint64 flags{0};
+
+        [[nodiscard]] bool has(quint64 flag) const noexcept { return (flags & flag) != 0U; }
+        [[nodiscard]] bool usable() const noexcept { return error.isEmpty() && has(Enabled); }
+    };
+
+    void read(const QString &folder, bool development);
+    void readCrashGuard();
+    void rebuildCommands();
+    void evaluateCommands();
+    // The active document changed: its commands, and the plugins for its syntax.
+    void activeDocumentChanged();
+    void activateFor(const QString &syntax);
+    void activateForFolder(const QUrl &folder);
+    [[nodiscard]] Entry *find(const QString &id);
+    [[nodiscard]] const Entry *find(const QString &id) const;
+    [[nodiscard]] QString owner(const QString &command) const;
+    void changed(const QString &id);
+
+    QPointer<PluginHost> m_host;
+    QPointer<QQmlEngine> m_engine;
+    QString m_installed;
+    QStringList m_development;
+    QString m_crashed;
+    std::vector<Entry> m_plugins;
+    // By menu; children of this.
+    QHash<QString, QPointer<PluginCommands>> m_commands;
+    QHash<QString, QPointer<sdk::Command>> m_handlers;
+    QStringList m_reserved;
+    quint64 m_flags{0};
+};
+
+} // namespace kode

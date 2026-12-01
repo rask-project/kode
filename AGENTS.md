@@ -440,12 +440,24 @@ Guidance for AI agents working in this repository.
   document ids; Kode implements it; not part of the SDK's compatibility),
   `Workspace` (the documents, the active one and folder, opening),
   `DocumentRef` (a document's text, edits by version in one undo step,
-  saving), `Files` (read, write, stat, list by URL, here or on a host).
-  Plugins see only these: nothing of the `Kode` module.
+  saving), `Files` (read, write, stat, list by URL, here or on a host),
+  `Plugin` (attached: the plugin's id, folder, service, settings),
+  `Command` (a manifest's command's handler), `PluginService` (the root of
+  a plugin's service). Plugins see only these: nothing of the `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginHost` (QML singleton,
   the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
   `Main.qml` binds the active document and folder, and opens what a plugin
-  asks: `openRequested`).
+  asks: `openRequested`; it owns `Plugins`), `Manifest` (`kode-plugin.json`
+  read and checked), `Plugins` (QML singleton: the plugins found — the
+  installed folder, `AppDataLocation/Plugins`, then `--plugin-folder`/
+  `KODE_PLUGIN_PATH` —, turned off (`plugins/disabled`), activated on a
+  command, a syntax or a folder's file, loaded by `loadFromModule()`; the
+  crash guard `plugins/loading`, safe mode `--safe-mode` or ⌥ held; each
+  plugin's settings in `plugins/<id>/settings`; `PluginCommands`, a menu's
+  commands from the manifests whose `when` holds, Kode's shortcuts taken
+  away: `reserveShortcuts()`). `PluginMenuItem.qml` — one in the menus
+  (`EditorWindow.qml`: File, Edit, View, Navigate, and a Tools menu made
+  when it has any); Settings > Plugins lists them.
 - `src/Session.{h,cpp}` — `Session` (QML singleton): each folder's state,
   in QSettings `session/folders` (JSON by canonical folder URL:
   `OpenDocuments::cleanFolder()` resolves links, as the Finder does).
@@ -703,7 +715,7 @@ Guidance for AI agents working in this repository.
   error, a member completed, a type styled, a missing ';' fixed),
   `tst_remote` (frames; Kode and a locally built `kode-remote` over stdio,
   and through the bridge and daemon; a host's project linted and fixed; `worksOnARealHost` against a real host
-  named by `KODE_TEST_HOST`…, skipped without one), `tst_splits` with stand-in views, `OpenDocuments` and `DocumentHistory`, `tst_sdk` (the SDK over `PluginHost`: documents, edits, files, from QML)), run offscreen with
+  named by `KODE_TEST_HOST`…, skipped without one), `tst_splits` with stand-in views, `OpenDocuments` and `DocumentHistory`, `tst_sdk` (the SDK over `PluginHost`: documents, edits, files, from QML), `tst_plugins` (manifests, activation, the crash guard, menus and shortcuts, settings, with `tests/plugins/hello` loaded from its build folder)), run offscreen with
   `ctest`; the sources under test are compiled into each test.
 - `cmake/` — `Info.plist.in`, `FinderKeys.plist.in` (the document types
   — the "Code" (Make Default) and "Text" lists and imported types shared with Konsoll's Neovim, so both

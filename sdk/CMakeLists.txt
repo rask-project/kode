@@ -12,6 +12,7 @@ include(GenerateExportHeader)
 set(public_headers
     src/Kode/Sdk/DocumentRef.h
     src/Kode/Sdk/Files.h
+    src/Kode/Sdk/Plugin.h
     src/Kode/Sdk/Types.h
     src/Kode/Sdk/Workspace.h
 )
@@ -20,6 +21,7 @@ set(sources
     src/Kode/Sdk/Files.cpp
     src/Kode/Sdk/Host.h
     src/Kode/Sdk/Host.cpp
+    src/Kode/Sdk/Plugin.cpp
     src/Kode/Sdk/Workspace.cpp
 )
 
@@ -55,6 +57,11 @@ target_include_directories(kode_sdk
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Kode/Sdk
 )
 target_link_libraries(kode_sdk PUBLIC Qt6::Core Qt6::Qml Qt6::QmlIntegration)
+# What a plugin is built against; Kode checks a manifest's "sdk" with them.
+target_compile_definitions(kode_sdk PUBLIC
+    KODE_SDK_VERSION_MAJOR=${KODE_SDK_VERSION_MAJOR}
+    KODE_SDK_VERSION_MINOR=${KODE_SDK_VERSION_MINOR}
+)
 target_compile_options(kode_sdk PRIVATE -fno-exceptions)
 
 foreach(source IN LISTS sources)

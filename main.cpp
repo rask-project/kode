@@ -1,9 +1,12 @@
 #include "FileIcons.h"
+#include "PluginHost.h"
+#include "Plugins.h"
 
 #include <QCommandLineParser>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QStandardPaths>
 #include <QUrl>
 
 #include <memory>
@@ -20,10 +23,18 @@ int main(int argc, char *argv[])
 
     const QGuiApplication app{argc, argv};
 
-    // kode [FILE | FOLDER]. parse(), not process(): unknown options (macOS adds some
-    // when launching from the Finder) are ignored rather than fatal.
+    // kode [--plugin-folder FOLDER]… [--safe-mode] [FILE | FOLDER] (not --plugin: Qt's own). parse(), not process():
+    // unknown options (macOS adds some when launching from the Finder) are ignored rather than fatal.
     QCommandLineParser parser;
     parser.addPositionalArgument(QStringLiteral("file"), QStringLiteral("The file or folder to open."));
+    const QCommandLineOption pluginOption{
+        QStringLiteral("plugin-folder"),
+        QStringLiteral("Loads the plugin built in FOLDER."),
+        QStringLiteral("folder")
+    };
+    const QCommandLineOption safeModeOption{QStringLiteral("safe-mode"), QStringLiteral("Loads no plugin.")};
+    parser.addOption(pluginOption);
+    parser.addOption(safeModeOption);
     parser.parse(QCoreApplication::arguments());
     const QStringList files{parser.positionalArguments()};
     const QUrl initialFile{files.isEmpty() ? QUrl{} : QUrl::fromLocalFile(QFileInfo{files.first()}.absoluteFilePath())};
@@ -39,6 +50,18 @@ int main(int argc, char *argv[])
         []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection
     );
+    // Plugins (docs/PLUGINS.md): the installed ones, those being made, none in safe mode (or ⌥ held).
+    kode::Plugins &plugins{engine.singletonInstance<kode::PluginHost *>("Kode", "PluginHost")->plugins()};
+    QStringList development{parser.values(pluginOption)};
+    development.append(qEnvironmentVariable("KODE_PLUGIN_PATH").split(u':', Qt::SkipEmptyParts));
+    plugins.setFolders(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/Plugins"),
+        development
+    );
+    plugins.setSafeMode(
+        parser.isSet(safeModeOption) || QGuiApplication::queryKeyboardModifiers().testFlag(Qt::AltModifier)
+    );
+    plugins.scan();
     engine.setInitialProperties({
         {QStringLiteral("initialFile"), initialFile},
     });

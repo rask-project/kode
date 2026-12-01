@@ -1,0 +1,71 @@
+#pragma once
+
+#include <QByteArray>
+#include <QList>
+#include <QString>
+#include <QStringList>
+#include <QVariant>
+
+#include <expected>
+
+// A plugin's kode-plugin.json (docs/PLUGINS.md, section 3).
+namespace kode::plugins
+{
+
+// A command's `when`: clauses joined by "&&", each `syntax == X`,
+// `syntax != X`, `scheme == file|ssh` or `scheme != …`.
+struct Condition {
+    QString subject;
+    // "==" or "!=".
+    QString op;
+    QString value;
+};
+
+struct Command {
+    QString id;
+    QString title;
+    QString icon;
+    // File, Edit, View, Navigate, Tools.
+    QString menu;
+    QString shortcut;
+    QList<Condition> when;
+};
+
+// A setting the plugin keeps (Plugin.setting()), with its default.
+struct Setting {
+    QString key;
+    QString title;
+    QString type;
+    QVariant defaultValue;
+};
+
+struct Manifest {
+    QString id;
+    QString name;
+    QString version;
+    QString description;
+    QString repository;
+    QString license;
+    QString module;
+    QString icon;
+    // A component of the module made once on activation; empty: none.
+    QString service;
+    QStringList syntaxes;
+    QStringList activationCommands;
+    QStringList folderContains;
+    QList<Command> commands;
+    QList<Setting> settings;
+    qint32 sdkMajor{0};
+    qint32 sdkMinor{0};
+};
+
+// The menus a command may go to.
+[[nodiscard]] const QStringList &menus();
+
+// `json` read and checked: why not, else the manifest. `sdkMajor`/`sdkMinor`: Kode's SDK.
+[[nodiscard]] std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdkMajor, qint32 sdkMinor);
+
+// `when` holds for a document of `syntax` and `scheme`.
+[[nodiscard]] bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme);
+
+} // namespace kode::plugins

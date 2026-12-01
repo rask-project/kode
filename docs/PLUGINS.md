@@ -272,10 +272,10 @@ each needs is in the last column.
 ## 7. Lifecycle
 
 - **Found:** at launch, `Plugins` (C++, `src/plugins/`) reads every
-  `~/Library/Application Support/Kode/Plugins/<id>/kode-plugin.json`,
-  checks it (schema, `sdk`, `id` matching its folder) and keeps the
-  enabled ones (`plugins/enabled` in QSettings). A refused one is listed in
-  Settings > Plugins with why.
+  `~/Library/Application Support/rask-project/Kode/Plugins/<id>/kode-plugin.json`,
+  checks it (schema, `sdk`, `id` matching its folder) and leaves out those
+  turned off (`plugins/disabled` in QSettings: a new one is on). A refused
+  one is listed in Settings > Plugins with why.
 - **Shown:** its contributions appear (menu items, panel and sidebar
   buttons, settings) from the manifest alone.
 - **Activated** on the first of: one of its commands, a document of one of
@@ -291,7 +291,8 @@ each needs is in the last column.
   `service`, Kode writes `plugins/loading = <id>` and clears it once done;
   a launch that finds it set disables that plugin and says so. `kode
   --safe-mode` (and launching with ⌥ held) loads none.
-- **Development:** `kode --plugin <path to its build>` (or
+- **Development:** `kode --plugin-folder <path to its build>` (`--plugin`
+  is Qt's own option; or
   `KODE_PLUGIN_PATH`) loads an unpacked plugin from its build folder, over
   an installed one of the same id. QML-only changes: Settings > Plugins >
   Reload makes its items again; a changed dylib needs a relaunch.
@@ -514,11 +515,32 @@ folder, opening, files here, the same from QML), `tst_remote`'s
 `reachesAHostsFilesForPlugins` (write, read, stat, list on the stand-in
 host).
 
-### P1 — Plugins found, enabled, loaded; commands
+### P1 — Plugins found, enabled, loaded; commands ✅
+
+Done: `src/plugins/Manifest` (`readManifest()`: id, version, module
+`KodePlugins.<Name>`, the SDK's major and minor, commands prefixed by the
+id, known menus, shortcuts that parse, `when` as `syntax`/`scheme` `==`/`!=`
+joined by `&&`, setting types) and `Plugins` (QML singleton, PluginHost's):
+the installed folder (`AppDataLocation/Plugins`), each subfolder named by
+its id, then `--plugin-folder`/`KODE_PLUGIN_PATH` replacing an installed
+one of the id; those turned off (`plugins/disabled`); activation by a
+command, the active document's syntax and `folderContains` (stat'ed in the
+active folder); the import path, `loadFromModule(module, service)`, the
+service kept for the launch; the crash guard (`plugins/loading`), safe mode
+(`--safe-mode`, ⌥ held). `PluginCommands` per menu, from the manifests
+before any plugin loads, only those whose `when` holds (a native menu does
+not follow hidden items), the shortcuts Kode's own menus use taken away
+(`reserveShortcuts()`, the first window's; listed as conflicts);
+`PluginMenuItem.qml` in File, Edit, View, Navigate and a Tools menu made
+when it has any. `Kode.Sdk`: `Plugin` (attached: id, name, version, folder,
+service, `setting()`/`setSetting()`), `Command` (`name`, `triggered()`),
+`PluginService` (in QML, so a plugin may name its file `Service.qml`).
+Settings > Plugins: each one found, on/off, why refused, being made, the
+shortcuts it gave up. `tests/plugins/hello` (QML and C++), `tst_plugins`.
 
 `src/plugins/Plugins` (QML singleton): manifests read and checked, the
 enabled set, activation events, the import path, `loadFromModule()`, the
-`service`, the crash guard, `--plugin`/`KODE_PLUGIN_PATH`, `--safe-mode`.
+`service`, the crash guard, `--plugin-folder`/`KODE_PLUGIN_PATH`, `--safe-mode`.
 `commands` in the menus (and the new Tools menu), with `when` and
 shortcuts. A plugin built in Kode's tree for the tests,
 `tests/plugins/hello` (a command, a service, its settings). Settings >
@@ -533,7 +555,7 @@ the Tools menu, a broken manifest is listed with its reason.
 
 Section 8 in Kode (`EditorPane`'s `Loader`, viewed documents in
 `OpenDocuments`, the session); `MarkdownView` in the SDK. The first two
-plugins written in their repositories, loaded with `--plugin`.
+plugins written in their repositories, loaded with `--plugin-folder`.
 Tests: a viewer chosen before the system's app, a preview closed with its
 document, the session restoring both and falling back without the plugin.
 **Done when:** README.md's preview follows typing beside it; a PNG in the

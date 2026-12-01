@@ -1,0 +1,25 @@
+{
+  "id": "hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "description": "The tests' plugin: a command, a service, a setting and C++.",
+  "license": "MIT",
+  "sdk": "1.0",
+  "module": "KodePlugins.Hello",
+  "icon": "hand.wave",
+  "service": "Service",
+  "activation": {
+    "syntaxes": ["Markdown"],
+    "commands": ["hello.greet"]
+  },
+  "contributes": {
+    "commands": [
+      { "id": "hello.greet", "title": "Greet", "icon": "hand.wave", "menu": "Tools", "shortcut": "Ctrl+Alt+Shift+H" },
+      { "id": "hello.markdown", "title": "Markdown Only", "menu": "View", "shortcut": "Ctrl+Alt+Shift+J",
+        "when": "syntax == Markdown && scheme == file" }
+    ],
+    "settings": [
+      { "key": "greeting", "title": "Greeting", "type": "string", "default": "Hello" }
+    ]
+  }
+}

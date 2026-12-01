@@ -1,0 +1,195 @@
+#include "Manifest.h"
+
+#include <QCoreApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
+#include <QKeySequence>
+#include <QRegularExpression>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+
+namespace kode::plugins
+{
+
+namespace
+{
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("Manifest", text);
+}
+
+QStringList strings(const QJsonValue &value)
+{
+    QStringList list;
+    for (const auto &item : value.toArray()) {
+        if (item.isString()) {
+            list.emplace_back(item.toString());
+        }
+    }
+    return list;
+}
+
+std::expected<QList<Condition>, QString> readCondition(const QString &when)
+{
+    QList<Condition> conditions;
+    if (when.trimmed().isEmpty()) {
+        return conditions;
+    }
+    static const QRegularExpression clause{u"^\\s*(syntax|scheme)\\s*(==|!=)\\s*(.+?)\\s*$"_s};
+    for (const QString &part : when.split(u"&&"_s)) {
+        const QRegularExpressionMatch match{clause.match(part)};
+        if (!match.hasMatch()) {
+            return std::unexpected{tr("Its condition “%1” is not understood.").arg(part.trimmed())};
+        }
+        conditions.emplace_back(
+            Condition{.subject = match.captured(1), .op = match.captured(2), .value = match.captured(3)}
+        );
+    }
+    return conditions;
+}
+
+std::expected<Command, QString> readCommand(const QJsonObject &object, const QString &prefix)
+{
+    Command command{
+        .id = object.value(u"id"_s).toString(),
+        .title = object.value(u"title"_s).toString(),
+        .icon = object.value(u"icon"_s).toString(),
+        .menu = object.value(u"menu"_s).toString(u"Tools"_s),
+        .shortcut = object.value(u"shortcut"_s).toString(),
+        .when = {},
+    };
+    if (!command.id.startsWith(prefix) || command.title.isEmpty()) {
+        return std::unexpected{tr("A command needs a title and an id starting with “%1”.").arg(prefix)};
+    }
+    if (!menus().contains(command.menu)) {
+        return std::unexpected{tr("The command %1 goes to an unknown menu, %2.").arg(command.id, command.menu)};
+    }
+    if (!command.shortcut.isEmpty() && QKeySequence{command.shortcut}.isEmpty()) {
+        return std::unexpected{tr("The command %1's shortcut is not understood.").arg(command.id)};
+    }
+    auto when{readCondition(object.value(u"when"_s).toString())};
+    if (!when) {
+        return std::unexpected{when.error()};
+    }
+    command.when = std::move(*when);
+    return command;
+}
+
+std::expected<QList<Setting>, QString> readSettings(const QJsonArray &array)
+{
+    static const QStringList types{u"bool"_s, u"int"_s, u"string"_s, u"choice"_s, u"folder"_s, u"secret"_s};
+    QList<Setting> settings;
+    for (const auto &value : array) {
+        const QJsonObject object{value.toObject()};
+        Setting setting{
+            .key = object.value(u"key"_s).toString(),
+            .title = object.value(u"title"_s).toString(),
+            .type = object.value(u"type"_s).toString(),
+            .defaultValue = object.value(u"default"_s).toVariant(),
+        };
+        if (setting.key.isEmpty() || setting.title.isEmpty() || !types.contains(setting.type)) {
+            return std::unexpected{tr("A setting needs a key, a title and a known type.")};
+        }
+        settings.emplace_back(std::move(setting));
+    }
+    return settings;
+}
+
+std::expected<void, QString> checkIdentity(const Manifest &manifest, qint32 sdkMajor, qint32 sdkMinor)
+{
+    static const QRegularExpression id{u"^[a-z0-9][a-z0-9-]*$"_s};
+    static const QRegularExpression module{u"^KodePlugins\\.[A-Z][A-Za-z0-9]*$"_s};
+    if (!id.match(manifest.id).hasMatch()) {
+        return std::unexpected{tr("Its id must be lowercase letters, digits and dashes.")};
+    }
+    if (manifest.name.isEmpty() || manifest.version.isEmpty()) {
+        return std::unexpected{tr("It needs a name and a version.")};
+    }
+    if (!module.match(manifest.module).hasMatch()) {
+        return std::unexpected{tr("Its module must be named KodePlugins.<Name>.")};
+    }
+    if (manifest.sdkMajor != sdkMajor) {
+        return std::unexpected{tr("It was made for another version of Kode (SDK %1).").arg(manifest.sdkMajor)};
+    }
+    if (manifest.sdkMinor > sdkMinor) {
+        return std::unexpected{tr("It needs a newer Kode (SDK %1.%2).").arg(manifest.sdkMajor).arg(manifest.sdkMinor)};
+    }
+    return {};
+}
+
+std::expected<void, QString> readContributions(Manifest &manifest, const QJsonObject &contributes)
+{
+    for (const auto &value : contributes.value(u"commands"_s).toArray()) {
+        auto command{readCommand(value.toObject(), manifest.id + u'.')};
+        if (!command) {
+            return std::unexpected{command.error()};
+        }
+        manifest.commands.emplace_back(std::move(*command));
+    }
+    auto settings{readSettings(contributes.value(u"settings"_s).toArray())};
+    if (!settings) {
+        return std::unexpected{settings.error()};
+    }
+    manifest.settings = std::move(*settings);
+    return {};
+}
+
+} // namespace
+
+const QStringList &menus()
+{
+    static const QStringList names{u"File"_s, u"Edit"_s, u"View"_s, u"Navigate"_s, u"Tools"_s};
+    return names;
+}
+
+std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdkMajor, qint32 sdkMinor)
+{
+    QJsonParseError error{};
+    const QJsonDocument document{QJsonDocument::fromJson(json, &error)};
+    if (error.error != QJsonParseError::NoError || !document.isObject()) {
+        return std::unexpected{tr("Its kode-plugin.json is not valid JSON.")};
+    }
+    const QJsonObject root{document.object()};
+    const QStringList sdk{root.value(u"sdk"_s).toString().split(u'.')};
+    const QJsonObject activation{root.value(u"activation"_s).toObject()};
+    Manifest manifest{
+        .id = root.value(u"id"_s).toString(),
+        .name = root.value(u"name"_s).toString(),
+        .version = root.value(u"version"_s).toString(),
+        .description = root.value(u"description"_s).toString(),
+        .repository = root.value(u"repository"_s).toString(),
+        .license = root.value(u"license"_s).toString(),
+        .module = root.value(u"module"_s).toString(),
+        .icon = root.value(u"icon"_s).toString(),
+        .service = root.value(u"service"_s).toString(),
+        .syntaxes = strings(activation.value(u"syntaxes"_s)),
+        .activationCommands = strings(activation.value(u"commands"_s)),
+        .folderContains = strings(activation.value(u"folderContains"_s)),
+        .commands = {},
+        .settings = {},
+        .sdkMajor = sdk.size() == 2 ? sdk.at(0).toInt() : 0,
+        .sdkMinor = sdk.size() == 2 ? sdk.at(1).toInt() : 0,
+    };
+    if (auto identity{checkIdentity(manifest, sdkMajor, sdkMinor)}; !identity) {
+        return std::unexpected{identity.error()};
+    }
+    if (auto contributions{readContributions(manifest, root.value(u"contributes"_s).toObject())}; !contributions) {
+        return std::unexpected{contributions.error()};
+    }
+    return manifest;
+}
+
+bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme)
+{
+    return std::ranges::all_of(when, [&syntax, &scheme](const Condition &condition) {
+        const QString &actual{condition.subject == QLatin1String("syntax") ? syntax : scheme};
+        return (actual == condition.value) == (condition.op == QLatin1String("=="));
+    });
+}
+
+} // namespace kode::plugins

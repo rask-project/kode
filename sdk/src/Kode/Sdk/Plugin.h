@@ -1,0 +1,115 @@
+#pragma once
+
+#include <Kode/Sdk/kodesdk_export.h>
+
+#include <QObject>
+#include <QQmlListProperty>
+#include <QQmlParserStatus>
+#include <QUrl>
+#include <QVariant>
+#include <QtQmlIntegration/qqmlintegration.h>
+
+#include <memory>
+
+namespace kode::sdk
+{
+
+class PluginAttachedPrivate;
+
+// What `Plugin.` tells a plugin's QML about itself: found by the module the
+// object's file belongs to.
+class KODE_SDK_EXPORT PluginAttached : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QString id READ id CONSTANT)
+    Q_PROPERTY(QString name READ name CONSTANT)
+    Q_PROPERTY(QString version READ version CONSTANT)
+    // Where it is installed (its kode-plugin.json there).
+    Q_PROPERTY(QUrl folder READ folder CONSTANT)
+    // Its service, once activated.
+    Q_PROPERTY(QObject *service READ service CONSTANT)
+public:
+    explicit PluginAttached(QObject *object);
+    ~PluginAttached() override;
+    PluginAttached(const PluginAttached &) = delete;
+    PluginAttached &operator=(const PluginAttached &) = delete;
+    PluginAttached(PluginAttached &&) = delete;
+    PluginAttached &operator=(PluginAttached &&) = delete;
+
+    [[nodiscard]] QString id() const;
+    [[nodiscard]] QString name() const;
+    [[nodiscard]] QString version() const;
+    [[nodiscard]] QUrl folder() const;
+    [[nodiscard]] QObject *service() const;
+
+    // Its own setting `key` (kept by Kode), else the manifest's default.
+    Q_INVOKABLE [[nodiscard]] QVariant setting(const QString &key) const;
+    Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
+
+signals:
+    void settingChanged(const QString &key);
+
+private:
+    std::unique_ptr<PluginAttachedPrivate> d;
+};
+
+// The attaching type: `Plugin.id`, `Plugin.setting("key")`.
+class KODE_SDK_EXPORT Plugin : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Plugin only attaches.")
+    QML_ATTACHED(kode::sdk::PluginAttached)
+public:
+    [[nodiscard]] static PluginAttached *qmlAttachedProperties(QObject *object);
+};
+
+// A command of the plugin's manifest, handled: `Command { name:
+// "markdown.preview"; onTriggered: … }`. Kode runs it from its menus.
+class KODE_SDK_EXPORT Command
+    : public QObject
+    , public QQmlParserStatus
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_INTERFACES(QQmlParserStatus)
+    Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
+public:
+    explicit Command(QObject *parent = nullptr);
+
+    [[nodiscard]] QString name() const { return m_name; }
+    void setName(const QString &name);
+    void trigger();
+
+    void classBegin() override {}
+    void componentComplete() override;
+
+signals:
+    void nameChanged();
+    void triggered();
+
+private:
+    QString m_name;
+};
+
+// A plugin's service, the component its manifest names: made once when it
+// activates, it holds its commands and whatever lasts while Kode runs.
+// In QML `PluginService`, leaving `Service` to the plugin's own file.
+class KODE_SDK_EXPORT Service : public QObject
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(PluginService)
+    Q_PROPERTY(QQmlListProperty<QObject> data READ data CONSTANT)
+    Q_CLASSINFO("DefaultProperty", "data")
+public:
+    explicit Service(QObject *parent = nullptr);
+
+    [[nodiscard]] QQmlListProperty<QObject> data();
+
+private:
+    // Its children (owned as such), in order.
+    QList<QObject *> m_data;
+};
+
+} // namespace kode::sdk

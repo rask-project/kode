@@ -115,6 +115,10 @@ Window {
                 iconSource: Qt.resolvedUrl("assets/settings/remote.svg")
             },
             {
+                title: qsTr("Plugins"),
+                iconSource: Qt.resolvedUrl("assets/settings/plugins.svg")
+            },
+            {
                 title: qsTr("Updates"),
                 iconSource: Qt.resolvedUrl("assets/settings/updates.svg")
             }
@@ -1482,6 +1486,53 @@ Window {
                 Layout.fillHeight: true
             }
         }
+        // Plugins: those found (installed, or being made: kode --plugin),
+        // each on or off, or why it was refused.
+        ColumnLayout {
+            spacing: 6
+
+            FormGroup {
+                FormRow {
+                    label: Plugins.count > 0 ? qsTr("Plugins") : qsTr("No plugins installed")
+                    detail: Plugins.safeMode ? qsTr("Safe mode: none is loaded until Kode opens normally") : qsTr("A plugin turned off is unloaded the next time Kode opens")
+                    showSeparator: false
+                }
+
+                Repeater {
+                    model: Plugins
+
+                    delegate: FormRow {
+                        id: pluginRow
+
+                        required property string pluginId
+                        required property string name
+                        required property string version
+                        required property string description
+                        required property string symbol
+                        required property string error
+                        required property bool on
+                        required property bool development
+                        required property list<string> conflicts
+
+                        label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
+                        detail: pluginRow.error !== "" ? pluginRow.error : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
+                        leading: IconImage {
+                            name: pluginRow.symbol !== "" ? pluginRow.symbol : "puzzlepiece.extension"
+                            sourceSize.width: 16
+                            sourceSize.height: 16
+                            color: SystemColors.secondaryLabel
+                        }
+
+                        Switch {
+                            enabled: pluginRow.error === ""
+                            checked: pluginRow.on
+                            onToggled: Plugins.setEnabled(pluginRow.pluginId, checked)
+                        }
+                    }
+                }
+            }
+        }
+
         // Updates: Sparkle's schedule and the release channel.
         ColumnLayout {
             spacing: 6

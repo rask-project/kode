@@ -460,6 +460,21 @@ Item {
         }
     }
 
+    // A plugin Kode ended while loading, turned off: told once a window is there.
+    Alert {
+        id: crashedAlert
+
+        window: app.lastActiveWindow
+        style: Alert.Warning
+        text: qsTr("The plugin “%1” was turned off").arg(Plugins.crashed)
+        informativeText: qsTr("Kode quit while loading it. You can turn it on again in Settings > Plugins.")
+    }
+    Timer {
+        interval: 600
+        running: Plugins.crashed !== "" && app.lastActiveWindow !== null
+        onTriggered: crashedAlert.open()
+    }
+
     Component.onCompleted: {
         if (app.initialFile.toString() !== "")
             app.openFiles([app.initialFile], null);

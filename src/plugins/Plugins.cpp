@@ -1,0 +1,577 @@
+#include "Plugins.h"
+
+#include "PluginHost.h"
+
+#include <Kode/Sdk/Plugin.h>
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJSEngine>
+#include <QKeySequence>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QSettings>
+
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+
+namespace kode
+{
+
+namespace
+{
+
+constexpr qint32 SdkMajor{KODE_SDK_VERSION_MAJOR};
+constexpr qint32 SdkMinor{KODE_SDK_VERSION_MINOR};
+
+const QString loadingKey{u"plugins/loading"_s};
+const QString disabledKey{u"plugins/disabled"_s};
+
+QString settingKey(const QString &plugin, const QString &key)
+{
+    return u"plugins/"_s + plugin + u"/settings/"_s + key;
+}
+
+QString portable(const QVariant &shortcut)
+{
+    if (shortcut.typeId() == QMetaType::Int) {
+        const QList<QKeySequence> bindings{
+            QKeySequence::keyBindings(static_cast<QKeySequence::StandardKey>(shortcut.toInt()))
+        };
+        return bindings.isEmpty() ? QString{} : bindings.constFirst().toString(QKeySequence::PortableText);
+    }
+    return QKeySequence{shortcut.toString()}.toString(QKeySequence::PortableText);
+}
+
+// The module's name in a QML file's URL: ".../KodePlugins/Markdown/Preview.qml" → "KodePlugins.Markdown".
+QString moduleOf(const QUrl &source)
+{
+    const QStringList parts{source.path().split(u'/', Qt::SkipEmptyParts)};
+    const qsizetype at{parts.lastIndexOf(u"KodePlugins"_s)};
+    if (at < 0 || at + 1 >= parts.size()) {
+        return {};
+    }
+    return u"KodePlugins."_s + parts.at(at + 1);
+}
+
+} // namespace
+
+PluginCommands::PluginCommands(QObject *parent) : QAbstractListModel{parent} {}
+
+qint32 PluginCommands::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : count();
+}
+
+QVariant PluginCommands::data(const QModelIndex &index, qint32 role) const
+{
+    if (!checkIndex(index, CheckIndexOption::IndexIsValid)) {
+        return {};
+    }
+    const Entry &entry{m_entries.at(m_shown.at(index.row()))};
+    switch (role) {
+    case CommandRole:
+        return entry.command.id;
+    case TitleRole:
+        return entry.command.title;
+    case IconRole:
+        return entry.command.icon;
+    case ShortcutRole:
+        return entry.shortcut;
+    default:
+        return {};
+    }
+}
+
+QHash<qint32, QByteArray> PluginCommands::roleNames() const
+{
+    return {
+        {CommandRole, "command"},
+        {TitleRole, "title"},
+        {IconRole, "icon"},
+        {ShortcutRole, "shortcut"},
+    };
+}
+
+void PluginCommands::reset(QList<Entry> entries)
+{
+    const bool counted{!m_shown.isEmpty()};
+    beginResetModel();
+    m_entries = std::move(entries);
+    m_shown.clear();
+    endResetModel();
+    if (counted) {
+        emit countChanged();
+    }
+}
+
+void PluginCommands::evaluate(const QString &syntax, const QString &scheme)
+{
+    QList<qsizetype> shown;
+    for (qsizetype at{0}; at < m_entries.size(); ++at) {
+        if (plugins::holds(m_entries.at(at).command.when, syntax, scheme)) {
+            shown.emplace_back(at);
+        }
+    }
+    if (shown == m_shown) {
+        return;
+    }
+    const bool counted{shown.size() != m_shown.size()};
+    beginResetModel();
+    m_shown = std::move(shown);
+    endResetModel();
+    if (counted) {
+        emit countChanged();
+    }
+}
+
+Plugins::Plugins(PluginHost &host, QQmlEngine *engine) : m_host{&host}, m_engine{engine}
+{
+    for (const QString &menu : plugins::menus()) {
+        m_commands.insert(menu, std::make_unique<PluginCommands>(this).release());
+    }
+    connect(&host, &PluginHost::activeDocumentChanged, this, &Plugins::activeDocumentChanged);
+    connect(&host, &PluginHost::documentStateChanged, this, [this](quint64 id) {
+        if (id == m_host->activeDocument()) {
+            activeDocumentChanged();
+        }
+    });
+    connect(&host, &PluginHost::activeFolderChanged, this, [this]() { activateForFolder(m_host->activeFolder()); });
+}
+
+Plugins::~Plugins() = default;
+
+Plugins *Plugins::create(QQmlEngine *engine, QJSEngine * /*scriptEngine*/)
+{
+    Plugins *const plugins{&engine->singletonInstance<PluginHost *>("Kode", "PluginHost")->plugins()};
+    QJSEngine::setObjectOwnership(plugins, QJSEngine::CppOwnership);
+    return plugins;
+}
+
+void Plugins::setFolders(const QString &installed, const QStringList &development)
+{
+    m_installed = installed;
+    m_development = development;
+}
+
+void Plugins::scan()
+{
+    beginResetModel();
+    m_plugins.clear();
+    if (!m_installed.isEmpty()) {
+        for (const QFileInfo &folder : QDir{m_installed}.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            read(folder.absoluteFilePath(), false);
+        }
+    }
+    for (const QString &folder : std::as_const(m_development)) {
+        read(QFileInfo{folder}.absoluteFilePath(), true);
+    }
+    readCrashGuard();
+    endResetModel();
+    emit countChanged();
+    rebuildCommands();
+    activeDocumentChanged();
+}
+
+void Plugins::read(const QString &folder, bool development)
+{
+    Entry entry;
+    entry.folder = folder;
+    entry.flags = development ? Entry::Development : 0U;
+    QFile file{QDir{folder}.filePath(u"kode-plugin.json"_s)};
+    auto manifest{
+        file.open(QIODevice::ReadOnly) ? plugins::readManifest(file.readAll(), SdkMajor, SdkMinor)
+                                       : std::unexpected{tr("It has no kode-plugin.json.")}
+    };
+    if (manifest) {
+        entry.manifest = std::move(*manifest);
+    } else {
+        entry.manifest.id = QFileInfo{folder}.fileName();
+        entry.manifest.name = entry.manifest.id;
+        entry.error = manifest.error();
+    }
+    if (entry.error.isEmpty() && !development && entry.manifest.id != QFileInfo{folder}.fileName()) {
+        entry.error = tr("Its id, %1, is not its folder's name.").arg(entry.manifest.id);
+        // Listed by its folder: another plugin may have that id.
+        entry.manifest.id = QFileInfo{folder}.fileName();
+    }
+    if (!QSettings{}.value(disabledKey).toStringList().contains(entry.manifest.id)) {
+        entry.flags |= Entry::Enabled;
+    }
+    // One being made replaces the installed one of its id.
+    const auto same{std::ranges::find_if(m_plugins, [&entry](const Entry &other) {
+        return !other.has(Entry::Development) && other.manifest.id == entry.manifest.id;
+    })};
+    if (development && same != m_plugins.end()) {
+        *same = std::move(entry);
+        return;
+    }
+    m_plugins.emplace_back(std::move(entry));
+}
+
+void Plugins::readCrashGuard()
+{
+    QSettings settings;
+    const QString loading{settings.value(loadingKey).toString()};
+    if (loading.isEmpty()) {
+        return;
+    }
+    settings.remove(loadingKey);
+    QStringList disabled{settings.value(disabledKey).toStringList()};
+    if (!disabled.contains(loading)) {
+        disabled.append(loading);
+        settings.setValue(disabledKey, disabled);
+    }
+    if (Entry *const entry{find(loading)}; entry != nullptr) {
+        entry->flags &= ~Entry::Enabled;
+        m_crashed = entry->manifest.name;
+        emit crashedChanged();
+    }
+}
+
+void Plugins::rebuildCommands()
+{
+    QHash<QString, QList<PluginCommands::Entry>> byMenu;
+    for (const Entry &plugin : m_plugins) {
+        if (!plugin.usable()) {
+            continue;
+        }
+        for (const plugins::Command &command : plugin.manifest.commands) {
+            const QString shortcut{QKeySequence{command.shortcut}.toString(QKeySequence::PortableText)};
+            byMenu[command.menu].emplace_back(PluginCommands::Entry{
+                .command = command,
+                .shortcut = m_reserved.contains(shortcut) ? QString{} : shortcut,
+            });
+        }
+    }
+    for (auto menu{m_commands.cbegin()}; menu != m_commands.cend(); ++menu) {
+        menu.value()->reset(byMenu.value(menu.key()));
+    }
+    evaluateCommands();
+}
+
+void Plugins::evaluateCommands()
+{
+    const sdk::Host::DocumentState state{m_host->documentState(m_host->activeDocument())};
+    const QString scheme{state.url.isEmpty() ? QString{} : state.url.scheme()};
+    for (const QPointer<PluginCommands> &commands : std::as_const(m_commands)) {
+        commands->evaluate(state.syntax, scheme);
+    }
+}
+
+void Plugins::activeDocumentChanged()
+{
+    evaluateCommands();
+    if (const QString syntax{m_host->documentState(m_host->activeDocument()).syntax}; !syntax.isEmpty()) {
+        activateFor(syntax);
+    }
+}
+
+void Plugins::activateFor(const QString &syntax)
+{
+    QStringList wanted;
+    for (const Entry &plugin : m_plugins) {
+        if (plugin.usable() && !plugin.has(Entry::Active) && plugin.manifest.syntaxes.contains(syntax)) {
+            wanted.append(plugin.manifest.id);
+        }
+    }
+    for (const QString &id : std::as_const(wanted)) {
+        activate(id);
+    }
+}
+
+void Plugins::activateForFolder(const QUrl &folder)
+{
+    if (folder.isEmpty()) {
+        return;
+    }
+    for (const Entry &plugin : m_plugins) {
+        if (!plugin.usable() || plugin.has(Entry::Active)) {
+            continue;
+        }
+        for (const QString &name : plugin.manifest.folderContains) {
+            QUrl entry{folder};
+            entry.setPath(folder.path() + u'/' + name);
+            sdk::Host::Stated found{[this, id = plugin.manifest.id](std::expected<sdk::FileEntry, QString> stat) {
+                if (stat && stat->exists()) {
+                    activate(id);
+                }
+            }};
+            m_host->stat(entry, this, std::move(found));
+        }
+    }
+}
+
+bool Plugins::activate(const QString &id)
+{
+    Entry *const entry{find(id)};
+    if (entry == nullptr || !entry->usable() || safeMode()) {
+        return false;
+    }
+    if (entry->has(Entry::Active)) {
+        return true;
+    }
+    if (m_engine == nullptr) {
+        return false;
+    }
+    QSettings settings;
+    settings.setValue(loadingKey, id);
+    settings.sync();
+    m_engine->addImportPath(QDir{entry->folder}.filePath(u"qml"_s));
+    entry->flags |= Entry::Active;
+    if (!entry->manifest.service.isEmpty()) {
+        QQmlComponent component{m_engine};
+        component.loadFromModule(entry->manifest.module, entry->manifest.service);
+        std::unique_ptr<QObject> service{component.isReady() ? component.create() : nullptr};
+        if (service == nullptr) {
+            entry->error = component.errorString().trimmed();
+            entry->flags &= ~Entry::Active;
+        } else {
+            QJSEngine::setObjectOwnership(service.get(), QJSEngine::CppOwnership);
+            entry->service.reset(service.release());
+        }
+    }
+    settings.remove(loadingKey);
+    changed(id);
+    if (!entry->error.isEmpty()) {
+        rebuildCommands();
+    }
+    return entry->has(Entry::Active);
+}
+
+bool Plugins::isActive(const QString &id) const
+{
+    const Entry *const entry{find(id)};
+    return entry != nullptr && entry->has(Entry::Active);
+}
+
+qint32 Plugins::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : count();
+}
+
+QVariant Plugins::data(const QModelIndex &index, qint32 role) const
+{
+    if (!checkIndex(index, CheckIndexOption::IndexIsValid)) {
+        return {};
+    }
+    const Entry &entry{m_plugins.at(static_cast<std::size_t>(index.row()))};
+    const plugins::Manifest &manifest{entry.manifest};
+    switch (role) {
+    case IdRole:
+        return manifest.id;
+    case NameRole:
+        return manifest.name;
+    case VersionRole:
+        return manifest.version;
+    case DescriptionRole:
+        return manifest.description;
+    case RepositoryRole:
+        return manifest.repository;
+    case IconRole:
+        return manifest.icon;
+    case FolderRole:
+        return entry.folder;
+    case ErrorRole:
+        return entry.error;
+    case EnabledRole:
+        return entry.has(Entry::Enabled);
+    case ActiveRole:
+        return entry.has(Entry::Active);
+    case DevelopmentRole:
+        return entry.has(Entry::Development);
+    case CommandsRole: {
+        QStringList titles;
+        std::ranges::transform(manifest.commands, std::back_inserter(titles), &plugins::Command::title);
+        return titles;
+    }
+    case ConflictsRole: {
+        QStringList conflicts;
+        for (const plugins::Command &command : manifest.commands) {
+            if (!command.shortcut.isEmpty() &&
+                m_reserved.contains(QKeySequence{command.shortcut}.toString(QKeySequence::PortableText))) {
+                conflicts.append(command.title);
+            }
+        }
+        return conflicts;
+    }
+    default:
+        return {};
+    }
+}
+
+QHash<qint32, QByteArray> Plugins::roleNames() const
+{
+    return {
+        {IdRole, "pluginId"},
+        {NameRole, "name"},
+        {VersionRole, "version"},
+        {DescriptionRole, "description"},
+        {RepositoryRole, "repository"},
+        {IconRole, "symbol"},
+        {FolderRole, "folder"},
+        {ErrorRole, "error"},
+        {EnabledRole, "on"},
+        {ActiveRole, "loaded"},
+        {DevelopmentRole, "development"},
+        {CommandsRole, "commands"},
+        {ConflictsRole, "conflicts"},
+    };
+}
+
+void Plugins::setEnabled(const QString &id, bool enabled)
+{
+    Entry *const entry{find(id)};
+    if (entry == nullptr || entry->has(Entry::Enabled) == enabled) {
+        return;
+    }
+    QSettings settings;
+    QStringList disabled{settings.value(disabledKey).toStringList()};
+    disabled.removeAll(id);
+    if (!enabled) {
+        disabled.append(id);
+    }
+    settings.setValue(disabledKey, disabled);
+    entry->flags = enabled ? (entry->flags | Entry::Enabled) : (entry->flags & ~Entry::Enabled);
+    changed(id);
+    rebuildCommands();
+}
+
+PluginCommands *Plugins::commandsIn(const QString &menu) const
+{
+    return m_commands.value(menu).data();
+}
+
+void Plugins::run(const QString &command)
+{
+    const QString id{owner(command)};
+    if (id.isEmpty() || !activate(id)) {
+        return;
+    }
+    if (sdk::Command *const handler{m_handlers.value(command).data()}; handler != nullptr) {
+        handler->trigger();
+    }
+}
+
+void Plugins::reserveShortcuts(QObject *window)
+{
+    // Every window has the same: the first one's, before the plugins' items join it.
+    if (!m_reserved.isEmpty()) {
+        return;
+    }
+    QStringList reserved;
+    for (const QObject *const object : window->findChildren<QObject *>()) {
+        for (const char *const name : {"shortcut", "sequence"}) {
+            if (const QString shortcut{portable(object->property(name))}; !shortcut.isEmpty()) {
+                reserved.append(shortcut);
+            }
+        }
+        for (const QVariant &sequence : object->property("sequences").toList()) {
+            if (const QString shortcut{portable(sequence)}; !shortcut.isEmpty()) {
+                reserved.append(shortcut);
+            }
+        }
+    }
+    reserved.removeDuplicates();
+    m_reserved = std::move(reserved);
+    rebuildCommands();
+    if (!m_plugins.empty()) {
+        emit dataChanged(index(0), index(count() - 1), {ConflictsRole});
+    }
+}
+
+qsizetype Plugins::indexOfModule(const QUrl &source) const
+{
+    const QString module{moduleOf(source)};
+    if (module.isEmpty()) {
+        return -1;
+    }
+    const auto found{std::ranges::find_if(m_plugins, [&module](const Entry &entry) {
+        return entry.error.isEmpty() && entry.manifest.module == module;
+    })};
+    return found != m_plugins.end() ? std::distance(m_plugins.begin(), found) : -1;
+}
+
+const plugins::Manifest *Plugins::manifest(qsizetype index) const
+{
+    return index >= 0 && std::cmp_less(index, m_plugins.size())
+               ? &m_plugins.at(static_cast<std::size_t>(index)).manifest
+               : nullptr;
+}
+
+QUrl Plugins::folder(qsizetype index) const
+{
+    return index >= 0 && std::cmp_less(index, m_plugins.size())
+               ? QUrl::fromLocalFile(m_plugins.at(static_cast<std::size_t>(index)).folder)
+               : QUrl{};
+}
+
+QObject *Plugins::service(const QString &id) const
+{
+    const Entry *const entry{find(id)};
+    return entry != nullptr ? entry->service.get() : nullptr;
+}
+
+QVariant Plugins::setting(const QString &id, const QString &key) const
+{
+    const Entry *const entry{find(id)};
+    if (entry == nullptr) {
+        return {};
+    }
+    const auto declared{std::ranges::find(entry->manifest.settings, key, &plugins::Setting::key)};
+    const QVariant fallback{declared != entry->manifest.settings.end() ? declared->defaultValue : QVariant{}};
+    return QSettings{}.value(settingKey(id, key), fallback);
+}
+
+void Plugins::setSetting(const QString &id, const QString &key, const QVariant &value)
+{
+    if (find(id) == nullptr || setting(id, key) == value) {
+        return;
+    }
+    QSettings{}.setValue(settingKey(id, key), value);
+    emit settingChanged(id, key);
+}
+
+void Plugins::registerCommand(sdk::Command &command)
+{
+    m_handlers.insert(command.name(), &command);
+}
+
+Plugins::Entry *Plugins::find(const QString &id)
+{
+    const auto found{std::ranges::find(m_plugins, id, [](const Entry &entry) { return entry.manifest.id; })};
+    return found != m_plugins.end() ? &*found : nullptr;
+}
+
+const Plugins::Entry *Plugins::find(const QString &id) const
+{
+    const auto found{std::ranges::find(m_plugins, id, [](const Entry &entry) { return entry.manifest.id; })};
+    return found != m_plugins.end() ? &*found : nullptr;
+}
+
+QString Plugins::owner(const QString &command) const
+{
+    for (const Entry &entry : m_plugins) {
+        const bool declared{std::ranges::any_of(entry.manifest.commands, [&command](const plugins::Command &each) {
+            return each.id == command;
+        })};
+        if (entry.usable() && (declared || entry.manifest.activationCommands.contains(command))) {
+            return entry.manifest.id;
+        }
+    }
+    return {};
+}
+
+void Plugins::changed(const QString &id)
+{
+    const auto found{std::ranges::find(m_plugins, id, [](const Entry &entry) { return entry.manifest.id; })};
+    if (found == m_plugins.end()) {
+        return;
+    }
+    const QModelIndex at{index(static_cast<qint32>(std::distance(m_plugins.begin(), found)))};
+    emit dataChanged(at, at);
+}
+
+} // namespace kode

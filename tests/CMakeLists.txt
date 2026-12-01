@@ -300,8 +300,12 @@ set_tests_properties(tst_lsp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 qt_add_executable(tst_remote
     tst_remote.h
     tst_remote.cpp
+    ../src/plugins/Manifest.h
+    ../src/plugins/Manifest.cpp
     ../src/plugins/PluginHost.h
     ../src/plugins/PluginHost.cpp
+    ../src/plugins/Plugins.h
+    ../src/plugins/Plugins.cpp
     ../src/OpenDocuments.h
     ../src/OpenDocuments.cpp
     ../src/FileTypes.h
@@ -374,8 +378,12 @@ set_tests_properties(tst_lint PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 qt_add_executable(tst_sdk
     tst_sdk.h
     tst_sdk.cpp
+    ../src/plugins/Manifest.h
+    ../src/plugins/Manifest.cpp
     ../src/plugins/PluginHost.h
     ../src/plugins/PluginHost.cpp
+    ../src/plugins/Plugins.h
+    ../src/plugins/Plugins.cpp
     ../src/OpenDocuments.h
     ../src/OpenDocuments.cpp
     ../src/FileTypes.h
@@ -395,3 +403,39 @@ target_compile_definitions(tst_sdk PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}
 set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_sdk PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 add_test(NAME tst_sdk COMMAND tst_sdk)
 set_tests_properties(tst_sdk PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The tests' plugin (tests/plugins/hello), loaded by tst_plugins from its build folder.
+add_subdirectory(plugins/hello)
+
+qt_add_executable(tst_plugins
+    tst_plugins.h
+    tst_plugins.cpp
+    ../src/plugins/Manifest.h
+    ../src/plugins/Manifest.cpp
+    ../src/plugins/PluginHost.h
+    ../src/plugins/PluginHost.cpp
+    ../src/plugins/Plugins.h
+    ../src/plugins/Plugins.cpp
+    ../src/OpenDocuments.h
+    ../src/OpenDocuments.cpp
+    ../src/FileTypes.h
+    ../src/FileTypes.mm
+    ../src/Document.h
+    ../src/Document.cpp
+    ../src/TextCodec.h
+    ../src/TextCodec.cpp
+    ${editor_sources}
+    ${format_sources}
+    ${lsp_sources}
+    ${remote_sources}
+)
+target_include_directories(tst_plugins PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp ../src/plugins)
+target_link_libraries(tst_plugins PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+target_compile_definitions(tst_plugins PRIVATE
+    KODE_VERSION="${KODE_DISPLAY_VERSION}"
+    KODE_TEST_PLUGIN="${CMAKE_CURRENT_BINARY_DIR}/plugins/hello"
+)
+set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_plugins PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+add_dependencies(tst_plugins kodeplugin_hello)
+add_test(NAME tst_plugins COMMAND tst_plugins)
+set_tests_properties(tst_plugins PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

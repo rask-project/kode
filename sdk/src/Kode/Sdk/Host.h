@@ -7,6 +7,7 @@
 #include <QList>
 #include <QObject>
 #include <QUrl>
+#include <QVariant>
 
 #include <expected>
 #include <functional>
@@ -15,6 +16,7 @@
 namespace kode::sdk
 {
 
+class Command;
 class Workspace;
 
 // What plugins may ask of Kode, implemented by Kode itself (one per
@@ -34,6 +36,14 @@ public:
         QString name;
         QString syntax;
         quint64 flags{0};
+    };
+
+    // A plugin as its own code sees it; an empty id: none.
+    struct PluginInfo {
+        QString id;
+        QString name;
+        QString version;
+        QUrl folder;
     };
 
     using BytesRead = std::function<void(std::expected<QByteArray, QString>)>;
@@ -76,7 +86,18 @@ public:
     virtual void stat(const QUrl &url, const QObject *context, Stated done) = 0;
     virtual void list(const QUrl &folder, const QObject *context, Listed done) = 0;
 
+    // The plugin whose module holds `source` (a QML file's URL).
+    [[nodiscard]] virtual PluginInfo pluginFor(const QUrl &source) const = 0;
+    // Its service (the component its manifest names), once activated; else null.
+    [[nodiscard]] virtual QObject *service(const QString &plugin) const = 0;
+    // Its setting `key`, else the manifest's default.
+    [[nodiscard]] virtual QVariant setting(const QString &plugin, const QString &key) const = 0;
+    virtual void setSetting(const QString &plugin, const QString &key, const QVariant &value) = 0;
+    // A command's handler, until it is destroyed.
+    virtual void registerCommand(Command &command) = 0;
+
 signals:
+    void settingChanged(const QString &plugin, const QString &key);
     void documentOpened(quint64 id);
     void documentClosed(quint64 id);
     // Its text changed (an edit, a reload).
