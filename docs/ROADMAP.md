@@ -531,8 +531,10 @@ folder (the project's own types found), its tokens refined by their text.
 
 ## 4. Future items (outside the initial scope)
 
-- **Plugin support**: a way to extend Kode from outside its core. Markdown
-  with preview is built as a plugin, not in the core.
+- **Plugin support**: a way to extend Kode from outside its core, each
+  plugin a repository of its own under `rask-project/` installed as a zip
+  (Markdown preview, images, git, CMake, agents over ACP, inline
+  completion); the plan is `docs/PLUGINS.md`.
 - **Remote folders over SSH**: documents, the sidebar, Find File and the
   language servers on another machine; the plan is `docs/REMOTE.md`.
 - **Formatting and linting**: each language's formatter (`clang-format`,
@@ -543,7 +545,8 @@ folder (the project's own types found), its tokens refined by their text.
 - Compare mode (diff), Quick Look and Spotlight integration,
   AppleScript/Shortcuts support.
 
-Not planned: git support (status, blame).
+Not planned: git support in the core (status, blame): it is a plugin
+(`docs/PLUGINS.md`).
 
 ## 5. Open decisions
 

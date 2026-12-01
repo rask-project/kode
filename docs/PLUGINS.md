@@ -1,0 +1,612 @@
+# Kode — Plugins
+
+A way to extend Kode from outside its core: each plugin a repository of its
+own under `rask-project/`, released as a zip that Kode installs, and loaded
+only when something it offers is used.
+
+Status: **proposal**. Stages are marked ✅ done · 🚧 in progress · ⬜ not
+started (section 12).
+
+---
+
+## 1. The plugins in view
+
+What drives the design: what each planned plugin needs from Kode.
+
+| Plugin | Repository | Gives | Needs from Kode |
+|---|---|---|---|
+| Markdown | `kode-plugin-markdown` | a live preview beside a Markdown document; code blocks highlighted | a **preview** in a split, bound to a document; the document's text and changes; highlighting a piece of text |
+| Images | `kode-plugin-images` | a project's images shown in a split (zoom, fit, size, pixels) instead of the system's app | a **viewer** for file types; a file's bytes (here or on a host); decoding by ImageIO |
+| Git | `kode-plugin-git` | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view** |
+| CMake | `kode-plugin-cmake` | configure, build, run, presets and targets; errors in the documents | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder |
+| Agents (ACP) | `kode-plugin-agents` | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…) | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
+| Completion | `kode-plugin-complete` | inline suggestions (ghost text) from a model the user names (Qwen2.5-Coder on Ollama, llama.cpp, vLLM, any OpenAI-compatible API) | an **inline completion** provider in the editor; HTTP with streaming; the API key in the Keychain; settings |
+
+Later ones fit the same points: a terminal (or handing off to Konsoll),
+tasks for other build systems, more viewers (PDF, hex).
+
+---
+
+## 2. Principles
+
+- **In process, as Qt Creator's.** A plugin is a QML module (with C++ when
+  it needs it) loaded into Kode. No extension host process: it would double
+  the memory Kode tries to save and put every call behind IPC. The cost is
+  that a plugin can crash Kode; the crash guard (section 7) keeps one from
+  doing it twice.
+- **One format.** Every plugin is a QML module built by
+  `kode_add_plugin()`: a `qmldir` and one dylib holding its compiled QML
+  and its C++, if any. One way to load, `qmlcachegen` and `qmllint` for
+  all. A plugin with no C++ still ships a (small) dylib.
+- **Lazy.** What is not shown is not made (`AGENTS.md`). Kode reads the
+  manifests at launch (a few KB of JSON) and shows what they contribute —
+  menu items, panel buttons, settings — without loading any plugin. Its
+  code loads when one of its activation events happens (section 7); its
+  views are made when shown and gone when hidden, as Kode's own.
+- **The SDK and nothing else.** A plugin talks to Kode only through
+  `Kode.Sdk` (QML) and `KodeSdk` (C++, `libKodeSdk.dylib`), versioned and
+  kept compatible (section 4). It never imports `Kode` (the app's own
+  module, which changes freely) nor links `rask`'s C++; it may use
+  `Rask.*`'s QML (controls, colors, dialogs) for Kode's look.
+- **Local or on a host, alike.** Files and processes go through the SDK,
+  which takes URLs: a `ssh://` folder's are read, written and run on the
+  host through its agent (`docs/REMOTE.md`), as Kode's own. A plugin that
+  uses `QFile` or `QProcess` on a project's files breaks on a host: only
+  the SDK's calls. Plugins themselves always run on the Mac.
+- **Business logic in C++** (`AGENTS.md`): a plugin's QML stays
+  declarative; parsing git's output, a build's errors or ACP's messages is
+  C++ in the plugin.
+- **Kode places, plugins offer.** A plugin says what it offers (a command,
+  a panel page, a viewer) and Kode decides where it goes, with its own
+  shortcuts winning. No plugin draws over Kode's UI or reaches its items.
+- **No plugin depends on another** (for now). What two need (highlighting,
+  a diff view, Markdown) goes into the SDK.
+
+---
+
+## 3. A plugin
+
+### Its repository
+
+```
+kode-plugin-markdown/
+  CMakeLists.txt          find_package(KodeSdk 1.0) + kode_add_plugin()
+  kode-plugin.json        the manifest
+  qml/                    Preview.qml, Settings.qml…
+  src/                    its C++ (QML_ELEMENT types in namespace kode::plugins::markdown)
+  icons/                  SF Symbol names in the manifest; images only when none fits
+  tests/                  QtTest for its C++
+  .github/workflows/      ci.yml (build, qmllint, tests), release.yml (a v* tag: the zip)
+  LICENSE                 MIT
+```
+
+`rask-project/kode-plugin-template` is the start of every one.
+
+### Its zip
+
+`kode-plugin-markdown-1.0.0-macos-arm64.zip`:
+
+```
+markdown/
+  kode-plugin.json
+  qml/KodePlugins/Markdown/
+    qmldir
+    libkodeplugin_markdown.dylib     compiled QML + C++, signed ad hoc
+    Markdown.qmltypes
+  LICENSE
+```
+
+### Its manifest
+
+```json
+{
+  "id": "markdown",
+  "name": "Markdown",
+  "version": "1.0.0",
+  "description": "A live preview of Markdown documents.",
+  "repository": "https://github.com/rask-project/kode-plugin-markdown",
+  "license": "MIT",
+  "sdk": "1.0",
+  "module": "KodePlugins.Markdown",
+  "icon": "text.document",
+
+  "activation": {
+    "syntaxes": ["Markdown"],
+    "commands": ["markdown.preview"]
+  },
+
+  "contributes": {
+    "commands": [
+      { "id": "markdown.preview", "title": "Show Preview", "icon": "eye",
+        "menu": "View", "shortcut": "Ctrl+Shift+M", "when": "syntax == Markdown" }
+    ],
+    "previews": [
+      { "id": "markdown.preview", "syntaxes": ["Markdown"], "component": "Preview",
+        "title": "Preview" }
+    ],
+    "settings": [
+      { "key": "fontSize", "title": "Font size", "type": "int", "default": 15,
+        "min": 9, "max": 32 },
+      { "key": "syncScroll", "title": "Scroll with the editor", "type": "bool",
+        "default": true }
+    ]
+  }
+}
+```
+
+- `id`: lowercase, `[a-z0-9-]`, unique in the registry; the folder, the
+  settings group (`plugins/<id>/`) and the prefix of its commands.
+- `module`: `KodePlugins.<Name>`, unique; Kode adds the plugin's `qml/` to
+  the engine's import path and makes components with
+  `QQmlComponent::loadFromModule(module, component)`.
+- `sdk`: the SDK's major.minor it was built against: loaded by a Kode whose
+  SDK has the same major and the same or a later minor.
+- `contributes`: section 6. `when` is a small expression Kode evaluates
+  (`syntax`, `scheme` — `file`/`ssh` —, `folderContains`), never the
+  plugin's code.
+- `service` (optional): a component made once per app on activation, for
+  state that outlives a window (git's status of each repository, the
+  agents' processes, the completion client); every contribution sees it
+  as `Plugin.service`.
+
+---
+
+## 4. The SDK
+
+### Where it lives
+
+In Kode's repository, `sdk/`, a library of its own as `rask`'s are:
+
+```
+sdk/
+  CMakeLists.txt
+  src/Kode/Sdk/           public headers (<Kode/Sdk/Documents.h>…) and sources
+  src/Kode/Sdk/*_p.h      private
+  qml/                    Kode.Sdk's QML (DiffView.qml, MarkdownView.qml…)
+  cmake/KodePlugin.cmake  kode_add_plugin()
+  cmake/KodeSdkConfig.cmake.in
+```
+
+- `qt_add_library(kode_sdk SHARED)` + `qt_add_qml_module(URI Kode.Sdk)`,
+  hidden symbols, `KODE_SDK_EXPORT` (`generate_export_header`),
+  `VERSION`/`SOVERSION` from the SDK's own version (not Kode's), embedded in
+  `Kode.app/Contents/Frameworks` by `rask_embed_libraries()` with rask's.
+- **It does not know Kode.** It declares `kode::sdk::Host`, an interface of
+  what plugins may ask (documents, files, processes, the UI's places), and
+  forwards to it; Kode (the executable) implements it in `src/plugins/Host`
+  over `OpenDocuments`, `Document`, `remote::files`, `RemoteProcess`… and
+  hands it over at start. Kode keeps owning everything; the SDK borrows.
+- **Plugins hold ids, not objects.** A `DocumentRef` is a document's id;
+  each call asks the host, and a closed document answers nothing (as
+  `Splits` and `DocumentHistory` do now). A plugin never keeps a pointer to
+  something of Kode's.
+
+### Compatibility
+
+- QML: `Kode.Sdk 1.x` only adds; removing or changing is SDK 2.
+- C++: exported classes with a private implementation (`std::unique_ptr`
+  to their `Private`), no inline code touching members, no data members in
+  public headers; what a plugin implements (providers) are QObjects called
+  through their meta-object (`Q_INVOKABLE`, signals), so a new method is
+  not a vtable change. Checked by `abidiff` against the last release's
+  library in CI.
+- Qt: a plugin built with Qt 6.N loads in a Kode on Qt 6.M, M ≥ N (Qt's
+  binary compatibility; the dylib links Kode's Qt frameworks by their
+  `@rpath` names, already loaded). Plugins build with the Qt of the oldest
+  Kode they support: 6.12 for SDK 1.
+- What Qt a plugin may link: the modules Kode bundles — Core, Gui, Qml,
+  Quick, QuickControls2, QuickDialogs2, Svg, Network **without TLS** (the
+  bundle has no TLS backend: `PruneBundle`) — so HTTPS goes through the
+  SDK's `Http` (NSURLSession, as Sparkle). KSyntaxHighlighting only through
+  the SDK's `Highlighting`.
+
+### Getting it
+
+Kode's release workflow publishes
+`KodeSdk-<sdk version>-macos-arm64.tar.xz`: the headers, `libKodeSdk.dylib`,
+`Kode.Sdk`'s and `Rask.*`'s `.qmltypes` (for qmllint and qmlcachegen),
+`KodeSdkConfig.cmake` and `KodePlugin.cmake`. A plugin's CI downloads it
+with Qt 6.12 (`install-qt-action`); locally, `-DKodeSdk_DIR=` a Kode build
+tree's `sdk/` works as well.
+
+`kode_add_plugin(markdown MODULE KodePlugins.Markdown MANIFEST
+kode-plugin.json QML_FILES … SOURCES …)`: `qt_add_qml_module` as a plugin
+library, linked to `KodeSdk::Sdk`, the manifest checked against its schema,
+an install step laying out the zip, signed ad hoc, and a `package` target
+making it.
+
+---
+
+## 5. What a plugin can access
+
+Every service in `Kode.Sdk` (QML singletons or attached) and its C++ class.
+Asynchronous calls answer with a callback in QML and a ticket + signal in
+C++, as `LanguageServers` does; none blocks the GUI thread.
+
+| Service | What | Over |
+|---|---|---|
+| `Plugin` | its id, version, folder, `service`; `settings` (its own group of QSettings, the manifest's keys with their defaults); `activated()` | — |
+| `Workspace` | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `reveal(url)` (the sidebar); `buildFolder` set by a plugin (section 6) | `OpenDocuments`, `EditorWindow` |
+| `DocumentRef` | url, name, syntax, modified, version (a counter of edits), `text()` (a copy: for a preview, after `changed()` settles), `lines(first, last)`, `textAround(position, before, after)` (bounded: for completion), `applyEdits([{range, text}], version)` (one undo step, refused when the version moved), `save()` | `Document`, `TextDocument` |
+| `ViewRef` | the active view's caret, selection, first and last lines in view; `revealLine()`, `select()` | `EditorView` |
+| `Files` | `read`, `write` (with the version read), `stat`, `list`, `watch`/`unwatch`, `create`, `rename`, `trash` — by URL, here or on a host; a file open in Kode is read as edited (unsaved) when asked so | `QFile`/`QSaveFile`, `remote::files`, `Fs`/`Watch` |
+| `Process` | `start({folder, program, arguments, environment, stdin})`: on the folder's machine, the program found in the search path (`LanguageServers::searchPath()` here, `process/which` there); stdout/stderr as lines or bytes, `write()`, `closeWrite()`, `signal()`, `exited(code)` | `QProcess`, `RemoteProcess` |
+| `JsonRpc` | a `Process`' stdio as JSON-RPC 2.0, framed by Content-Length (LSP) or by lines (ACP); requests with handlers, notifications, requests from the other side answered by the plugin | `lsp::Protocol` |
+| `Http` | requests with headers and a body, the response streamed (bytes, lines, server-sent events), cancel; the system's proxies and certificates | NSURLSession (new) |
+| `Secrets` | `store(key, value)`, `read`, `remove`: the Keychain, an item per plugin and key | Security.framework (new; `rask` if another app wants it) |
+| `Highlighting` | `formats(text, syntax)`: a text's format ranges in the current theme, on a worker | `SyntaxHighlighter`'s definitions |
+| `Diff` | `lines(a, b)`: the changes between two texts, on a worker | `format::textDiff()` |
+| `Images` | `image://kodeimage/<url>`: any format ImageIO reads (PNG, JPEG, HEIC, WebP, GIF, TIFF, PSD, SVG through Qt), a host's through `Files`; size and frames | ImageIO (new) |
+| `Notify` | a message in the window's status bar (as the language server's activity), with progress and a spinner; `Alert` and `TextPrompt` from `Rask.Dialogs` for questions | `WindowStatusBar` |
+| UI | `Rask.Controls`, `Rask.Platform` (`SystemColors`, `Appearance`), `Rask.Dialogs`; `Kode.Sdk`'s `Sheet` frame, `DiffView`, `MarkdownView`, `CodeView` (read-only highlighted text) | `rask`, the SDK |
+
+Not given: Kode's QML items, `Preferences` beyond the editor's font and
+theme (read-only), other plugins' settings, the window itself.
+
+---
+
+## 6. What a plugin can contribute
+
+Each point is declared in the manifest (Kode shows it without loading the
+plugin) and, when used, made from the plugin's component. The core change
+each needs is in the last column.
+
+| Point | Where | Its component gets | Kode's change |
+|---|---|---|---|
+| `commands` | a menu (`File`, `Edit`, `View`, `Navigate`, `Tools` — a new menu, shown when a plugin puts something in it —, `editor/context`, `sidebar/context`), a shortcut, `when` | — (a `Command` handler in the service or the window's component) | menus built from the plugins' commands (`Instantiator` of `Action`s); shortcut conflicts: Kode's win, listed in Settings > Plugins |
+| `previews` | a split beside the active one, showing a document another way, following its edits | `document: DocumentRef`, `view: ViewRef` (scroll sync) | `EditorPane` showing either a `TextEditor` or a plugin's item (section 8); the split's session saved with the plugin and preview |
+| `viewers` | a split showing a file Kode does not edit as text, by UTType or extension (images, PDF) | `url`, `Files` | `OpenDocuments` asks the viewers before handing a binary file to the system's app; a viewer's split saved in the session |
+| `panelPages` | a page of the panel (right or bottom, as Apply Fixes), its title, icon | `window: WindowRef` | `Panel`'s `titles`/`pages`/`icons` and its `Loader` from Kode's pages plus the plugins' |
+| `sidebarPages` | a page of the sidebar beside the folder's tree (as Xcode's navigators: Project, Changes…), an icon in a row under the title bar | `window` | `Sidebar` with pages (the tree the first, the row hidden while it is the only one) |
+| `statusItems` | the window's status bar, left of the language server | `window` | `WindowStatusBar`'s items from the plugins' (width bounded) |
+| `settings` | Settings > the plugin's own section: the manifest's keys as `FormRow`s (bool, int, string, choice, folder, secret → `Secrets`), or a `component` of its own | `Plugin.settings` | `SettingsWindow`'s sidebar with the enabled plugins' sections |
+| `diagnostics` | problems in documents (waves, the status bar's count, Quick Fix) from a plugin's source (`cmake`), files not open included | `DiagnosticSet.set(url, [...])` | `TextDocument`'s diagnostics by source (the server's and the linter's are two already: generalized) |
+| `decorations` | marks in the gutter (added/changed/removed lines), a line's background, per document | `DecorationSet.set(document, [...])` | `EditorView` draws them (one geometry node, the rows in view only, as the indent guides) |
+| `fileDecorations` | the sidebar's tree: a color and a letter per file (git's M, A, ?) | `FileDecorations.set(folder, {path: decoration})` | `FileTree`'s `decoration` role, `Sidebar`'s delegate |
+| `inlineCompletion` | ghost text after the caret (Tab accepts, a word with ⌥→, Escape dismisses; typing what it shows keeps it) | `complete({document, position, before, after})` → text, cancelled when the caret moves | `EditorView` draws a row's ghost text (laid out with the row; nothing per frame); asked once typing pauses (300 ms, a timer, no allocation per key) |
+| `languageServers`, `formatters`, `linters` | entries as Settings' custom ones, from a plugin (no code: a data-only plugin) | — | `LanguageServers`/`Formatters`/`Linters` take the plugins' tables after the user's |
+| `buildFolder` | the folder whose `compile_commands.json` clangd, clang-tidy and qmlls use | `Workspace.buildFolder = url` | `LanguageServers`' `compilationDatabasePath` and qmlls' `-b`, `Linters`, from it when set, else as now |
+
+---
+
+## 7. Lifecycle
+
+- **Found:** at launch, `Plugins` (C++, `src/plugins/`) reads every
+  `~/Library/Application Support/Kode/Plugins/<id>/kode-plugin.json`,
+  checks it (schema, `sdk`, `id` matching its folder) and keeps the
+  enabled ones (`plugins/enabled` in QSettings). A refused one is listed in
+  Settings > Plugins with why.
+- **Shown:** its contributions appear (menu items, panel and sidebar
+  buttons, settings) from the manifest alone.
+- **Activated** on the first of: one of its commands, a document of one of
+  its `syntaxes` shown, a file of one of its `viewers`' types opened, a
+  folder holding one of `folderContains` (`.git`, `CMakeLists.txt`)
+  opened, one of its pages shown. Then its import path is added, its module
+  loaded and its `service` made. Once per launch: a plugin's dylib is never
+  unloaded (Qt cannot unload a QML module safely); disabling one takes
+  effect at the next launch, its contributions hidden at once.
+- **Its items** are made when shown and gone when hidden (`Loader`s), as
+  Kode's.
+- **Crash guard:** before loading a plugin's dylib and making its
+  `service`, Kode writes `plugins/loading = <id>` and clears it once done;
+  a launch that finds it set disables that plugin and says so. `kode
+  --safe-mode` (and launching with ⌥ held) loads none.
+- **Development:** `kode --plugin <path to its build>` (or
+  `KODE_PLUGIN_PATH`) loads an unpacked plugin from its build folder, over
+  an installed one of the same id. QML-only changes: Settings > Plugins >
+  Reload makes its items again; a changed dylib needs a relaunch.
+
+---
+
+## 8. A split shows more than text
+
+Today a split (`EditorPane`) shows one `Document` in a `TextEditor`, and
+`Splits` saves each leaf's file. Previews and viewers need a split to show
+something else:
+
+- `EditorPane` keeps its bar (Back, Forward, the documents pop-up, close,
+  the split buttons); under it, a `Loader` of either the `TextEditor` (as
+  now) or a plugin's item. The documents pop-up and `DocumentHistory` list
+  a preview as "README.md — Preview" and a viewed file by its name.
+- A **preview** follows a document: it is opened beside (⌘D's split, or the
+  split already there), closes when its document closes, and is not a
+  document of its own (no "Save changes?").
+- A **viewed file** is an entry of `OpenDocuments` without text (a
+  `Document` of kind *viewed*: url, name, no `TextDocument`), so Back/
+  Forward, Ctrl+Tab, Open Recent and the session treat it as any document.
+- `Splits::state()` saves `{file, plugin, contribution}` per leaf; restoring
+  without the plugin falls back to the file as text, or the start page.
+
+---
+
+## 9. Distribution
+
+### The registry
+
+`rask-project/kode-plugins`: an `index.json` published by GitHub Pages
+(`https://rask-project.github.io/kode-plugins/index.json`):
+
+```json
+{
+  "plugins": [
+    { "id": "markdown", "name": "Markdown", "description": "…",
+      "repository": "https://github.com/rask-project/kode-plugin-markdown",
+      "icon": "text.document",
+      "releases": [
+        { "version": "1.0.0", "sdk": "1.0",
+          "url": "https://github.com/rask-project/kode-plugin-markdown/releases/download/v1.0.0/kode-plugin-markdown-1.0.0-macos-arm64.zip",
+          "sha256": "…", "size": 412345 }
+      ] }
+  ]
+}
+```
+
+A plugin's release workflow (a `v*` tag) builds, tests, uploads the zip to
+its GitHub Release and opens the index's update on `kode-plugins` (its own
+workflow checks the zip: manifest, layout, SHA-256, size).
+
+### In Kode
+
+Settings > Plugins (`PluginsPage.qml`, made when shown):
+
+- **Installed:** each one's name, version, on/off, Update when the index has
+  a newer one for this SDK, Remove, its repository, what it contributes,
+  why it was refused or disabled.
+- **Available:** the index's plugins not installed, Install.
+- **Install from File…:** a zip from disk, after an `Alert` saying it runs
+  with Kode's rights and was not reviewed.
+- The index is read when the page shows and once a day at most (Updates'
+  setting: "Check for plugin updates").
+
+Installing (`src/plugins/Installer`): downloaded with NSURLSession into a
+temporary folder (no quarantine: Kode does not set it), SHA-256 checked,
+extracted with `ditto -x -k`, every entry checked (inside the plugin's
+folder, no links leaving it, regular files and folders only), the manifest
+checked, then moved into `Plugins/<id>/` in one rename (the old version
+removed after). From a file, the quarantine attribute is removed once the
+user agreed.
+
+### Signing
+
+Kode is signed ad hoc without the hardened runtime (`docs/RELEASE.md`), so
+it has no library validation: it loads a plugin's dylib signed ad hoc (the
+linker's own signature, renewed by `kode_add_plugin()` after stripping).
+Should Kode ever take the hardened runtime, it needs
+`com.apple.security.cs.disable-library-validation`.
+
+---
+
+## 10. Trust
+
+A plugin is code in Kode's process with the user's rights: it can read what
+the user can, run programs, reach the network. Kode does not pretend to
+sandbox it. What it does:
+
+- The registry lists rask-project's plugins only, each release's zip by its
+  SHA-256, over HTTPS from GitHub.
+- Anything else comes through Install from File… and its warning.
+- Secrets go to the Keychain (`Secrets`), never to QSettings.
+- Settings > Plugins says what each plugin contributes and runs (its
+  activation), so nothing loads unseen.
+
+---
+
+## 11. The first plugins
+
+### Markdown
+
+`previews` for the Markdown syntax (View > Show Preview, ⇧⌘M; a button on
+the bar of a split showing Markdown). `MarkdownView` (in the SDK, since the
+agents' panel needs it too): Qt's Markdown (md4c: CommonMark, GitHub's
+tables, task lists, strikethrough) into a `QTextDocument`, its blocks
+styled in C++ (headings, quotes, code blocks with a background and
+`Highlighting`'s formats, links opened by the system or, for a project
+file, in Kode), images relative to the document through `Images` (a
+host's too). Updated 150 ms after the document's `changed()` settles, from
+`text()`; scrolled with the editor by mapping the view's first line to the
+block that starts at or before it (the source lines kept per block while
+parsing). Settings: font size, scroll sync.
+
+### Images
+
+`viewers` for `public.image` (and `.svg`, `.ico`): the image fit to the
+split, zoom (⌘+ / ⌘- / ⌘0, pinch, ⌥scroll), 1:1, its size and format in
+the bar, animated GIF/WebP, a checkerboard under transparency, SVG at any
+zoom. Read through `Files` (a host's image too), decoded by `Images`
+(ImageIO). The file reloaded when it changes on disk.
+
+### Git
+
+`folderContains: [".git"]`. Its service runs `git` through `Process` (here
+or on the host) and parses `status --porcelain=v2 -z`, `diff`, `log` in
+C++. `sidebarPages`: Changes (staged and not, stage/unstage by file, commit
+with a message field, amend), History later. `fileDecorations`: the tree's
+files by status. `decorations`: each open document's lines against
+`HEAD:path` (`git show`, `Diff.lines()`, again 300 ms after an edit).
+`statusItems`: the branch (a menu to switch), ahead/behind. `previews`: a
+document against HEAD in `DiffView`. Blame, stash and conflicts after.
+(`ROADMAP.md` keeps git out of the core; this is where it lives.)
+
+### CMake
+
+`folderContains: ["CMakeLists.txt"]`. Presets (`CMakePresets.json`,
+`CMakeUserPresets.json`) or build folders found as Kode finds them for
+clangd; `statusItems`: preset/configuration and target; `commands`:
+Configure, Build (⌘B), Run (⇧⌘R: ⌘R is Replace), Clean, Stop. A
+`panelPages` Output page streaming the process' lines; errors parsed (GCC/Clang/MSVC/CMake formats) into
+`diagnostics` with Quick Fix's "Go to". `Workspace.buildFolder` set to the
+chosen build, so clangd, clang-tidy and qmlls follow it. On a host, all of
+it there.
+
+### Agents (ACP)
+
+The Agent Client Protocol: JSON-RPC 2.0 by lines on an agent's stdio
+(`JsonRpc`). Settings: the agents (a name, a command — `claude-code-acp`,
+`gemini --experimental-acp`… —, environment; secrets in `Secrets`). A
+`panelPages` Agent page: sessions (`session/new`, `session/prompt`,
+`session/cancel`), the `session/update` stream as messages (`MarkdownView`),
+plans and tool calls; the client's side answered by Kode's: `fs/read_text_file`
+(an open document's text as edited), `fs/write_text_file` (into the open
+document as one undo step, else written; shown in `DiffView` to accept or
+reject first, per the setting), `session/request_permission` (the options
+as buttons), `terminal/*` (a `Process` with its output). The agent runs
+where the folder is (on a host, there). The current document, selection
+and problems attachable to a prompt.
+
+### Completion
+
+`inlineCompletion` for every syntax (on/off per syntax). Settings: the
+endpoint, its kind — OpenAI-compatible `/v1/completions` with a
+fill-in-the-middle template (Qwen2.5-Coder's
+`<|fim_prefix|>…<|fim_suffix|>…<|fim_middle|>` by default, editable), or
+Ollama's `/api/generate` with `suffix` —, the model, the API key
+(`Secrets`), max tokens, temperature, context (lines before and after,
+bounded). Each request from `DocumentRef.textAround()` (never the whole
+text), streamed through `Http`, cut at the first line past the block,
+cancelled when the caret moves or the text changes; at most one in flight.
+A status item: the model and whether it answers.
+
+---
+
+## 12. Stages
+
+Each ends with something usable and tested; none depends on a later one.
+
+| Stage | Status |
+|---|---|
+| P0 — The SDK library and the host | ⬜ |
+| P1 — Plugins found, enabled, loaded; commands | ⬜ |
+| P2 — Previews and viewers in a split; Markdown and Images | ⬜ |
+| P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ⬜ |
+| P4 — Installing: the registry, Settings > Plugins | ⬜ |
+| P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
+| P6 — Processes, JSON-RPC, HTTP, secrets | ⬜ |
+| P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
+| P8 — Building; CMake | ⬜ |
+| P9 — Inline completion; Completion | ⬜ |
+| P10 — Agents (ACP) | ⬜ |
+
+### P0 — The SDK library and the host
+
+`sdk/` (section 4): `KodeSdk` shared, `Kode.Sdk` QML module, embedded in
+`Kode.app`; `Host` and Kode's `src/plugins/Host`; the first services:
+`Plugin`, `Workspace`, `DocumentRef` (text, lines, changes, edits by
+version), `ViewRef`, `Files`, `Highlighting`, `Images`.
+Tests (`tst_sdk`): a document's text and edits through `DocumentRef` (a
+stale version refused, one undo step), a closed document answering
+nothing, `Files` here and through the stand-in host (`tst_remote`'s agent).
+**Done when:** Kode builds and runs with the SDK embedded, its services
+tested, `all_qmllint` clean.
+
+### P1 — Plugins found, enabled, loaded; commands
+
+`src/plugins/Plugins` (QML singleton): manifests read and checked, the
+enabled set, activation events, the import path, `loadFromModule()`, the
+`service`, the crash guard, `--plugin`/`KODE_PLUGIN_PATH`, `--safe-mode`.
+`commands` in the menus (and the new Tools menu), with `when` and
+shortcuts. A plugin built in Kode's tree for the tests,
+`tests/plugins/hello` (a command, a service, its settings). Settings >
+Plugins with the installed ones only (on/off, why refused).
+Tests (`tst_plugins`): a manifest refused for each reason, activation by
+command and by syntax, not before; the crash guard disabling the one that
+was loading; the menu built from the manifest without loading the plugin.
+**Done when:** `hello` loads from its build folder, its command runs from
+the Tools menu, a broken manifest is listed with its reason.
+
+### P2 — Previews and viewers in a split; Markdown and Images
+
+Section 8 in Kode (`EditorPane`'s `Loader`, viewed documents in
+`OpenDocuments`, the session); `MarkdownView` in the SDK. The first two
+plugins written in their repositories, loaded with `--plugin`.
+Tests: a viewer chosen before the system's app, a preview closed with its
+document, the session restoring both and falling back without the plugin.
+**Done when:** README.md's preview follows typing beside it; a PNG in the
+sidebar opens in a split; both on a host's folder too.
+
+### P3 — Packaging
+
+`kode_add_plugin()`, the manifest's JSON schema, the zip;
+`KodeSdk-<version>-macos-arm64.tar.xz` from `release.yml`; `abidiff`
+against the last release in `ci.yml`; `rask-project/kode-plugin-template`
+(CI: build against the SDK artifact, qmllint, tests; release: the zip).
+Markdown and Images moved onto it.
+**Done when:** a tag on `kode-plugin-markdown` publishes a zip that Kode
+loads unpacked.
+
+### P4 — Installing
+
+`rask-project/kode-plugins` and its index (Pages, the check workflow);
+`src/plugins/Installer` (download, SHA-256, `ditto`, the checks, the
+rename); Settings > Plugins' Available, Update, Remove, Install from
+File….
+Tests: a zip with `..`, a link out, a wrong SHA-256, a manifest of another
+id, a newer SDK — each refused, nothing left behind; an update replacing
+the old version.
+**Done when:** Markdown and Images install from Settings on a Kode that
+never had them.
+
+### P5 — The window's places
+
+`panelPages`, `sidebarPages` (the sidebar's row of pages), `statusItems`,
+`settings` (sections from the manifest's keys, or a component), `Notify`.
+Tests: `hello` gaining one of each; each made only when shown.
+**Done when:** a plugin can place a page in the panel and the sidebar, an
+item in the status bar and a section in Settings.
+
+### P6 — Processes, JSON-RPC, HTTP, secrets
+
+`Process` (here and through `RemoteProcess`, the search paths), `JsonRpc`
+(Content-Length and lines; `LanguageServer` keeps its own framing),
+`Http` (NSURLSession, streaming, SSE), `Secrets` (Keychain).
+Tests: a process' lines here and through the stand-in host, JSON-RPC both
+framings against a stand-in, an HTTP stream from a local server, a secret
+stored and read.
+**Done when:** a plugin can run a program where the folder is, talk JSON-RPC
+to it, stream an HTTP answer and keep a key.
+
+### P7 — Decorations, diagnostics, the diff view; Git
+
+`decorations` in `EditorView`, `fileDecorations` in `FileTree`,
+`diagnostics` by source in `TextDocument`, `Diff` and `DiffView`. The Git
+plugin (section 11).
+Tests: decorations moved by edits and drawn only in view; a plugin's
+diagnostics beside the server's and the linter's, each replacing its own;
+the tree's decorations by path.
+**Done when:** on a git project (here and on a host) the changes show in
+the sidebar, the gutter and the tree, and a commit can be made.
+
+### P8 — Building; CMake
+
+`Workspace.buildFolder` into `LanguageServers` and `Linters`. The CMake
+plugin.
+**Done when:** Kode's own project configures, builds and runs from Kode,
+its errors in the documents, clangd on the chosen build.
+
+### P9 — Inline completion; Completion
+
+Ghost text in `EditorView` (a row's suggestion laid out with it; Tab, ⌥→,
+Escape), the provider's request on a pause and its cancelling. The
+Completion plugin against Ollama with Qwen2.5-Coder.
+Tests (`tst_editorview`): ghost text shown, accepted whole or by word,
+kept while typed over, gone on a move; no request while typing.
+**Done when:** suggestions from a local Qwen appear as one pauses and Tab
+takes them; typing costs nothing more than before (`editor-bench`).
+
+### P10 — Agents (ACP)
+
+The Agents plugin (section 11), with the review of edits in `DiffView`.
+**Done when:** a prompt to claude-code-acp edits an open document after the
+change is accepted, on a local folder and on a host's.
+
+---
+
+## 13. Open decisions
+
+- Signing the index (an ed25519 key as Sparkle's appcast) or trusting
+  GitHub's HTTPS and the SHA-256s alone.
+- Plugins for Linux hosts' sides (a plugin's part running in `kode-remote`):
+  not needed by any plugin above, which run processes there instead.
+- Plugins depending on others (Markdown's view for other plugins), or the
+  SDK keeps growing what they share.
+- Konsoll and Metronom taking the same plugin system (`rask`) or Kode's
+  staying its own.
