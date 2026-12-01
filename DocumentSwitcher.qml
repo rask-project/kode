@@ -23,8 +23,11 @@ Popup {
     // Opens it, or moves the selection by `step` while open.
     function step(delta: int) {
         const count = switcher.documents.length;
-        if (count < 2)
+        if (count < 2) {
+            if (!switcher.opened)
+                switcher.documents = [];
             return;
+        }
         if (!switcher.opened) {
             switcher.current = delta > 0 ? 1 : count - 1;
             switcher.open();
@@ -46,6 +49,8 @@ Popup {
     modal: false
     focus: true
     closePolicy: Popup.CloseOnPressOutside
+    // Not kept while closed: a document closed meanwhile would leave a null.
+    onClosed: switcher.documents = []
 
     background: Rectangle {
         radius: 10
@@ -84,7 +89,7 @@ Popup {
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.modelData.modified ? row.modelData.fileName + " •" : row.modelData.fileName
+                text: !row.modelData ? "" : row.modelData.modified ? row.modelData.fileName + " •" : row.modelData.fileName
                 color: row.index === switcher.current ? "white" : SystemColors.label
                 elide: Text.ElideMiddle
             }
