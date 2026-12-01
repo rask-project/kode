@@ -465,12 +465,16 @@ the text, rendered math.
 ### Images
 
 `viewers` for `public.image` (and `.ico`, `.webp`, `.heic`…), `previews`
-for `.svg` (its text a toggle away; an element's colors edited in place):
-the image fit to the
-split, zoom (⌘+ / ⌘- / ⌘0, pinch, ⌥scroll), 1:1, its size and format in
-the bar, animated GIF/WebP, a checkerboard under transparency, SVG at any
-zoom. Read through `Files` (a host's image too), decoded by `Images`
-(ImageIO). The file reloaded when it changes on disk.
+for `.svg`. An image fit to the split, zoom (⌘+ / ⌘- / ⌘0, pinch,
+⌥scroll), its size and format in the bar, animations played, a
+checkerboard under transparency; rotate, flip, straighten, crop, resize,
+margins and trim, adjustments (a `MultiEffect` live), sharpen, invert,
+markup, parts pixelated or blacked out, a color picked, compare with
+saved, each one undo step; export at a quality and scale (macOS and
+Windows icons of every size); its metadata told, left out when saved. An
+SVG drawn at any zoom beside its text: a shape chosen by a click, its fill
+and stroke and a color everywhere edited in the text, groups hidden while
+looking. Read through `Files` (a host's image too).
 
 ### Git
 
