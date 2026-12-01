@@ -15,15 +15,19 @@
 #include <QDeadlineTimer>
 #include <QDrag>
 #include <QFontMetricsF>
+#include <QFuture>
 #include <QGuiApplication>
+#include <QImageReader>
 #include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QMatrix4x4>
 #include <QMimeData>
+#include <QPromise>
 #include <QQuickWindow>
 #include <QSGClipNode>
 #include <QSGFlatColorMaterial>
 #include <QSGGeometryNode>
+#include <QSGImageNode>
 #include <QSGRectangleNode>
 #include <QSGTextNode>
 #include <QSGVertexColorMaterial>
@@ -31,6 +35,8 @@
 #include <QStyleHints>
 #include <QTextLayout>
 #include <QTextOption>
+#include <QThreadPool>
+#include <QUrl>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -140,6 +146,9 @@ public:
     QHash<qsizetype, Shown> foldMarks;
     QHash<qsizetype, Shown> placeholders;
     QList<QSGRectangleNode *> placeholderBacks;
+    QSGNode *imagesLayer{nullptr};
+    // Each shown image's node, in m_rows' order, by source.
+    QList<std::pair<QString, QSGImageNode *>> images;
 };
 
 namespace
@@ -2255,6 +2264,13 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
     }
     row.layout = layoutText(text, composing ? m_cursor - buffer().lineStart(line) : -1, formats, row.span);
     row.rows = row.layout->lineCount() * row.span;
+    if (!row.look.images.isEmpty()) {
+        // Under its text, or in its place when none of it shows.
+        const bool inPlace{!raw && textHidden(row)};
+        const qreal top{inPlace ? 0.0 : static_cast<qreal>(row.rows) * m_lineHeight};
+        const auto imageRows{static_cast<qsizetype>(std::ceil(layoutImages(row, top) / m_lineHeight))};
+        row.rows = inPlace ? std::max(qsizetype{1}, imageRows) : row.rows + imageRows;
+    }
     row.width = row.layout->lineAt(0).naturalTextWidth();
     m_widestLine = std::max(m_widestLine, row.width);
     return row;
@@ -2532,6 +2548,14 @@ void EditorView::layoutRows()
     m_rows = std::move(rows);
     m_numbers = std::move(numbers);
     m_baseLine = first;
+    // Only the images in view keep their pixels.
+    m_images.removeIf([this](const QHash<QString, QImage>::iterator &entry) {
+        return std::ranges::none_of(m_rows, [&entry](const Row &row) {
+            return std::ranges::any_of(row.images, [&entry](const ShownImage &image) {
+                return image.source == entry.key();
+            });
+        });
+    });
     m_baseTop = topPadding + (static_cast<qreal>(baseRow) * m_lineHeight);
 }
 
@@ -3071,6 +3095,190 @@ void EditorView::appendLookShapes(const Row &row, QList<Shape> &shapes) const
     appendMarkShapes(row, shapes);
 }
 
+void EditorView::placeImages(QQuickWindow *window, EditorNode *node) const
+{
+    qsizetype index{0};
+    for (const Row &row : m_rows) {
+        for (const ShownImage &image : row.images) {
+            const auto pixels{m_images.constFind(image.source)};
+            if (pixels == m_images.cend()) {
+                continue;
+            }
+            const QRectF rect{image.rect.translated(0.0, row.top)};
+            if (index < node->images.size() && node->images.at(index).first == image.source) {
+                node->images.at(index).second->setRect(rect);
+                ++index;
+                continue;
+            }
+            auto created{std::unique_ptr<QSGImageNode>{window->createImageNode()}};
+            created->setTexture(window->createTextureFromImage(*pixels));
+            created->setOwnsTexture(true);
+            created->setFiltering(QSGTexture::Linear);
+            created->setRect(rect);
+            node->images.insert(index, {image.source, created.get()});
+            node->imagesLayer->appendChildNode(created.release());
+            ++index;
+        }
+    }
+    for (const auto &[source, stale] : node->images | std::views::drop(index)) {
+        node->imagesLayer->removeChildNode(stale);
+        const std::unique_ptr<QSGImageNode> removed{stale};
+    }
+    node->images.resize(std::min(index, node->images.size()));
+}
+
+bool EditorView::textHidden(const Row &row) const
+{
+    using Look = sdk::LineLook;
+    const QList<Look::Span> &spans{row.look.spans};
+    return std::ranges::all_of(std::views::iota(qsizetype{0}, row.text.size()), [&row, &spans](qsizetype column) {
+        return row.text.at(column).isSpace() || std::ranges::any_of(spans, [column](const Look::Span &span) {
+                   return (span.style & (Look::Hidden | Look::Concealed)) != 0U && column >= span.start &&
+                          column < span.start + span.length;
+               });
+    });
+}
+
+namespace
+{
+
+constexpr qreal imageGap{6.0};
+
+QSizeF imageSize(const sdk::LineLook::Image &image, QSize natural, qreal width)
+{
+    qreal w{static_cast<qreal>(image.width)};
+    qreal h{static_cast<qreal>(image.height)};
+    const qreal ratio{static_cast<qreal>(natural.height()) / static_cast<qreal>(natural.width())};
+    if (w <= 0.0 && h <= 0.0) {
+        w = natural.width();
+        h = natural.height();
+    } else if (w <= 0.0) {
+        w = h / ratio;
+    } else if (h <= 0.0) {
+        h = w * ratio;
+    }
+    return w > width ? QSizeF{width, h * width / w} : QSizeF{w, h};
+}
+
+struct LoadedImage {
+    QImage image;
+    QSize size;
+};
+
+// A file's image, its pixels at most `maxWidth` wide; its size (empty: unreadable).
+LoadedImage readImage(const QString &path, qint32 maxWidth)
+{
+    QImageReader reader{path};
+    reader.setAutoTransform(true);
+    const QSize size{reader.size()};
+    if (size.isValid() && size.width() > maxWidth) {
+        reader.setScaledSize(size.scaled(maxWidth, size.height(), Qt::KeepAspectRatio));
+    }
+    QImage image{reader.read()};
+    if (image.isNull()) {
+        return {.image = {}, .size = QSize{0, 0}};
+    }
+    const QSize natural{size.isValid() ? size : image.size()};
+    return {.image = std::move(image), .size = natural};
+}
+
+} // namespace
+
+qreal EditorView::layoutImages(Row &row, qreal top)
+{
+    const qreal width{wrapWidth()};
+    qreal x{0.0};
+    qreal y{top};
+    qreal lineHeight{0.0};
+    qsizetype lineFirst{0};
+    const bool centered{(row.look.block & sdk::LineLook::Centered) != 0U};
+    // The images of one flowed line, from lineFirst on, centered.
+    const auto center{[&] {
+        if (!centered || lineFirst >= row.images.size()) {
+            return;
+        }
+        const qreal shift{(width - row.images.constLast().rect.right()) / 2.0};
+        for (auto &image : row.images | std::views::drop(lineFirst)) {
+            image.rect.translate(shift, 0.0);
+        }
+    }};
+    for (const sdk::LineLook::Image &image : std::as_const(row.look.images)) {
+        const QSize natural{m_imageSizes.value(image.source)};
+        if (!natural.isValid() || !m_images.contains(image.source)) {
+            requestImage(image.source);
+        }
+        if (!natural.isValid() || natural.isEmpty()) {
+            continue;
+        }
+        const QSizeF size{imageSize(image, natural, width)};
+        if (x > 0.0 && x + size.width() > width) {
+            center();
+            y += lineHeight + imageGap;
+            x = 0.0;
+            lineHeight = 0.0;
+            lineFirst = row.images.size();
+        }
+        row.images.append({.rect = {x, y, size.width(), size.height()}, .source = image.source, .start = image.start});
+        x += size.width() + imageGap;
+        lineHeight = std::max(lineHeight, size.height());
+    }
+    center();
+    return row.images.isEmpty() ? 0.0 : y + lineHeight + imageGap - top;
+}
+
+void EditorView::requestImage(const QString &source)
+{
+    const QSize known{m_imageSizes.value(source)};
+    if (m_loadingImages.contains(source) || m_images.contains(source) || (known.isValid() && known.isEmpty())) {
+        return;
+    }
+    const QString path{QUrl{source}.toLocalFile()};
+    if (path.isEmpty()) {
+        m_imageSizes.insert(source, QSize{0, 0});
+        return;
+    }
+    m_loadingImages.insert(source);
+    const qreal ratio{window() != nullptr ? window()->effectiveDevicePixelRatio() : 2.0};
+    const auto maxWidth{static_cast<qint32>(std::ceil(wrapWidth() * ratio))};
+    QPromise<LoadedImage> promise;
+    QFuture<LoadedImage> future{promise.future()};
+    QThreadPool::globalInstance()->start([promise = std::move(promise), path, maxWidth = qint64{maxWidth}]() mutable {
+        promise.start();
+        promise.addResult(readImage(path, static_cast<qint32>(maxWidth)));
+        promise.finish();
+    });
+    future.then(this, [this, source](const LoadedImage &loaded) { imageLoaded(source, loaded.image, loaded.size); });
+}
+
+void EditorView::imageLoaded(const QString &source, const QImage &image, QSize size)
+{
+    m_loadingImages.remove(source);
+    const bool sized{m_imageSizes.value(source) == size};
+    m_imageSizes.insert(source, size);
+    if (!image.isNull()) {
+        m_images.insert(source, image);
+    }
+    if (!sized) {
+        dropImageRows(source);
+        return;
+    }
+    update();
+}
+
+void EditorView::dropImageRows(const QString &source)
+{
+    const auto dropped{std::ranges::remove_if(m_rows, [&source](const Row &row) {
+        return std::ranges::any_of(row.look.images, [&source](const sdk::LineLook::Image &image) {
+            return source.isEmpty() || image.source == source;
+        });
+    })};
+    if (dropped.empty()) {
+        return;
+    }
+    m_rows.erase(dropped.begin(), dropped.end());
+    lookChanged();
+}
+
 void EditorView::appendTableShapes(const Row &row, QList<Shape> &shapes) const
 {
     using Look = sdk::LineLook;
@@ -3107,7 +3315,7 @@ void EditorView::appendSpanShapes(const Row &row, QList<Shape> &shapes) const
 {
     using Look = sdk::LineLook;
     for (const Look::Span &span : row.look.spans) {
-        if ((span.style & (Look::Code | Look::Highlight | Look::Strikethrough)) == 0U ||
+        if ((span.style & (Look::Code | Look::Key | Look::Highlight | Look::Strikethrough)) == 0U ||
             (span.style & Look::Hidden) != 0U) {
             continue;
         }
@@ -3116,6 +3324,12 @@ void EditorView::appendSpanShapes(const Row &row, QList<Shape> &shapes) const
         const bool band{(span.style & (Look::Code | Look::Highlight)) != 0U};
         const QRgb color{(span.style & Look::Code) != 0U ? m_colors.code : withAlpha(m_colors.match, 0.8)};
         for (const QRectF &rect : std::as_const(rects)) {
+            // A key cap: a frame around a band.
+            if ((span.style & Look::Key) != 0U) {
+                const QRectF cap{rect.adjusted(-3.0, 1.0, 3.0, -1.0)};
+                shapes.append({.rect = cap, .color = withAlpha(m_colors.text, 0.3)});
+                shapes.append({.rect = cap.adjusted(1.0, 1.0, -1.0, -2.0), .color = m_colors.code});
+            }
             if (band) {
                 shapes.append({.rect = rect.adjusted(-2.0, 1.0, 2.0, -1.0), .color = color});
             }
@@ -3242,6 +3456,16 @@ bool EditorView::pressOnLook(const QPointF &point, Qt::KeyboardModifiers modifie
         }
         return false;
     }
+    // An image: the caret to its syntax.
+    const QPointF inRow{x, y - row->top};
+    if (const auto image{std::ranges::find_if(
+            row->images,
+            [&inRow](const ShownImage &candidate) { return candidate.rect.contains(inRow); }
+        )};
+        image != row->images.end()) {
+        moveCaret(lineStart + image->start, Select::Collapse);
+        return true;
+    }
     // A checkbox: ticked or cleared, the caret left where it is.
     const qreal side{m_lineHeight};
     for (const Look::Mark &mark : row->look.marks) {
@@ -3298,6 +3522,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         auto marksLayer{std::make_unique<QSGNode>()};
         auto selectionLayer{std::make_unique<QSGNode>()};
         auto textLayer{std::make_unique<QSGNode>()};
+        auto imagesLayer{std::make_unique<QSGNode>()};
         auto caret{std::unique_ptr<QSGRectangleNode>{window->createRectangleNode()}};
         auto caretLayer{std::make_unique<QSGNode>()};
         auto gutter{std::make_unique<QSGTransformNode>()};
@@ -3317,6 +3542,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         created->shapes = shapes.get();
         created->selectionLayer = selectionLayer.get();
         created->textLayer = textLayer.get();
+        created->imagesLayer = imagesLayer.get();
         created->caret = caret.get();
         created->caretLayer = caretLayer.get();
         created->gutter = gutter.get();
@@ -3326,6 +3552,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         content->appendChildNode(invisibles.release());
         content->appendChildNode(guides.release());
         content->appendChildNode(scopeGuides.release());
+        content->appendChildNode(imagesLayer.release());
         content->appendChildNode(textLayer.release());
         content->appendChildNode(squiggles.release());
         content->appendChildNode(caretLayer.release());
@@ -3379,6 +3606,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
     }
     removeText(node->textLayer, node->rows);
     node->rows = std::move(rows);
+    placeImages(window, node);
 
     const qsizetype cursorLine{buffer().lineAt(m_cursor)};
     const QColor numberColor{lineNumberColor()};
@@ -3450,6 +3678,10 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
 void EditorView::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
 {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
+    if (!qFuzzyCompare(newGeometry.width(), oldGeometry.width()) && !m_imageSizes.isEmpty()) {
+        // Images are as wide as the view at most.
+        dropImageRows({});
+    }
     if (newGeometry.size() != oldGeometry.size()) {
         polish();
     }

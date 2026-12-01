@@ -32,6 +32,8 @@ struct LineLook {
     static constexpr quint32 Faint{1U << 11U};
     static constexpr quint32 Superscript{1U << 12U};
     static constexpr quint32 Subscript{1U << 13U};
+    // A key cap (<kbd>): framed.
+    static constexpr quint32 Key{1U << 14U};
 
     // The line as a whole (`block`).
     // In a code block, on its band; the highlighting kept.
@@ -43,6 +45,8 @@ struct LineLook {
     static constexpr quint32 TableTop{1U << 3U};
     // The row of a table's header: the line under it stronger.
     static constexpr quint32 TableHeader{1U << 4U};
+    // Its images centered (HTML's align="center").
+    static constexpr quint32 Centered{1U << 5U};
 
     struct Span {
         qint32 start{0};
@@ -86,17 +90,31 @@ struct LineLook {
         friend bool operator==(const Target &, const Target &) = default;
     };
 
+    // An image shown under the line's text (in its place when none of it
+    // shows); a click on it puts the caret at `start`.
+    struct Image {
+        // A file:// URL (no other is shown).
+        QString source;
+        qint32 start{0};
+        qint32 length{0};
+        // Its size in points; 0: from the image (the other one's ratio kept), at most the view's width.
+        qint32 width{0};
+        qint32 height{0};
+        friend bool operator==(const Image &, const Image &) = default;
+    };
+
     QList<Span> spans;
     QList<Mark> marks;
     QList<Pad> pads;
     QList<Target> targets;
+    QList<Image> images;
     quint32 block{0};
     // 1–6: a heading's level, larger; 0: none.
     qint32 heading{0};
 
     [[nodiscard]] bool isEmpty() const noexcept
     {
-        return spans.isEmpty() && marks.isEmpty() && pads.isEmpty() && block == 0U && heading == 0;
+        return spans.isEmpty() && marks.isEmpty() && pads.isEmpty() && images.isEmpty() && block == 0U && heading == 0;
     }
     friend bool operator==(const LineLook &, const LineLook &) = default;
 };

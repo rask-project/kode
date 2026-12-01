@@ -639,7 +639,11 @@ Guidance for AI agents working in this repository.
     wrapping); lines with a caret show their text, syntax faint. Shapes
     (code and highlight bands, strikeouts — Qt Quick leaves a layout's out —,
     rules, table lines, bullets, checkboxes, quote bars) in one
-    vertex-colored node; super- and subscripts in layouts of their own,
+    vertex-colored node (key caps too); images under a row's text (in its
+    place when none of it shows), flowed and at most the view's width, read
+    on a worker (`QImageReader`, scaled to the view), their pixels kept while
+    in view (`QSGImageNode`s), a click puts the caret on their syntax;
+    super- and subscripts in layouts of their own,
     raised and lowered (glyph runs ignore vertical alignment). A click on a
     checkbox puts its replacement; ⌘click on a target emits `linkActivated`
     (`EditorPane.openLink()`, `OpenDocuments::linkedFile()`).

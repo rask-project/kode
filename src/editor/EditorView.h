@@ -11,9 +11,12 @@
 #include <QColor>
 #include <QElapsedTimer>
 #include <QFont>
+#include <QHash>
+#include <QImage>
 #include <QPointer>
 #include <QQuickItem>
 #include <QRectF>
+#include <QSet>
 #include <QString>
 #include <QTextLayout>
 #include <QTimer>
@@ -387,6 +390,13 @@ private:
     // `variant` and highlighting state), not their line number: an edit
     // above a line moves it but keeps its layout, and its scene graph node
     // (matched by `id`).
+    // A presented image, laid out with its row (relative to its top).
+    struct ShownImage {
+        QRectF rect;
+        QString source;
+        // Where a click on it puts the caret, in its line.
+        qint64 start{0};
+    };
     struct Row {
         quint64 id{0};
         qsizetype line{-1};
@@ -403,6 +413,7 @@ private:
         KSyntaxHighlighting::State state;
         // The language server's tokens it was laid out with.
         QList<TextDocument::SemanticToken> semantic;
+        QList<ShownImage> images;
         qreal width{0.0};
         // Its top, relative to m_baseLine's (rows above it may wrap).
         qreal top{0.0};
@@ -557,6 +568,15 @@ private:
     [[nodiscard]] const Row *laidOutRow(qsizetype line) const;
     void layoutShapes();
     void appendLookShapes(const Row &row, QList<Shape> &shapes) const;
+    // The look's images under the row's text from `top` (flowed, at most the
+    // view's width); their height. Those of unknown size are asked for.
+    qreal layoutImages(Row &row, qreal top);
+    [[nodiscard]] bool textHidden(const Row &row) const;
+    void placeImages(QQuickWindow *window, EditorNode *node) const;
+    void requestImage(const QString &source);
+    void imageLoaded(const QString &source, const QImage &image, QSize size);
+    // Rows showing `source` laid out again (its size is known now, or the width changed).
+    void dropImageRows(const QString &source);
     void appendTableShapes(const Row &row, QList<Shape> &shapes) const;
     void appendSpanShapes(const Row &row, QList<Shape> &shapes) const;
     void appendMarkShapes(const Row &row, QList<Shape> &shapes) const;
@@ -784,6 +804,11 @@ private:
     QList<FoldMark> m_foldMarks;
     QList<Placeholder> m_placeholders;
     QList<Shape> m_shapes;
+    // Presented images: the pixels of those in view (scaled to the view),
+    // every size met (an empty one: unreadable), those being read.
+    QHash<QString, QImage> m_images;
+    QHash<QString, QSize> m_imageSizes;
+    QSet<QString> m_loadingImages;
     QRectF m_caretRect;
     QString m_preedit;
     QString m_syntaxTheme;
