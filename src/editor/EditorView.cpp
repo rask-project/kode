@@ -2263,14 +2263,7 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
         layoutScripts(row, formats);
     }
     row.layout = layoutText(text, composing ? m_cursor - buffer().lineStart(line) : -1, formats, row.span);
-    row.rows = row.layout->lineCount() * row.span;
-    if (!row.look.images.isEmpty()) {
-        // Under its text, or in its place when none of it shows.
-        const bool inPlace{!raw && textHidden(row)};
-        const qreal top{inPlace ? 0.0 : static_cast<qreal>(row.rows) * m_lineHeight};
-        const auto imageRows{static_cast<qsizetype>(std::ceil(layoutImages(row, top) / m_lineHeight))};
-        row.rows = inPlace ? std::max(qsizetype{1}, imageRows) : row.rows + imageRows;
-    }
+    measureRows(row, raw);
     row.width = row.layout->lineAt(0).naturalTextWidth();
     m_widestLine = std::max(m_widestLine, row.width);
     return row;
@@ -3131,6 +3124,21 @@ void EditorView::placeImages(QQuickWindow *window, EditorNode *node) const
     node->images.resize(std::min(index, node->images.size()));
 }
 
+void EditorView::measureRows(Row &row, bool raw)
+{
+    row.rows = row.layout->lineCount() * row.span;
+    if (!row.look.images.isEmpty()) {
+        // Under its text, or in its place when none of it shows.
+        const bool inPlace{!raw && textHidden(row)};
+        const qreal top{inPlace ? 0.0 : static_cast<qreal>(row.rows) * m_lineHeight};
+        const auto imageRows{static_cast<qsizetype>(std::ceil(layoutImages(row, top) / m_lineHeight))};
+        row.rows = inPlace ? std::max(qsizetype{1}, imageRows) : row.rows + imageRows;
+    }
+    if (!raw && (row.look.block & sdk::LineLook::Collapsed) != 0U) {
+        row.rows = 0;
+    }
+}
+
 bool EditorView::textHidden(const Row &row) const
 {
     using Look = sdk::LineLook;
@@ -3327,7 +3335,10 @@ void EditorView::appendSpanShapes(const Row &row, QList<Shape> &shapes) const
         QList<QRectF> rects;
         appendRangeRects(rects, row, span.start, span.start + span.length);
         const bool band{(span.style & (Look::Code | Look::Highlight)) != 0U};
-        const QRgb color{(span.style & Look::Code) != 0U ? m_colors.code : withAlpha(m_colors.match, 0.8)};
+        // Inline code: deeper than a code block's band, which it may sit on.
+        const QRgb color{
+            (span.style & Look::Code) != 0U ? withAlpha(m_colors.text, 0.14) : withAlpha(m_colors.match, 0.8)
+        };
         for (const QRectF &rect : std::as_const(rects)) {
             // A key cap: a frame around a band.
             if ((span.style & Look::Key) != 0U) {
@@ -3595,7 +3606,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
 
     const QColor text{textColor()};
     QHash<quint64, Shown> rows;
-    for (const Row &row : m_rows) {
+    for (const Row &row : m_rows | std::views::filter([](const Row &shown) { return shown.rows > 0; })) {
         placeText(window, node->textLayer, node->rows, rows, row.id, row.layout.get(), text, {0.0, row.top});
         // About where QTextLine::draw() puts them: half the smaller font's height up, a sixth down.
         if (row.raised != nullptr) {
@@ -3633,6 +3644,9 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
     // Numbers and rows are laid out in step: a number sits at its row's top.
     for (std::size_t index{0}; index < m_numbers.size(); ++index) {
         const Number &number{m_numbers.at(index)};
+        if (m_rows.at(index).rows == 0) {
+            continue;
+        }
         const qreal y{m_rows.at(index).top};
         const QColor color{number.line == cursorLine ? text : numberColor};
         placeText(

@@ -47,6 +47,8 @@ struct LineLook {
     static constexpr quint32 TableHeader{1U << 4U};
     // Its images centered (HTML's align="center").
     static constexpr quint32 Centered{1U << 5U};
+    // No room unless the caret is on it (a table's delimiter row).
+    static constexpr quint32 Collapsed{1U << 6U};
 
     struct Span {
         qint32 start{0};

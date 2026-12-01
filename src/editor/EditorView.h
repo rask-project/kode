@@ -571,6 +571,8 @@ private:
     // The look's images under the row's text from `top` (flowed, at most the
     // view's width); their height. Those of unknown size are asked for.
     qreal layoutImages(Row &row, qreal top);
+    // Its rows: its text's, its images', none when collapsed.
+    void measureRows(Row &row, bool raw);
     [[nodiscard]] bool textHidden(const Row &row) const;
     void placeImages(QQuickWindow *window, EditorNode *node) const;
     void requestImage(const QString &source);
