@@ -30,7 +30,7 @@ Guidance for AI agents working in this repository.
 - `external/rask` — the shared `Rask.*` modules, a git submodule
   (`git submodule update --init`). Kode uses `Rask.Window` (`NativeWindow`),
   `Rask.Platform` (`Appearance`, `SystemColors`), `Rask.Controls`
-  (`SearchBar`, `FilledTextField` for ⌘L's field, `HelpTag` for tooltips, `SegmentedControl` for Apply Fixes' scope, `Sheet` for the dialogs, `OverlayScrollBar` for the editor's
+  (`BarButton` for the bars' buttons, `SearchBar`, `FilledTextField` for ⌘L's field, `HelpTag` for tooltips, `SegmentedControl` for Apply Fixes' scope, `Sheet` for the dialogs, `OverlayScrollBar` for the editor's
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
   (`Alert`, `TextPrompt` for ssh's prompts, `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
@@ -90,8 +90,8 @@ Guidance for AI agents working in this repository.
   once the document has loaded), several in a native menu. Icons are SF
   Symbols by name (`icon.name`, `IconImage`): Qt asks
   the system for them, nothing is drawn or bundled.
-- `BarButton.qml` — the flat SF Symbol button of the bars in the title bar.
-  `TitleBarButtons.qml` (singleton) counts those under the pointer; the
+- `TitleBarButton.qml` — the bars' buttons: `Rask.Controls`' `BarButton`
+  (flat, an SF Symbol), counted. `TitleBarButtons.qml` (singleton) counts those under the pointer; the
   window is dragged by its title bar only when none (`NativeWindow.movable`
   bound to it): set per button, leaving one could come after entering the
   next and leave the window draggable over a button, eating its clicks.

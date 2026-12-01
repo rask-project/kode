@@ -366,7 +366,7 @@ Item {
             }
         }
 
-        BarButton {
+        TitleBarButton {
             id: backButton
 
             anchors.left: parent.left
@@ -379,7 +379,7 @@ Item {
             onClicked: pane.goBack()
         }
 
-        BarButton {
+        TitleBarButton {
             id: forwardButton
 
             anchors.left: backButton.right
@@ -392,7 +392,7 @@ Item {
         }
 
         // A pop-up button: the document's icon and name, the menu's arrows at its end.
-        BarButton {
+        TitleBarButton {
             id: documentButton
 
             // Room left by the other buttons.
@@ -479,7 +479,7 @@ Item {
             }
         }
 
-        BarButton {
+        TitleBarButton {
             id: closeButton
 
             visible: pane.document !== null
@@ -502,19 +502,19 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            BarButton {
+            TitleBarButton {
                 icon.name: "square.split.2x1"
                 Accessible.name: qsTr("Split side by side")
                 toolTip: qsTr("Split Side by Side")
                 onClicked: pane.splitRequested(Qt.Horizontal)
             }
-            BarButton {
+            TitleBarButton {
                 icon.name: "square.split.1x2"
                 Accessible.name: qsTr("Split top and bottom")
                 toolTip: qsTr("Split Top and Bottom")
                 onClicked: pane.splitRequested(Qt.Vertical)
             }
-            BarButton {
+            TitleBarButton {
                 visible: pane.removable
                 icon.name: "rectangle.split.2x1.slash"
                 Accessible.name: qsTr("Remove split")

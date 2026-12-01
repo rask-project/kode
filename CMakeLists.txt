@@ -102,7 +102,7 @@ qt_add_qml_module(kode
         DocumentSwitcher.qml
         FindFile.qml
         EditorPane.qml
-        BarButton.qml
+        TitleBarButton.qml
         EditorWindow.qml
         GoToLine.qml
         Main.qml

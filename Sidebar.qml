@@ -478,7 +478,7 @@ Item {
 
             // SF Symbols are fitted to the icon's box: a wide one gets a larger
             // box so that every symbol looks the same size.
-            BarButton {
+            TitleBarButton {
                 icon.name: "arrow.up"
                 icon.width: 14
                 icon.height: 14
@@ -490,7 +490,7 @@ Item {
                         sidebar.folderChosen(fileTree.parentFolder);
                 }
             }
-            BarButton {
+            TitleBarButton {
                 id: filterButton
 
                 icon.name: "line.3.horizontal.decrease"
@@ -500,7 +500,7 @@ Item {
                 toolTip: qsTr("Filter")
                 onClicked: filterMenu.popup(filterButton, 0, filterButton.height)
             }
-            BarButton {
+            TitleBarButton {
                 icon.name: "magnifyingglass"
                 icon.width: 15
                 icon.height: 15
@@ -508,7 +508,7 @@ Item {
                 toolTip: qsTr("Find File (⌘K)")
                 onClicked: sidebar.findFileRequested()
             }
-            BarButton {
+            TitleBarButton {
                 icon.name: "link"
                 icon.width: 15
                 icon.height: 15

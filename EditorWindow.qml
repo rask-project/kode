@@ -1623,7 +1623,7 @@ ApplicationWindow {
     }
 
     // After the window buttons, as Xcode's: it stays there with the sidebar hidden.
-    BarButton {
+    TitleBarButton {
         id: sidebarButton
 
         x: 8 + (root.visibility === Window.FullScreen ? 0 : windowStyle.leadingInset)
@@ -1636,7 +1636,7 @@ ApplicationWindow {
 
     // At the title bar's right, as Xcode's inspectors' button: it stays there with the panel hidden.
     // With the panel at the bottom, its pages' buttons in the status bar do this.
-    BarButton {
+    TitleBarButton {
         id: panelButton
 
         visible: !root.panelAtBottom
