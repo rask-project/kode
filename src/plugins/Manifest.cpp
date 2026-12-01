@@ -122,8 +122,36 @@ std::expected<void, QString> checkIdentity(const Manifest &manifest, qint32 sdkM
     return {};
 }
 
+std::expected<QList<ComponentFor>, QString> readComponents(const QJsonArray &array, const QString &kind)
+{
+    static const QRegularExpression name{u"^[A-Z][A-Za-z0-9]*$"_s};
+    QList<ComponentFor> components;
+    for (const auto &value : array) {
+        const QJsonObject object{value.toObject()};
+        ComponentFor component{
+            .syntaxes = strings(object.value(u"syntaxes"_s)),
+            .component = object.value(u"component"_s).toString()
+        };
+        if (component.syntaxes.isEmpty() || !name.match(component.component).hasMatch()) {
+            return std::unexpected{tr("Each of its %1 needs syntaxes and a component.").arg(kind)};
+        }
+        components.emplace_back(std::move(component));
+    }
+    return components;
+}
+
 std::expected<void, QString> readContributions(Manifest &manifest, const QJsonObject &contributes)
 {
+    auto toolbars{readComponents(contributes.value(u"toolbars"_s).toArray(), u"toolbars"_s)};
+    if (!toolbars) {
+        return std::unexpected{toolbars.error()};
+    }
+    manifest.toolbars = std::move(*toolbars);
+    auto presenters{readComponents(contributes.value(u"presenters"_s).toArray(), u"presenters"_s)};
+    if (!presenters) {
+        return std::unexpected{presenters.error()};
+    }
+    manifest.presenters = std::move(*presenters);
     for (const auto &value : contributes.value(u"commands"_s).toArray()) {
         auto command{readCommand(value.toObject(), manifest.id + u'.')};
         if (!command) {
@@ -172,6 +200,8 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .folderContains = strings(activation.value(u"folderContains"_s)),
         .commands = {},
         .settings = {},
+        .toolbars = {},
+        .presenters = {},
         .sdkMajor = sdk.size() == 2 ? sdk.at(0).toInt() : 0,
         .sdkMinor = sdk.size() == 2 ? sdk.at(1).toInt() : 0,
     };
@@ -182,6 +212,14 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         return std::unexpected{contributions.error()};
     }
     return manifest;
+}
+
+QString componentFor(const QList<ComponentFor> &list, const QString &syntax)
+{
+    const auto found{std::ranges::find_if(list, [&syntax](const ComponentFor &component) {
+        return component.syntaxes.contains(syntax);
+    })};
+    return found != list.end() ? found->component : QString{};
 }
 
 bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme)

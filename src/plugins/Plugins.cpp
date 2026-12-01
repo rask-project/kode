@@ -1,8 +1,10 @@
 #include "Plugins.h"
 
 #include "PluginHost.h"
+#include "PluginViews.h"
 
 #include <Kode/Sdk/Plugin.h>
+#include <Kode/Sdk/Presenter.h>
 
 #include <QDir>
 #include <QFile>
@@ -339,6 +341,89 @@ bool Plugins::activate(const QString &id)
         rebuildCommands();
     }
     return entry->has(Entry::Active);
+}
+
+QQmlComponent *Plugins::component(Entry &entry, const QString &name)
+{
+    if (!activate(entry.manifest.id) || m_engine == nullptr) {
+        return nullptr;
+    }
+    const QString key{entry.manifest.id + u'/' + name};
+    if (QQmlComponent *const made{m_components.value(key)}; made != nullptr) {
+        return made;
+    }
+    auto component{std::make_unique<QQmlComponent>(m_engine, this)};
+    component->loadFromModule(entry.manifest.module, name);
+    if (!component->isReady()) {
+        entry.error = component->errorString().trimmed();
+        changed(entry.manifest.id);
+        return nullptr;
+    }
+    QJSEngine::setObjectOwnership(component.get(), QJSEngine::CppOwnership);
+    m_components.insert(key, component.get());
+    return component.release();
+}
+
+std::pair<Plugins::Entry *, QString>
+Plugins::componentFor(QList<plugins::ComponentFor> plugins::Manifest::*list, const QString &syntax)
+{
+    if (safeMode() || syntax.isEmpty()) {
+        return {nullptr, {}};
+    }
+    for (Entry &entry : m_plugins) {
+        if (!entry.usable()) {
+            continue;
+        }
+        if (QString name{plugins::componentFor(entry.manifest.*list, syntax)}; !name.isEmpty()) {
+            return {&entry, std::move(name)};
+        }
+    }
+    return {nullptr, {}};
+}
+
+QQmlComponent *Plugins::toolbarFor(const QString &syntax)
+{
+    const auto [entry, name]{componentFor(&plugins::Manifest::toolbars, syntax)};
+    return entry != nullptr ? component(*entry, name) : nullptr;
+}
+
+LinePresenter *Plugins::presenterFor(Document *document, const QString &syntax)
+{
+    if (document == nullptr) {
+        return nullptr;
+    }
+    const auto [entry, name]{componentFor(&plugins::Manifest::presenters, syntax)};
+    const QString key{entry != nullptr ? entry->manifest.id + u'/' + name : QString{}};
+    PluginPresenter *const existing{m_presenters.value(document)};
+    if (existing != nullptr && existing->key() == key) {
+        return existing;
+    }
+    if (existing != nullptr) {
+        existing->deleteLater();
+        m_presenters.remove(document);
+    }
+    QQmlComponent *const made{entry != nullptr ? component(*entry, name) : nullptr};
+    if (made == nullptr) {
+        return nullptr;
+    }
+    std::unique_ptr<QObject> object{made->create()};
+    auto *const presenter{qobject_cast<sdk::Presenter *>(object.get())};
+    if (presenter == nullptr) {
+        entry->error = made->isError() ? made->errorString().trimmed() : tr("Its %1 is not a Presenter.").arg(name);
+        changed(entry->manifest.id);
+        return nullptr;
+    }
+    presenter->setDocument(m_host->refFor(document));
+    // The adapter's child from here on.
+    auto adapter{std::make_unique<PluginPresenter>(key, *presenter, this)};
+    QObject const *const child{object.release()};
+    Q_ASSERT(child->parent() == adapter.get());
+    QJSEngine::setObjectOwnership(adapter.get(), QJSEngine::CppOwnership);
+    QJSEngine::setObjectOwnership(presenter, QJSEngine::CppOwnership);
+    connect(document, &QObject::destroyed, adapter.get(), &QObject::deleteLater);
+    connect(document, &QObject::destroyed, this, [this, document] { m_presenters.remove(document); });
+    m_presenters.insert(document, adapter.get());
+    return adapter.release();
 }
 
 bool Plugins::isActive(const QString &id) const

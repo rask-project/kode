@@ -1,5 +1,7 @@
 #include "PluginHost.h"
 
+#include <Kode/Sdk/Workspace.h>
+
 #include "Document.h"
 #include "OpenDocuments.h"
 #include "Plugins.h"
@@ -168,6 +170,18 @@ void PluginHost::setActiveFolder(const QUrl &folder)
     }
     m_folder = folder;
     emit activeFolderChanged();
+}
+
+sdk::DocumentRef *PluginHost::refFor(const Document *document)
+{
+    if (document == nullptr) {
+        return nullptr;
+    }
+    if (!m_ids.contains(document)) {
+        sync();
+    }
+    const sdk::Workspace *const workspace{sdk::Workspace::shared()};
+    return workspace != nullptr ? workspace->documentWithId(idOf(document)) : nullptr;
 }
 
 void PluginHost::sync()

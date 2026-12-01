@@ -34,8 +34,10 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <numbers>
 #include <ranges>
 #include <span>
 
@@ -122,6 +124,7 @@ public:
     QSGGeometryNode *guides{nullptr};
     QSGGeometryNode *scopeGuides{nullptr};
     QSGGeometryNode *squiggles{nullptr};
+    QSGGeometryNode *shapes{nullptr};
     QSGNode *selectionLayer{nullptr};
     QSGNode *textLayer{nullptr};
     QSGRectangleNode *caret{nullptr};
@@ -141,6 +144,88 @@ public:
 
 namespace
 {
+
+using Vertices = QList<QSGGeometry::ColoredPoint2D>;
+
+QSGGeometry::ColoredPoint2D coloredPoint(QPointF point, QRgb color)
+{
+    // Premultiplied, as the vertex color material takes them.
+    const qint32 alpha{qAlpha(color)};
+    QSGGeometry::ColoredPoint2D colored{};
+    colored.set(
+        static_cast<float>(point.x()),
+        static_cast<float>(point.y()),
+        static_cast<uchar>(qRed(color) * alpha / 255),
+        static_cast<uchar>(qGreen(color) * alpha / 255),
+        static_cast<uchar>(qBlue(color) * alpha / 255),
+        static_cast<uchar>(alpha)
+    );
+    return colored;
+}
+
+void appendQuad(Vertices &vertices, const std::array<QPointF, 4> &corners, QRgb color)
+{
+    for (const std::size_t index : {0U, 1U, 2U, 0U, 2U, 3U}) {
+        vertices.emplace_back(coloredPoint(corners.at(index), color));
+    }
+}
+
+void appendRect(Vertices &vertices, const QRectF &rect, QRgb color)
+{
+    appendQuad(vertices, {rect.topLeft(), rect.topRight(), rect.bottomRight(), rect.bottomLeft()}, color);
+}
+
+// A line `width` wide from `from` to `to`.
+void appendSegment(Vertices &vertices, QPointF from, QPointF to, qreal width, QRgb color)
+{
+    const QPointF along{to - from};
+    const qreal length{std::hypot(along.x(), along.y())};
+    if (length <= 0.0) {
+        return;
+    }
+    const QPointF across{-along.y() / length * width / 2.0, along.x() / length * width / 2.0};
+    appendQuad(vertices, {from + across, to + across, to - across, from - across}, color);
+}
+
+constexpr qint32 circleSegments{20};
+
+QPointF onCircle(QPointF center, qreal radius, qint32 segment)
+{
+    const qreal angle{2.0 * std::numbers::pi * static_cast<qreal>(segment) / circleSegments};
+    return center + QPointF{std::cos(angle) * radius, std::sin(angle) * radius};
+}
+
+// A disc, or a ring (`inner` > 0).
+void appendCircle(Vertices &vertices, QPointF center, qreal radius, qreal inner, QRgb color)
+{
+    for (qint32 segment{0}; segment < circleSegments; ++segment) {
+        const QPointF outerFrom{onCircle(center, radius, segment)};
+        const QPointF outerTo{onCircle(center, radius, segment + 1)};
+        if (inner <= 0.0) {
+            vertices.emplace_back(coloredPoint(center, color));
+            vertices.emplace_back(coloredPoint(outerFrom, color));
+            vertices.emplace_back(coloredPoint(outerTo, color));
+            continue;
+        }
+        appendQuad(
+            vertices,
+            {outerFrom, outerTo, onCircle(center, inner, segment + 1), onCircle(center, inner, segment)},
+            color
+        );
+    }
+}
+
+QRgb withAlpha(QRgb color, qreal alpha)
+{
+    return qRgba(qRed(color), qGreen(color), qBlue(color), static_cast<qint32>(std::round(qAlpha(color) * alpha)));
+}
+
+// The columns a row holds when estimating rows: lines only wrap with `wrap`.
+qsizetype wrapColumns(qreal wrapWidth, qreal charWidth, bool wrap)
+{
+    constexpr qsizetype unwrapped{1'073'741'824};
+    return wrap ? static_cast<qsizetype>(std::floor(wrapWidth / charWidth)) : unwrapped;
+}
 
 std::unique_ptr<QSGClipNode> makeClip()
 {
@@ -412,8 +497,8 @@ void EditorView::attach(TextDocument *document)
 
 void EditorView::startOver(const TextDocument::Place &place)
 {
-    if (wrap()) {
-        m_wrapIndex.reset(buffer(), static_cast<qsizetype>(std::floor(m_wrapWidth / m_charWidth)));
+    if (indexed()) {
+        m_wrapIndex.reset(buffer(), wrapColumns(m_wrapWidth, m_charWidth, wrap()));
     }
     m_cursor = std::clamp(place.caret.cursor, qsizetype{0}, buffer().length());
     m_anchor = std::clamp(place.caret.anchor, qsizetype{0}, buffer().length());
@@ -456,7 +541,7 @@ void EditorView::documentReplaced(qsizetype position, const QString &removed, co
     const qsizetype line{buffer().lineAt(position)};
     const qsizetype removedLines{removed.count(QLatin1Char('\n'))};
     const qsizetype insertedLines{inserted.count(QLatin1Char('\n'))};
-    if (wrap()) {
+    if (indexed()) {
         m_wrapIndex.linesReplaced(buffer(), line, removedLines, insertedLines);
     }
     m_folds.linesReplaced(line, removedLines, insertedLines);
@@ -511,14 +596,60 @@ void EditorView::setSyntaxTheme(const QString &name)
     emit syntaxThemeChanged();
 }
 
+void EditorView::setPresenter(LinePresenter *presenter)
+{
+    if (m_presenter == presenter) {
+        return;
+    }
+    if (m_presenter != nullptr) {
+        disconnect(m_presenter, nullptr, this, nullptr);
+    }
+    m_presenter = presenter;
+    if (presenter != nullptr) {
+        connect(presenter, &LinePresenter::changed, this, &EditorView::lookChanged);
+        connect(presenter, &QObject::destroyed, this, [this] { setPresenter(nullptr); });
+    }
+    lookChanged();
+    emit presenterChanged();
+}
+
+void EditorView::setPresenting(bool presenting)
+{
+    if (this->presenting() == presenting) {
+        return;
+    }
+    m_flags = presenting ? (m_flags | Presenting) : (m_flags & ~Presenting);
+    lookChanged();
+    emit presenterChanged();
+}
+
+void EditorView::lookChanged()
+{
+    // Rows are counted otherwise (headings take two): from the line at the top.
+    resetWrap(topLine());
+}
+
+void EditorView::setAccentColor(const QColor &color)
+{
+    setColor(m_colors.accent, color);
+    // Links take theirs with their layout.
+    m_rows.clear();
+    polish();
+}
+
+void EditorView::setCodeColor(const QColor &color)
+{
+    setColor(m_colors.code, color);
+}
+
 void EditorView::setColor(QRgb &field, const QColor &color)
 {
     if (field == color.rgba()) {
         return;
     }
     field = color.rgba();
-    // The invisibles, guides and underlines take their color with their geometry.
-    m_flags |= InvisiblesChanged | GuidesChanged | DiagnosticsChanged;
+    // The invisibles, guides, underlines and a look's shapes take their color with their geometry.
+    m_flags |= InvisiblesChanged | GuidesChanged | DiagnosticsChanged | ShapesChanged;
     emit colorsChanged();
     update();
 }
@@ -616,12 +747,12 @@ qreal EditorView::textLeft() const
 
 qsizetype EditorView::unfoldedRow(qsizetype line) const
 {
-    return wrap() ? m_wrapIndex.rowOf(line) : line;
+    return indexed() ? m_wrapIndex.rowOf(line) : line;
 }
 
 qsizetype EditorView::unfoldedLine(qsizetype row) const
 {
-    return wrap() ? m_wrapIndex.lineAt(row) : std::clamp(row, qsizetype{0}, buffer().lineCount() - 1);
+    return indexed() ? m_wrapIndex.lineAt(row) : std::clamp(row, qsizetype{0}, buffer().lineCount() - 1);
 }
 
 qsizetype EditorView::rowOfLine(qsizetype line) const
@@ -646,7 +777,7 @@ qsizetype EditorView::lineAtRow(qsizetype row) const
 
 qsizetype EditorView::totalRows() const
 {
-    const qsizetype rows{wrap() ? m_wrapIndex.totalRows() : buffer().lineCount()};
+    const qsizetype rows{indexed() ? m_wrapIndex.totalRows() : buffer().lineCount()};
     if (m_folds.isEmpty()) {
         return rows;
     }
@@ -680,8 +811,8 @@ void EditorView::resetWrap(qsizetype anchorLine)
 {
     m_wrapWidth = wrapWidth();
     m_rows.clear();
-    if (wrap()) {
-        m_wrapIndex.reset(buffer(), static_cast<qsizetype>(std::floor(m_wrapWidth / m_charWidth)));
+    if (indexed()) {
+        m_wrapIndex.reset(buffer(), wrapColumns(m_wrapWidth, m_charWidth, wrap()));
     }
     emit contentSizeChanged();
     emit cursorChanged();
@@ -725,8 +856,19 @@ void EditorView::setShowInvisibles(bool show)
 
 const QTextLayout *EditorView::laidOut(qsizetype line) const
 {
+    const Row *const row{laidOutRow(line)};
+    return row != nullptr ? row->layout.get() : nullptr;
+}
+
+const EditorView::Row *EditorView::laidOutRow(qsizetype line) const
+{
     const auto row{std::ranges::find_if(m_rows, [line](const Row &candidate) { return candidate.line == line; })};
-    return row != m_rows.end() ? row->layout.get() : nullptr;
+    return row != m_rows.end() ? &*row : nullptr;
+}
+
+qreal EditorView::visualTop(const QTextLine &textLine) const
+{
+    return std::floor((textLine.y() / m_lineHeight) + 0.001) * m_lineHeight;
 }
 
 QRectF EditorView::positionRect(qsizetype position) const
@@ -737,15 +879,19 @@ QRectF EditorView::positionRect(qsizetype position) const
         column += m_preeditCursor;
     }
     std::unique_ptr<QTextLayout> owned;
-    const QTextLayout *layout{laidOut(line)};
+    const Row *const laid{laidOutRow(line)};
+    const QTextLayout *layout{laid != nullptr ? laid->layout.get() : nullptr};
     if (layout == nullptr) {
         owned = layoutLine(line);
         layout = owned.get();
     }
+    const qreal span{laid != nullptr ? static_cast<qreal>(laid->span) : 1.0};
     const QTextLine textLine{layout->lineForTextPosition(static_cast<int>(column))};
-    const qsizetype row{rowOfLine(line) + (textLine.isValid() ? textLine.lineNumber() : 0)};
+    const qreal top{
+        (static_cast<qreal>(rowOfLine(line)) * m_lineHeight) + (textLine.isValid() ? visualTop(textLine) : 0.0)
+    };
     const qreal x{textLine.isValid() ? textLine.cursorToX(static_cast<int>(column)) : 0.0};
-    return {textLeft() + x, topPadding + (static_cast<qreal>(row) * m_lineHeight), caretWidth, m_lineHeight};
+    return {textLeft() + x, topPadding + top, caretWidth, span * m_lineHeight};
 }
 
 qsizetype EditorView::positionAtRow(qsizetype row, qreal x) const
@@ -753,12 +899,16 @@ qsizetype EditorView::positionAtRow(qsizetype row, qreal x) const
     row = std::clamp(row, qsizetype{0}, totalRows() - 1);
     const qsizetype line{lineAtRow(row)};
     std::unique_ptr<QTextLayout> owned;
-    const QTextLayout *layout{laidOut(line)};
+    const Row *const laid{laidOutRow(line)};
+    const QTextLayout *layout{laid != nullptr ? laid->layout.get() : nullptr};
     if (layout == nullptr) {
         owned = layoutLine(line);
         layout = owned.get();
     }
-    const qsizetype visualLine{std::clamp(row - rowOfLine(line), qsizetype{0}, qsizetype{layout->lineCount()} - 1)};
+    const qsizetype span{laid != nullptr ? laid->span : 1};
+    const qsizetype visualLine{
+        std::clamp((row - rowOfLine(line)) / span, qsizetype{0}, qsizetype{layout->lineCount()} - 1)
+    };
     const QTextLine textLine{layout->lineAt(static_cast<int>(visualLine))};
     qsizetype column{textLine.xToCursor(x, QTextLine::CursorBetweenCharacters)};
     // The end of a wrapped row is the start of the next one: stay on this one.
@@ -1945,9 +2095,12 @@ std::unique_ptr<QTextLayout> EditorView::layoutLine(qsizetype line) const
     return layoutText(displayText(line), composing ? m_cursor - buffer().lineStart(line) : -1);
 }
 
-std::unique_ptr<QTextLayout>
-EditorView::layoutText(const QString &text, qsizetype preeditColumn, const QList<QTextLayout::FormatRange> &formats)
-    const
+std::unique_ptr<QTextLayout> EditorView::layoutText(
+    const QString &text,
+    qsizetype preeditColumn,
+    const QList<QTextLayout::FormatRange> &formats,
+    qsizetype span
+) const
 {
     auto layout{std::make_unique<QTextLayout>(text, m_font)};
     QTextOption option;
@@ -1971,13 +2124,16 @@ EditorView::layoutText(const QString &text, qsizetype preeditColumn, const QList
     }
     layout->setCacheEnabled(true);
     layout->beginLayout();
-    // Every visual line one line height below the last.
+    // Every visual line `span` line heights below the last (a large heading
+    // takes two), in the middle of them.
     const qreal lineWidth{wrap() ? m_wrapWidth : noWrapWidth};
+    const qreal step{static_cast<qreal>(span) * m_lineHeight};
     qreal y{0.0};
     for (QTextLine textLine{layout->createLine()}; textLine.isValid(); textLine = layout->createLine()) {
         textLine.setLineWidth(lineWidth);
-        textLine.setPosition({0.0, y});
-        y += m_lineHeight;
+        const qreal inset{span > 1 ? std::floor((step - textLine.height()) / 2.0) : 0.0};
+        textLine.setPosition({0.0, y + std::max(0.0, inset)});
+        y += step;
     }
     layout->endLayout();
     return layout;
@@ -2044,18 +2200,23 @@ QList<QTextLayout::FormatRange> withSemanticTokens(
 
 EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
 {
-    // A row already laid out with the same text, variant and starting state
-    // (wherever its line was), else a new one.
+    // A row already laid out with the same text, variant, starting state and
+    // look (wherever its line was), else a new one.
     const bool composing{!m_preedit.isEmpty() && line == cursorLine};
     auto [variant, state]{composing ? std::pair{m_preeditGeneration, KSyntaxHighlighting::State{}} : rowStart(line)};
     const bool highlighted{variant == Highlighted || variant == Guessed};
+    sdk::LineLook look{presented() ? m_presenter->look(line) : sdk::LineLook{}};
+    const bool raw{editingLine(line, cursorLine)};
+    if (!look.isEmpty()) {
+        variant |= raw ? RawLookVariant : PresentedVariant;
+    }
     QString text{displayText(line)};
     const QList<TextDocument::SemanticToken> &semantic{
         composing ? QList<TextDocument::SemanticToken>{} : m_document->semanticTokens(line)
     };
-    const auto reusable{std::ranges::find_if(m_rows, [&text, &state, &semantic, variant](const Row &row) {
+    const auto reusable{std::ranges::find_if(m_rows, [&text, &state, &semantic, &look, variant](const Row &row) {
         return row.layout != nullptr && row.variant == variant && row.text == text && row.state == state &&
-               row.semantic == semantic;
+               row.semantic == semantic && row.look == look;
     })};
     if (reusable != m_rows.end()) {
         Row row{std::move(*reusable)};
@@ -2074,15 +2235,227 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
     QList<QTextLayout::FormatRange> formats{
         highlighted ? highlighter().formats(line, text, row.state) : QList<QTextLayout::FormatRange>{}
     };
+    row.opens = highlighted ? highlighter().openedRegions() : 0;
     if (!semantic.isEmpty()) {
         formats = withSemanticTokens(formats, semantic, highlighter());
     }
-    row.layout = layoutText(text, composing ? m_cursor - buffer().lineStart(line) : -1, formats);
-    row.opens = highlighted ? highlighter().openedRegions() : 0;
+    if (!look.isEmpty()) {
+        // Presented, the look's styles stand for the highlighting's (but in code).
+        if (!raw && (look.block & sdk::LineLook::CodeBlock) == 0U) {
+            formats.clear();
+        }
+        formats.append(lookFormats(look, text, raw));
+        std::ranges::stable_sort(formats, {}, &QTextLayout::FormatRange::start);
+        row.span = headingSpan(look.heading);
+    }
+    row.look = std::move(look);
+    row.text = text;
+    if (!raw) {
+        layoutScripts(row, formats);
+    }
+    row.layout = layoutText(text, composing ? m_cursor - buffer().lineStart(line) : -1, formats, row.span);
+    row.rows = row.layout->lineCount() * row.span;
     row.width = row.layout->lineAt(0).naturalTextWidth();
-    row.text = std::move(text);
     m_widestLine = std::max(m_widestLine, row.width);
     return row;
+}
+
+bool EditorView::editingLine(qsizetype line, qsizetype cursorLine) const
+{
+    if (line == cursorLine) {
+        return true;
+    }
+    return std::ranges::any_of(m_others, [this, line](const TextDocument::Caret &other) {
+        return buffer().lineAt(other.cursor) == line;
+    });
+}
+
+qreal EditorView::headingScale(qint32 level) noexcept
+{
+    switch (level) {
+    case 1:
+        return 1.75;
+    case 2:
+        return 1.5;
+    case 3:
+        return 1.3;
+    case 4:
+        return 1.15;
+    default:
+        return 1.0;
+    }
+}
+
+qsizetype EditorView::headingSpan(qint32 level) const
+{
+    if (level <= 0) {
+        return 1;
+    }
+    QFont font{m_font};
+    font.setPointSizeF(m_font.pointSizeF() * headingScale(level));
+    font.setBold(true);
+    return std::max(
+        qsizetype{1},
+        static_cast<qsizetype>(std::ceil((QFontMetricsF{font}.height() / m_lineHeight) - 0.05))
+    );
+}
+
+// Each kind of script in a layout of its own, the row's own showing none:
+// appended after the sorted formats, so they win.
+void EditorView::layoutScripts(Row &row, QList<QTextLayout::FormatRange> &formats) const
+{
+    using Look = sdk::LineLook;
+    // Qt Quick merges a layout's colors in order: these by position, apart.
+    QList<QTextLayout::FormatRange> uncolored{formats};
+    for (QTextLayout::FormatRange &range : uncolored) {
+        range.format.clearForeground();
+        range.format.clearBackground();
+        range.format.clearProperty(QTextFormat::TextUnderlineStyle);
+        range.format.clearProperty(QTextFormat::TextUnderlineColor);
+    }
+    const qint32 length{static_cast<qint32>(row.text.size())};
+    QTextCharFormat transparent;
+    transparent.setForeground(Qt::transparent);
+    for (const quint32 script : {Look::Superscript, Look::Subscript}) {
+        QList<QTextLayout::FormatRange> colors;
+        qint32 shownUpTo{0};
+        for (const Look::Span &span : row.look.spans) {
+            if ((span.style & script) == 0U || (span.style & Look::Hidden) != 0U) {
+                continue;
+            }
+            const qint32 start{std::clamp(span.start, shownUpTo, length)};
+            const qint32 end{std::clamp(span.start + span.length, start, length)};
+            const bool accent{(span.style & (Look::Link | Look::Math)) != 0U};
+            QTextCharFormat color;
+            color.setForeground(QColor::fromRgba(accent ? m_colors.accent : m_colors.text));
+            colors.append({.start = shownUpTo, .length = start - shownUpTo, .format = transparent});
+            colors.append({.start = start, .length = end - start, .format = color});
+            formats.append({.start = start, .length = end - start, .format = transparent});
+            shownUpTo = end;
+        }
+        if (colors.isEmpty()) {
+            continue;
+        }
+        colors.append({.start = shownUpTo, .length = length - shownUpTo, .format = transparent});
+        QList<QTextLayout::FormatRange> shown{uncolored};
+        shown.append(colors);
+        std::ranges::stable_sort(shown, {}, &QTextLayout::FormatRange::start);
+        (script == Look::Superscript ? row.raised : row.lowered) = layoutText(row.text, -1, shown, row.span);
+    }
+    std::ranges::stable_sort(formats, {}, &QTextLayout::FormatRange::start);
+}
+
+qreal EditorView::scriptShift(const Row &row) const
+{
+    return m_lineHeight * headingScale(row.look.heading);
+}
+
+QTextCharFormat EditorView::spanFormat(quint32 style, bool raw) const
+{
+    using Look = sdk::LineLook;
+    QTextCharFormat format;
+    if ((style & Look::Bold) != 0U) {
+        format.setFontWeight(QFont::Bold);
+    }
+    if ((style & (Look::Italic | Look::Math)) != 0U) {
+        format.setFontItalic(true);
+    }
+    if ((style & Look::Underline) != 0U) {
+        format.setFontUnderline(true);
+    }
+    if ((style & Look::Superscript) != 0U) {
+        format.setVerticalAlignment(QTextCharFormat::AlignSuperScript);
+    } else if ((style & Look::Subscript) != 0U) {
+        format.setVerticalAlignment(QTextCharFormat::AlignSubScript);
+    }
+    if ((style & (Look::Link | Look::Math)) != 0U) {
+        format.setForeground(QColor::fromRgba(m_colors.accent));
+        format.setFontUnderline((style & Look::Link) != 0U);
+    }
+    const bool syntax{(style & (Look::Hidden | Look::Concealed | Look::Marker)) != 0U};
+    if ((style & (Look::Faint | Look::Marker)) != 0U || (raw && syntax)) {
+        format.setForeground(QColor::fromRgba(m_colors.lineNumber));
+    }
+    if (!raw && (style & (Look::Hidden | Look::Concealed)) != 0U) {
+        format.setForeground(Qt::transparent);
+        format.setFontUnderline(false);
+    }
+    return format;
+}
+
+namespace
+{
+
+// Hidden: each character's advance taken back (characters of one width at a time).
+void appendHidden(
+    QList<QTextLayout::FormatRange> &formats,
+    const QTextCharFormat &format,
+    const QString &text,
+    qint32 start,
+    qint32 length,
+    const QFontMetricsF &metrics
+)
+{
+    for (qint32 at{start}; at < start + length;) {
+        const qreal advance{metrics.horizontalAdvance(text.at(at))};
+        qint32 end{at + 1};
+        while (end < start + length && qFuzzyCompare(metrics.horizontalAdvance(text.at(end)), advance)) {
+            ++end;
+        }
+        QTextCharFormat hidden{format};
+        hidden.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        hidden.setFontLetterSpacing(-advance);
+        formats.append({.start = at, .length = end - at, .format = hidden});
+        at = end;
+    }
+}
+
+} // namespace
+
+QList<QTextLayout::FormatRange> EditorView::lookFormats(const sdk::LineLook &look, const QString &text, bool raw) const
+{
+    using Look = sdk::LineLook;
+    QList<QTextLayout::FormatRange> formats;
+    // The font the line's characters are in, for the room a hidden one takes.
+    QFont font{m_font};
+    if (look.heading > 0) {
+        QTextCharFormat heading;
+        font.setPointSizeF(m_font.pointSizeF() * headingScale(look.heading));
+        font.setBold(true);
+        heading.setFontPointSize(font.pointSizeF());
+        heading.setFontWeight(QFont::Bold);
+        if (look.heading == 6) {
+            heading.setForeground(QColor::fromRgba(m_colors.lineNumber));
+        }
+        formats.append({.start = 0, .length = static_cast<int>(text.size()), .format = heading});
+    }
+    const QFontMetricsF metrics{font};
+    for (const Look::Span &span : look.spans) {
+        const qint32 start{std::clamp(span.start, 0, static_cast<qint32>(text.size()))};
+        const qint32 length{std::clamp(span.length, 0, static_cast<qint32>(text.size()) - start)};
+        if (length == 0) {
+            continue;
+        }
+        const QTextCharFormat format{spanFormat(span.style, raw)};
+        if (raw || (span.style & Look::Hidden) == 0U) {
+            formats.append({.start = start, .length = length, .format = format});
+        } else {
+            appendHidden(formats, format, text, start, length, metrics);
+        }
+    }
+    if (raw) {
+        return formats;
+    }
+    for (const Look::Pad &pad : look.pads) {
+        if (pad.column < 0 || pad.column >= text.size() || pad.columns <= 0) {
+            continue;
+        }
+        QTextCharFormat format;
+        format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        format.setFontLetterSpacing(static_cast<qreal>(pad.columns) * m_charWidth);
+        formats.append({.start = pad.column, .length = 1, .format = format});
+    }
+    return formats;
 }
 
 std::pair<quint64, KSyntaxHighlighting::State> EditorView::rowStart(qsizetype line) const
@@ -2148,12 +2521,11 @@ void EditorView::layoutRows()
          line = m_folds.nextShown(line + 1)) {
         Row row{takeRow(line, cursorLine)};
         row.top = static_cast<qreal>(rowsAbove) * m_lineHeight;
-        const qsizetype visualLines{row.layout->lineCount()};
         // Measured: the estimate (and the rows below it) corrected.
-        if (wrap() && m_wrapIndex.rows(line) != visualLines) {
-            m_wrapIndex.setRows(line, visualLines);
+        if (indexed() && m_wrapIndex.rows(line) != row.rows) {
+            m_wrapIndex.setRows(line, row.rows);
         }
-        rowsAbove += visualLines;
+        rowsAbove += row.rows;
         rows.push_back(std::move(row));
         numbers.push_back(takeNumber(line));
     }
@@ -2219,9 +2591,9 @@ QRectF EditorView::caretRect(const Row &row, qsizetype column) const
     const QTextLine textLine{row.layout->lineForTextPosition(static_cast<int>(column))};
     return {
         textLine.cursorToX(static_cast<int>(column)),
-        row.top + (static_cast<qreal>(textLine.lineNumber()) * m_lineHeight),
+        row.top + visualTop(textLine),
         caretWidth,
-        m_lineHeight
+        static_cast<qreal>(row.span) * m_lineHeight
     };
 }
 
@@ -2264,7 +2636,8 @@ void EditorView::appendSelectionRects(
         if (last && pastEnd) {
             right += m_charWidth / 2.0;
         }
-        m_selectionRects.append({left, row.top + (static_cast<qreal>(index) * m_lineHeight), right - left, m_lineHeight}
+        m_selectionRects.append(
+            {left, row.top + visualTop(textLine), right - left, static_cast<qreal>(row.span) * m_lineHeight}
         );
     }
 }
@@ -2280,7 +2653,7 @@ void EditorView::appendRangeRects(QList<QRectF> &rects, const Row &row, qsizetyp
         }
         const qreal left{textLine.cursorToX(static_cast<int>(from))};
         const qreal right{textLine.cursorToX(static_cast<int>(to))};
-        rects.append({left, row.top + (static_cast<qreal>(index) * m_lineHeight), right - left, m_lineHeight});
+        rects.append({left, row.top + visualTop(textLine), right - left, static_cast<qreal>(row.span) * m_lineHeight});
     }
 }
 
@@ -2541,7 +2914,7 @@ void EditorView::layoutInvisibles()
                 const QTextLine textLine{row.layout->lineForTextPosition(static_cast<int>(column))};
                 const qreal left{textLine.cursorToX(static_cast<int>(column))};
                 const qreal right{textLine.cursorToX(static_cast<int>(column + 1))};
-                const qreal middle{row.top + ((textLine.lineNumber() + 0.5) * m_lineHeight)};
+                const qreal middle{row.top + visualTop(textLine) + (static_cast<qreal>(row.span) * m_lineHeight / 2.0)};
                 if (character == QLatin1Char(' ')) {
                     rects.append({((left + right) / 2.0) - (dot / 2.0), middle - (dot / 2.0), dot, dot});
                 } else {
@@ -2606,7 +2979,7 @@ void EditorView::layoutGuides()
         const qsizetype scopeColumn{block ? folding::indentOf(buffer().line(block->first - 1), width) : qsizetype{-1}};
         for (const Row &row : m_rows) {
             const qsizetype indent{guideIndent(row)};
-            const qreal height{static_cast<qreal>(row.layout->lineCount()) * m_lineHeight};
+            const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
             const bool inBlock{block && row.line >= block->first && row.line <= block->last};
             for (qsizetype column{0}; column < indent; column += width) {
                 const qreal x{std::round((static_cast<qreal>(column) + 0.5) * m_charWidth)};
@@ -2659,6 +3032,241 @@ void EditorView::layoutMarks()
     }
 }
 
+void EditorView::layoutShapes()
+{
+    QList<Shape> shapes;
+    if (presented()) {
+        for (const Row &row : m_rows) {
+            appendLookShapes(row, shapes);
+        }
+    }
+    if (shapes != m_shapes) {
+        m_shapes = std::move(shapes);
+        m_flags |= ShapesChanged;
+    }
+}
+
+void EditorView::appendLookShapes(const Row &row, QList<Shape> &shapes) const
+{
+    using Look = sdk::LineLook;
+    const Look &look{row.look};
+    if (look.isEmpty()) {
+        return;
+    }
+    const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
+    const qreal right{wrap() ? m_wrapWidth : std::max(width() - textLeft() - padding, m_widestLine)};
+    if ((look.block & Look::CodeBlock) != 0U) {
+        shapes.append({.rect = {-padding / 2.0, row.top, right + padding, height}, .color = m_colors.code});
+    }
+    if ((row.variant & PresentedVariant) == 0U) {
+        return;
+    }
+    if ((look.block & Look::Rule) != 0U) {
+        shapes.append(
+            {.rect = {0.0, row.top + std::round(height / 2.0), right, 1.0}, .color = withAlpha(m_colors.text, 0.22)}
+        );
+    }
+    appendTableShapes(row, shapes);
+    appendSpanShapes(row, shapes);
+    appendMarkShapes(row, shapes);
+}
+
+void EditorView::appendTableShapes(const Row &row, QList<Shape> &shapes) const
+{
+    using Look = sdk::LineLook;
+    const Look &look{row.look};
+    QList<qint32> edges;
+    for (const Look::Mark &mark : look.marks) {
+        if (mark.kind == Look::Mark::TableEdge) {
+            edges.append(mark.start);
+        }
+    }
+    if ((look.block & Look::TableRow) == 0U || edges.isEmpty()) {
+        return;
+    }
+    const auto middle{[&row](qint32 column) {
+        const QTextLine line{row.layout->lineForTextPosition(column)};
+        return (line.cursorToX(column) + line.cursorToX(column + 1)) / 2.0;
+    }};
+    const QRgb separator{withAlpha(m_colors.text, 0.22)};
+    const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
+    const qreal left{middle(edges.constFirst())};
+    const qreal end{middle(edges.constLast())};
+    if ((look.block & Look::TableTop) != 0U) {
+        shapes.append({.rect = {left, row.top, end - left, 1.0}, .color = separator});
+    }
+    const qreal under{(look.block & Look::TableHeader) != 0U ? 2.0 : 1.0};
+    shapes.append({.rect = {left, row.top + height - under, end - left, under}, .color = separator});
+    for (const qint32 edge : std::as_const(edges)) {
+        shapes.append({.rect = {std::round(middle(edge)), row.top, 1.0, height}, .color = separator});
+    }
+}
+
+// Code's and highlights' bands; strikeouts (Qt Quick leaves a layout's out).
+void EditorView::appendSpanShapes(const Row &row, QList<Shape> &shapes) const
+{
+    using Look = sdk::LineLook;
+    for (const Look::Span &span : row.look.spans) {
+        if ((span.style & (Look::Code | Look::Highlight | Look::Strikethrough)) == 0U ||
+            (span.style & Look::Hidden) != 0U) {
+            continue;
+        }
+        QList<QRectF> rects;
+        appendRangeRects(rects, row, span.start, span.start + span.length);
+        const bool band{(span.style & (Look::Code | Look::Highlight)) != 0U};
+        const QRgb color{(span.style & Look::Code) != 0U ? m_colors.code : withAlpha(m_colors.match, 0.8)};
+        for (const QRectF &rect : std::as_const(rects)) {
+            if (band) {
+                shapes.append({.rect = rect.adjusted(-2.0, 1.0, 2.0, -1.0), .color = color});
+            }
+            if ((span.style & Look::Strikethrough) != 0U) {
+                const qreal y{std::round(rect.center().y() + (m_lineHeight * 0.05))};
+                shapes.append({.rect = {rect.left(), y, rect.width(), 1.0}, .color = withAlpha(m_colors.text, 0.8)});
+            }
+        }
+    }
+}
+
+void EditorView::appendMarkShapes(const Row &row, QList<Shape> &shapes) const
+{
+    using Look = sdk::LineLook;
+    const auto x{[&row](qint32 column) { return row.layout->lineForTextPosition(column).cursorToX(column); }};
+    const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
+    const qreal lineHeight{static_cast<qreal>(row.span) * m_lineHeight};
+    const qreal centerY{row.top + visualTop(row.layout->lineAt(0)) + (lineHeight / 2.0)};
+    for (const Look::Mark &mark : row.look.marks) {
+        const qreal centerX{(x(mark.start) + x(mark.start + mark.length)) / 2.0};
+        switch (mark.kind) {
+        case Look::Mark::Bullet: {
+            const qreal radius{std::round(m_lineHeight * 0.16)};
+            shapes.append(
+                {.rect = {centerX - radius, centerY - radius, 2.0 * radius, 2.0 * radius},
+                 .color = withAlpha(m_colors.text, 0.6),
+                 .kind = mark.level % 2 == 0 ? Shape::Disc : Shape::Ring}
+            );
+            break;
+        }
+        case Look::Mark::Task:
+        case Look::Mark::DoneTask: {
+            const qreal side{std::round(m_lineHeight * 0.72)};
+            const bool done{mark.kind == Look::Mark::DoneTask};
+            shapes.append(
+                {.rect = {std::round(centerX - (side / 2.0)), std::round(centerY - (side / 2.0)), side, side},
+                 .color = done ? m_colors.accent : withAlpha(m_colors.text, 0.45),
+                 .kind = done ? Shape::CheckedBox : Shape::Box}
+            );
+            break;
+        }
+        case Look::Mark::QuoteBar:
+            shapes.append(
+                {.rect = {std::round(x(mark.start) + (m_charWidth * 0.25)), row.top, 3.0, height},
+                 .color = withAlpha(m_colors.accent, 0.55)}
+            );
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void EditorView::fillShapes(QSGGeometryNode *node) const
+{
+    Vertices vertices;
+    const QRgb white{qRgba(255, 255, 255, 255)};
+    for (const Shape &shape : m_shapes) {
+        const QRectF &rect{shape.rect};
+        switch (shape.kind) {
+        case Shape::Disc:
+            appendCircle(vertices, rect.center(), rect.width() / 2.0, 0.0, shape.color);
+            break;
+        case Shape::Ring:
+            appendCircle(vertices, rect.center(), rect.width() / 2.0, (rect.width() / 2.0) - 1.3, shape.color);
+            break;
+        case Shape::Box: {
+            constexpr qreal stroke{1.3};
+            appendRect(vertices, {rect.left(), rect.top(), rect.width(), stroke}, shape.color);
+            appendRect(vertices, {rect.left(), rect.bottom() - stroke, rect.width(), stroke}, shape.color);
+            appendRect(vertices, {rect.left(), rect.top(), stroke, rect.height()}, shape.color);
+            appendRect(vertices, {rect.right() - stroke, rect.top(), stroke, rect.height()}, shape.color);
+            break;
+        }
+        case Shape::CheckedBox: {
+            appendRect(vertices, rect, shape.color);
+            const qreal unit{rect.width()};
+            const QPointF start{rect.left() + (unit * 0.24), rect.top() + (unit * 0.52)};
+            const QPointF bend{rect.left() + (unit * 0.42), rect.top() + (unit * 0.70)};
+            const QPointF end{rect.left() + (unit * 0.78), rect.top() + (unit * 0.30)};
+            const qreal width{std::max(1.5, unit * 0.13)};
+            appendSegment(vertices, start, bend, width, white);
+            appendSegment(vertices, bend, end, width, white);
+            break;
+        }
+        default:
+            appendRect(vertices, rect, shape.color);
+            break;
+        }
+    }
+    QSGGeometry *const geometry{node->geometry()};
+    geometry->allocate(static_cast<int>(vertices.size()));
+    std::ranges::copy(
+        vertices,
+        std::span{geometry->vertexDataAsColoredPoint2D(), static_cast<std::size_t>(vertices.size())}.begin()
+    );
+    node->markDirty(QSGNode::DirtyGeometry);
+}
+
+bool EditorView::pressOnLook(const QPointF &point, Qt::KeyboardModifiers modifiers)
+{
+    using Look = sdk::LineLook;
+    if (!presented()) {
+        return false;
+    }
+    const qreal y{point.y() + m_contentY - m_baseTop};
+    const qreal x{point.x() + m_contentX - textLeft()};
+    const auto row{std::ranges::find_if(m_rows, [this, y](const Row &candidate) {
+        return y >= candidate.top && y < candidate.top + (static_cast<qreal>(candidate.rows) * m_lineHeight);
+    })};
+    if (row == m_rows.end() || (row->variant & PresentedVariant) == 0U) {
+        return false;
+    }
+    const qsizetype lineStart{buffer().lineStart(row->line)};
+    // ⌘ (Qt's Control on macOS) on a link: opened.
+    if (modifiers == Qt::ControlModifier) {
+        const qsizetype column{positionAt(point) - lineStart};
+        const auto target{std::ranges::find_if(row->look.targets, [column](const Look::Target &candidate) {
+            return column >= candidate.start && column <= candidate.start + candidate.length;
+        })};
+        if (target != row->look.targets.end()) {
+            emit linkActivated(target->target);
+            return true;
+        }
+        return false;
+    }
+    // A checkbox: ticked or cleared, the caret left where it is.
+    const qreal side{m_lineHeight};
+    for (const Look::Mark &mark : row->look.marks) {
+        if (mark.kind != Look::Mark::Task && mark.kind != Look::Mark::DoneTask) {
+            continue;
+        }
+        const QTextLine textLine{row->layout->lineForTextPosition(mark.start)};
+        const qreal centerX{(textLine.cursorToX(mark.start) + textLine.cursorToX(mark.start + mark.length)) / 2.0};
+        if (std::abs(x - centerX) > side / 2.0) {
+            continue;
+        }
+        const qsizetype caret{m_cursor};
+        const qsizetype anchor{m_anchor};
+        replace(lineStart + mark.start, mark.length, mark.replacement, false);
+        const qsizetype moved{mark.replacement.size() - mark.length};
+        const auto after{[&mark, lineStart, moved](qsizetype position) {
+            return position > lineStart + mark.start ? position + moved : position;
+        }};
+        m_anchor = after(anchor);
+        moveCaret(after(caret), Select::Extend);
+        return true;
+    }
+    return false;
+}
+
 void EditorView::updatePolish()
 {
     const qreal widestBefore{m_widestLine};
@@ -2667,6 +3275,7 @@ void EditorView::updatePolish()
     layoutMatches();
     layoutInvisibles();
     layoutGuides();
+    layoutShapes();
     layoutDiagnostics();
     layoutLink();
     layoutMarks();
@@ -2704,11 +3313,14 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         created->scopeGuides = scopeGuides.get();
         auto squiggles{makeColoredNode()};
         created->squiggles = squiggles.get();
+        auto shapes{makeColoredNode()};
+        created->shapes = shapes.get();
         created->selectionLayer = selectionLayer.get();
         created->textLayer = textLayer.get();
         created->caret = caret.get();
         created->caretLayer = caretLayer.get();
         created->gutter = gutter.get();
+        content->appendChildNode(shapes.release());
         content->appendChildNode(marksLayer.release());
         content->appendChildNode(selectionLayer.release());
         content->appendChildNode(invisibles.release());
@@ -2724,7 +3336,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         created->appendChildNode(gutter.release());
         node = created.release();
         // A new window (the view moved to another one) starts without nodes.
-        m_flags |= InvisiblesChanged | GuidesChanged | DiagnosticsChanged;
+        m_flags |= InvisiblesChanged | GuidesChanged | DiagnosticsChanged | ShapesChanged;
     }
 
     // Scrolling moves the two transforms; the nodes inside move only when
@@ -2739,6 +3351,31 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
     QHash<quint64, Shown> rows;
     for (const Row &row : m_rows) {
         placeText(window, node->textLayer, node->rows, rows, row.id, row.layout.get(), text, {0.0, row.top});
+        // About where QTextLine::draw() puts them: half the smaller font's height up, a sixth down.
+        if (row.raised != nullptr) {
+            placeText(
+                window,
+                node->textLayer,
+                node->rows,
+                rows,
+                row.id | RaisedKey,
+                row.raised.get(),
+                text,
+                {0.0, row.top - (scriptShift(row) * 0.33)}
+            );
+        }
+        if (row.lowered != nullptr) {
+            placeText(
+                window,
+                node->textLayer,
+                node->rows,
+                rows,
+                row.id | LoweredKey,
+                row.lowered.get(),
+                text,
+                {0.0, row.top + (scriptShift(row) * 0.11)}
+            );
+        }
     }
     removeText(node->textLayer, node->rows);
     node->rows = std::move(rows);
@@ -2779,6 +3416,10 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         fillSquiggles(node->squiggles);
         m_flags &= ~DiagnosticsChanged;
     }
+    if ((m_flags & ShapesChanged) != 0U) {
+        fillShapes(node->shapes);
+        m_flags &= ~ShapesChanged;
+    }
     syncRectangles(window, node->marksLayer, node->matches, m_matchRects, matchColor());
     syncRectangles(window, node->marksLayer, node->words, m_wordRects, wordColor());
     syncRectangles(window, node->marksLayer, node->brackets, m_bracketRects, bracketColor());
@@ -2800,7 +3441,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         caretColor()
     );
     node->currentLine->setRect(
-        caretShown && !hasSelection() ? QRectF{0.0, baseY + m_caretRect.y(), width(), m_lineHeight} : QRectF{}
+        caretShown && !hasSelection() ? QRectF{0.0, baseY + m_caretRect.y(), width(), m_caretRect.height()} : QRectF{}
     );
     node->currentLine->setColor(currentLineColor());
     return node;
@@ -2972,7 +3613,7 @@ void EditorView::layoutFoldMarks()
         m_foldMarks.append({.key = (row.line * 2) + (folded ? 1 : 0), .top = row.top});
         if (folded) {
             const QTextLine last{row.layout->lineAt(row.layout->lineCount() - 1)};
-            const qreal top{row.top + (static_cast<qreal>(last.lineNumber()) * m_lineHeight)};
+            const qreal top{row.top + visualTop(last)};
             m_placeholders.append(
                 {.rect = {last.naturalTextWidth() + (m_charWidth / 2.0), top, placeholderWidth, m_lineHeight},
                  .line = row.line}
@@ -3300,6 +3941,10 @@ void EditorView::mousePressEvent(QMouseEvent *event)
     }
     if (const std::optional<qsizetype> folded{foldTargetAt(event->position())}) {
         toggleFold(*folded);
+        event->accept();
+        return;
+    }
+    if (pressOnLook(event->position(), event->modifiers())) {
         event->accept();
         return;
     }

@@ -93,6 +93,10 @@ public:
     Q_INVOKABLE void applyCodeAction(qint32 ticket, qint32 index);
     // `folder` without a trailing slash, links resolved, to compare, name and key it.
     Q_INVOKABLE [[nodiscard]] static QUrl cleanFolder(const QUrl &folder);
+    // A link's `target` (a presented Markdown link) from a document at `from`: a
+    // file to open here (relative to it; ssh:// on its host), else empty
+    // (a web address: the system opens it).
+    Q_INVOKABLE [[nodiscard]] static QUrl linkedFile(const QUrl &from, const QString &target);
 
 signals:
     void documentsChanged();

@@ -130,6 +130,19 @@ Item {
     // A place to show once the document has loaded: {line, column}.
     property var pendingPosition: null
 
+    // ⌘click on a presented link: a file opens here, the rest in the system's app.
+    function openLink(target: string) {
+        const file = OpenDocuments.linkedFile(pane.fileUrl, target);
+        if (file.toString() !== "")
+            pane.goToLocation({
+                file: file,
+                line: -1,
+                column: 0
+            });
+        else
+            Qt.openUrlExternally(target);
+    }
+
     // F2, ⌘click: where the symbol at `position` is defined.
     function goToDefinition(position: int) {
         pane.locationTicket = pane.document ? OpenDocuments.findDefinition(pane.document, position) : 0;
@@ -511,10 +524,36 @@ Item {
         }
     }
 
+    // The editor as a plugin's toolbar sees it.
+    PluginView {
+        id: pluginView
+
+        editor: textEditor.editor
+        target: pane.document
+    }
+
+    // A plugin's toolbar for the document's syntax (Markdown's formatting),
+    // under the bar.
+    Loader {
+        id: pluginToolbar
+
+        anchors.top: bar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: item ? (item as Item).implicitHeight : 0
+        sourceComponent: pane.document && !pane.document.loading ? Plugins.toolbarFor(pane.document.textDocument.syntax) : null
+    }
+    Binding {
+        target: pluginToolbar.item
+        property: "view"
+        value: pluginView
+        when: pluginToolbar.item !== null
+    }
+
     SearchBar {
         id: searchBar
 
-        anchors.top: bar.bottom
+        anchors.top: pluginToolbar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         height: visible ? implicitHeight : 0
@@ -604,6 +643,11 @@ Item {
         editor.font: Preferences.font
         editor.defaultIndentWithTabs: Preferences.indentWithTabs
         editor.defaultIndentWidth: Preferences.indentWidth
+        // A plugin's look for the document's lines (Markdown's live preview).
+        editor.presenter: pane.document ? Plugins.presenterFor(pane.document, pane.document.textDocument.syntax) : null
+        editor.accentColor: SystemColors.controlAccent
+        editor.codeColor: Qt.alpha(SystemColors.text, 0.06)
+        editor.onLinkActivated: target => pane.openLink(target)
         editor.onActiveFocusChanged: {
             if (textEditor.editor.activeFocus)
                 pane.activated();

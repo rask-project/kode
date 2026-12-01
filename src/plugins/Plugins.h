@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LinePresenter.h"
 #include "Manifest.h"
 
 #include <QAbstractListModel>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <vector>
 
+class QQmlComponent;
 class QQmlEngine;
 class QJSEngine;
 
@@ -22,7 +24,9 @@ class Command;
 namespace kode
 {
 
+class Document;
 class PluginHost;
+class PluginPresenter;
 
 // A menu's commands from the plugins (docs/PLUGINS.md, section 6), from
 // their manifests: shown before any plugin loads. Its rows are those whose
@@ -134,6 +138,11 @@ public:
     // The shortcuts of `window`'s actions and shortcuts (the first window's): Kode's, which plugins' commands give way
     // to.
     Q_INVOKABLE void reserveShortcuts(QObject *window);
+    // The toolbar a plugin gives documents of `syntax` (the plugin activated); null: none.
+    Q_INVOKABLE [[nodiscard]] QQmlComponent *toolbarFor(const QString &syntax);
+    // How a plugin shows `document`'s lines, it being of `syntax` (a binding asks
+    // again when it changes): one presenter per document; null: none.
+    Q_INVOKABLE [[nodiscard]] kode::LinePresenter *presenterFor(kode::Document *document, const QString &syntax);
     // Loads `id`'s module and makes its service; true when it is active.
     bool activate(const QString &id);
     [[nodiscard]] bool isActive(const QString &id) const;
@@ -184,6 +193,11 @@ private:
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;
     [[nodiscard]] QString owner(const QString &command) const;
+    // `name` of `entry`'s module, made once (the plugin activated); null when it fails (its error kept).
+    [[nodiscard]] QQmlComponent *component(Entry &entry, const QString &name);
+    // The usable plugin with a component of `list` for `syntax`, and its name.
+    [[nodiscard]] std::pair<Entry *, QString>
+    componentFor(QList<plugins::ComponentFor> plugins::Manifest::*list, const QString &syntax);
     void changed(const QString &id);
 
     QPointer<PluginHost> m_host;
@@ -195,6 +209,9 @@ private:
     // By menu; children of this.
     QHash<QString, QPointer<PluginCommands>> m_commands;
     QHash<QString, QPointer<sdk::Command>> m_handlers;
+    // Children of this: components by "<id>/<name>", presenters by document.
+    QHash<QString, QPointer<QQmlComponent>> m_components;
+    QHash<const Document *, QPointer<PluginPresenter>> m_presenters;
     QStringList m_reserved;
     quint64 m_flags{0};
 };

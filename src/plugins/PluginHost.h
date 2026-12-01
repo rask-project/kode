@@ -2,6 +2,7 @@
 
 #include "Document.h"
 
+#include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Host.h>
 
 #include <QHash>
@@ -48,6 +49,8 @@ public:
     void setActiveFolder(const QUrl &folder);
     // The id plugins know `document` by; 0: not open.
     [[nodiscard]] quint64 idOf(const Document *document) const { return m_ids.value(document); }
+    // `document` as plugins see it (followed first if it just opened); null: not open.
+    [[nodiscard]] sdk::DocumentRef *refFor(const Document *document);
 
     [[nodiscard]] QList<quint64> documents() const override;
     [[nodiscard]] quint64 activeDocument() const override { return idOf(m_active.data()); }

@@ -49,6 +49,8 @@ public:
     [[nodiscard]] QUrl folder() const;
     // The open document of `file`, or null.
     Q_INVOKABLE [[nodiscard]] kode::sdk::DocumentRef *document(const QUrl &file) const;
+    // The open document Kode knows by `id`, or null (Kode's, for the views it gives).
+    [[nodiscard]] DocumentRef *documentWithId(quint64 id) const;
     // Opens `file` in the active window, at line and column (0-based) when given.
     Q_INVOKABLE void open(const QUrl &file, qint32 line = -1, qint32 column = -1);
 

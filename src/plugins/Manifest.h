@@ -39,6 +39,13 @@ struct Setting {
     QVariant defaultValue;
 };
 
+// A component of the module for documents of `syntaxes`: a split's toolbar,
+// or how their lines look (docs/PLUGINS.md, section 6).
+struct ComponentFor {
+    QStringList syntaxes;
+    QString component;
+};
+
 struct Manifest {
     QString id;
     QString name;
@@ -55,6 +62,8 @@ struct Manifest {
     QStringList folderContains;
     QList<Command> commands;
     QList<Setting> settings;
+    QList<ComponentFor> toolbars;
+    QList<ComponentFor> presenters;
     qint32 sdkMajor{0};
     qint32 sdkMinor{0};
 };
@@ -64,6 +73,9 @@ struct Manifest {
 
 // `json` read and checked: why not, else the manifest. `sdkMajor`/`sdkMinor`: Kode's SDK.
 [[nodiscard]] std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdkMajor, qint32 sdkMinor);
+
+// The component of `list` for `syntax`; empty: none.
+[[nodiscard]] QString componentFor(const QList<ComponentFor> &list, const QString &syntax);
 
 // `when` holds for a document of `syntax` and `scheme`.
 [[nodiscard]] bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme);

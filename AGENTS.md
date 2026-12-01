@@ -443,7 +443,10 @@ Guidance for AI agents working in this repository.
   saving), `Files` (read, write, stat, list by URL, here or on a host),
   `Plugin` (attached: the plugin's id, folder, service, settings),
   `Command` (a manifest's command's handler), `PluginService` (the root of
-  a plugin's service). Plugins see only these: nothing of the `Kode` module.
+  a plugin's service), `ViewRef` (a split's view for a toolbar: selection,
+  edits in one undo step, `presenting`), `Presenter` and `LineLook` (how a
+  document's lines look: SDK 1.1). Plugins see only these: nothing of the
+  `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginHost` (QML singleton,
   the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
   `Main.qml` binds the active document and folder, and opens what a plugin
@@ -455,7 +458,11 @@ Guidance for AI agents working in this repository.
   crash guard `plugins/loading`, safe mode `--safe-mode` or ⌥ held; each
   plugin's settings in `plugins/<id>/settings`; `PluginCommands`, a menu's
   commands from the manifests whose `when` holds, Kode's shortcuts taken
-  away: `reserveShortcuts()`). `PluginMenuItem.qml` — one in the menus
+  away: `reserveShortcuts()`; `toolbarFor()` and `presenterFor()`, the
+  manifests' toolbars and presenters by syntax, a presenter per document),
+  `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
+  `LinePresenter`; `PluginView`, the `ViewRef` over a split's editor).
+  `PluginMenuItem.qml` — one in the menus
   (`EditorWindow.qml`: File, Edit, View, Navigate, and a Tools menu made
   when it has any); Settings > Plugins lists them.
 - `src/Session.{h,cpp}` — `Session` (QML singleton): each folder's state,
@@ -623,6 +630,19 @@ Guidance for AI agents working in this repository.
   - ⌘ over a word (with a language server): a link — the pointing hand
     and an underline (in the diagnostics' node); ⌘click asks for its
     definition (`definitionRequested`).
+  - Presenting (`presenter`, a `LinePresenter` from `Plugins.presenterFor()`,
+    `presenting`): each row asks its line's `sdk::LineLook` and is reused
+    only with the same look; the look's formats replace the highlighting
+    (kept in code blocks), a hidden span takes no room (letter spacing of
+    minus its advance), pads add room, a heading is larger over
+    `headingSpan()` rows (counted in the `WrapIndex`, used then even without
+    wrapping); lines with a caret show their text, syntax faint. Shapes
+    (code and highlight bands, strikeouts — Qt Quick leaves a layout's out —,
+    rules, table lines, bullets, checkboxes, quote bars) in one
+    vertex-colored node; super- and subscripts in layouts of their own,
+    raised and lowered (glyph runs ignore vertical alignment). A click on a
+    checkbox puts its replacement; ⌘click on a target emits `linkActivated`
+    (`EditorPane.openLink()`, `OpenDocuments::linkedFile()`).
   - Semantic highlighting: a row keeps the tokens it was laid out with
     and is laid out again when they change; their formats
     (`SyntaxHighlighter::semanticFormat()`: the theme's "semantic-styles",

@@ -15,7 +15,7 @@ What drives the design: what each planned plugin needs from Kode.
 
 | Plugin | Repository | Gives | Needs from Kode |
 |---|---|---|---|
-| Markdown | `kode-plugin-markdown` | a live preview beside a Markdown document; code blocks highlighted | a **preview** in a split, bound to a document; the document's text and changes; highlighting a piece of text |
+| Markdown | `kode-markdown` | Markdown formatted as it is written, in the editor itself (only the caret's line shows its syntax), and a formatting bar (bold, italic, lists, quotes, tables, code, math…) | a **presenter** (how each line looks) and a **toolbar** under a split's bar, for a syntax; the view's selection and edits in one undo step |
 | Images | `kode-plugin-images` | a project's images shown in a split (zoom, fit, size, pixels) instead of the system's app | a **viewer** for file types; a file's bytes (here or on a host); decoding by ImageIO |
 | Git | `kode-plugin-git` | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view** |
 | CMake | `kode-plugin-cmake` | configure, build, run, presets and targets; errors in the documents | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder |
@@ -228,7 +228,8 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | `Plugin` | its id, version, folder, `service`; `settings` (its own group of QSettings, the manifest's keys with their defaults); `activated()` | — |
 | `Workspace` | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `reveal(url)` (the sidebar); `buildFolder` set by a plugin (section 6) | `OpenDocuments`, `EditorWindow` |
 | `DocumentRef` | url, name, syntax, modified, version (a counter of edits), `text()` (a copy: for a preview, after `changed()` settles), `lines(first, last)`, `textAround(position, before, after)` (bounded: for completion), `applyEdits([{range, text}], version)` (one undo step, refused when the version moved), `save()` | `Document`, `TextDocument` |
-| `ViewRef` | the active view's caret, selection, first and last lines in view; `revealLine()`, `select()` | `EditorView` |
+| `ViewRef` | a split's view (a toolbar's `view`): its document, caret and selection, `presenting`; `select()`, `edit(edits, selection)` (one undo step), `focus()` | `EditorView` (`PluginView`) |
+| `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, a heading's level, a line's block (code, rule, table row); the caret's lines shown as typed | `EditorView` (`LinePresenter`) |
 | `Files` | `read`, `write` (with the version read), `stat`, `list`, `watch`/`unwatch`, `create`, `rename`, `trash` — by URL, here or on a host; a file open in Kode is read as edited (unsaved) when asked so | `QFile`/`QSaveFile`, `remote::files`, `Fs`/`Watch` |
 | `Process` | `start({folder, program, arguments, environment, stdin})`: on the folder's machine, the program found in the search path (`LanguageServers::searchPath()` here, `process/which` there); stdout/stderr as lines or bytes, `write()`, `closeWrite()`, `signal()`, `exited(code)` | `QProcess`, `RemoteProcess` |
 | `JsonRpc` | a `Process`' stdio as JSON-RPC 2.0, framed by Content-Length (LSP) or by lines (ACP); requests with handlers, notifications, requests from the other side answered by the plugin | `lsp::Protocol` |
@@ -254,6 +255,8 @@ each needs is in the last column.
 | Point | Where | Its component gets | Kode's change |
 |---|---|---|---|
 | `commands` | a menu (`File`, `Edit`, `View`, `Navigate`, `Tools` — a new menu, shown when a plugin puts something in it —, `editor/context`, `sidebar/context`), a shortcut, `when` | — (a `Command` handler in the service or the window's component) | menus built from the plugins' commands (`Instantiator` of `Action`s); shortcut conflicts: Kode's win, listed in Settings > Plugins |
+| `toolbars` | a bar under a split's bar while its document has one of the syntaxes | `view: ViewRef` | `EditorPane`'s `Loader` (`Plugins.toolbarFor()`) |
+| `presenters` | how the lines of a document of the syntaxes look in the editor (live preview) | `document: DocumentRef` (a `Presenter`, C++) | `EditorView`'s `presenter` (`Plugins.presenterFor()`, one per document): rows laid out with the look, headings over several rows, shapes drawn in one geometry node |
 | `previews` | a split beside the active one, showing a document another way, following its edits | `document: DocumentRef`, `view: ViewRef` (scroll sync) | `EditorPane` showing either a `TextEditor` or a plugin's item (section 8); the split's session saved with the plugin and preview |
 | `viewers` | a split showing a file Kode does not edit as text, by UTType or extension (images, PDF) | `url`, `Files` | `OpenDocuments` asks the viewers before handing a binary file to the system's app; a viewer's split saved in the session |
 | `panelPages` | a page of the panel (right or bottom, as Apply Fixes), its title, icon | `window: WindowRef` | `Panel`'s `titles`/`pages`/`icons` and its `Loader` from Kode's pages plus the plugins' |
@@ -396,17 +399,24 @@ sandbox it. What it does:
 
 ### Markdown
 
-`previews` for the Markdown syntax (View > Show Preview, ⇧⌘M; a button on
-the bar of a split showing Markdown). `MarkdownView` (in the SDK, since the
-agents' panel needs it too): Qt's Markdown (md4c: CommonMark, GitHub's
-tables, task lists, strikethrough) into a `QTextDocument`, its blocks
-styled in C++ (headings, quotes, code blocks with a background and
-`Highlighting`'s formats, links opened by the system or, for a project
-file, in Kode), images relative to the document through `Images` (a
-host's too). Updated 150 ms after the document's `changed()` settles, from
-`text()`; scrolled with the editor by mapping the view's first line to the
-block that starts at or before it (the source lines kept per block while
-parsing). Settings: font size, scroll sync.
+`rask-project/kode-markdown` (SDK 1.1): no preview beside the text — the
+editor shows Markdown formatted while it is written, as Typora and
+Obsidian's live preview; only the lines with a caret show their syntax (and
+View > the bar's eye shows all of it). A `presenter`, `MarkdownPresenter`
+(C++): md4c (CommonMark; GitHub's tables, task lists, strikethrough and
+alerts; footnotes, wiki links, ==highlights==, ^super^/~sub~scripts, `$`
+math, autolinks; YAML/TOML front matter) parsed again after each edit, each
+line's look from the source offsets md4c's text callbacks give (what they
+do not cover is syntax). Kode lays it out (`EditorView`): syntax hidden
+(no room) or concealed (its room kept, under a mark), headings larger over
+several rows, emphasis, code and highlights on bands, tables' columns
+aligned by pads and edged, bullets, checkboxes (a click toggles), quote
+bars, rules, links in the accent color (⌘click opens: a file in Kode, the
+rest in the system's app). A `toolbar` under the split's bar: paragraph
+style, bold, italic, strikethrough, highlight, code, super/subscript,
+lists, tasks, quote, link, image, table, code block, math, footnote, rule;
+each one edit (`ViewRef.edit()`) from C++ (`Formatting`). Later: images in
+the text, rendered math.
 
 ### Images
 
@@ -476,8 +486,9 @@ Each ends with something usable and tested; none depends on a later one.
 | Stage | Status |
 |---|---|
 | P0 — The SDK library and the host | ✅ |
-| P1 — Plugins found, enabled, loaded; commands | ⬜ |
-| P2 — Previews and viewers in a split; Markdown and Images | ⬜ |
+| P1 — Plugins found, enabled, loaded; commands | ✅ |
+| P2 — Toolbars and presenters; Markdown | ✅ |
+| P2b — Previews and viewers in a split; Images | ⬜ |
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ⬜ |
 | P4 — Installing: the registry, Settings > Plugins | ⬜ |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
@@ -551,15 +562,27 @@ was loading; the menu built from the manifest without loading the plugin.
 **Done when:** `hello` loads from its build folder, its command runs from
 the Tools menu, a broken manifest is listed with its reason.
 
-### P2 — Previews and viewers in a split; Markdown and Images
+### P2 — Toolbars and presenters; Markdown ✅
+
+SDK 1.1: `LineLook`, `Presenter`, `ViewRef`; the manifest's `toolbars` and
+`presenters` by syntax (`Plugins.toolbarFor()`, `presenterFor()`: made
+on activation, one presenter per document, gone with it; their errors in
+Settings > Plugins); `EditorPane` shows the toolbar under the bar
+(`PluginView`, the `ViewRef` over its editor) and binds the presenter;
+`EditorView` presents lines (section 11, Markdown), the caret's raw.
+Markdown written in its repository (`../kode-markdown`), loaded with
+`--plugin-folder ../kode-markdown/build`; its tests: each construct's
+look, the toolbar's edits.
+
+### P2b — Previews and viewers in a split; Images
 
 Section 8 in Kode (`EditorPane`'s `Loader`, viewed documents in
-`OpenDocuments`, the session); `MarkdownView` in the SDK. The first two
-plugins written in their repositories, loaded with `--plugin-folder`.
-Tests: a viewer chosen before the system's app, a preview closed with its
-document, the session restoring both and falling back without the plugin.
-**Done when:** README.md's preview follows typing beside it; a PNG in the
-sidebar opens in a split; both on a host's folder too.
+`OpenDocuments`, the session). Images written in its repository, loaded
+with `--plugin-folder`.
+Tests: a viewer chosen before the system's app, the session restoring it
+and falling back without the plugin.
+**Done when:** a PNG in the sidebar opens in a split, on a host's folder
+too.
 
 ### P3 — Packaging
 

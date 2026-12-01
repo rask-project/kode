@@ -2,6 +2,7 @@
 
 #include "Commenting.h"
 #include "Folding.h"
+#include "LinePresenter.h"
 #include "SyntaxHighlighter.h"
 #include "TextBuffer.h"
 #include "TextDocument.h"
@@ -135,6 +136,15 @@ class EditorView : public QQuickItem
     // The highlighting theme's name (see Syntaxes.themes); plain text keeps
     // textColor.
     Q_PROPERTY(QString syntaxTheme READ syntaxTheme WRITE setSyntaxTheme NOTIFY syntaxThemeChanged)
+    // How the lines look (Markdown's live preview): each line as `presenter`
+    // says, but those with a caret, which show their text (their heading's
+    // size kept, its syntax faint). Null: the text as it is.
+    Q_PROPERTY(kode::LinePresenter *presenter READ presenter WRITE setPresenter NOTIFY presenterChanged)
+    // The presenter is used (else the text shows as it is: the source).
+    Q_PROPERTY(bool presenting READ presenting WRITE setPresenting NOTIFY presenterChanged)
+    // A presenter's links, bullets, checkboxes and quotes; its code's band.
+    Q_PROPERTY(QColor accentColor READ accentColor WRITE setAccentColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor codeColor READ codeColor WRITE setCodeColor NOTIFY colorsChanged)
 public:
     explicit EditorView(QQuickItem *parent = nullptr);
     ~EditorView() override;
@@ -223,6 +233,14 @@ public:
     void setSyntax(const QString &syntax) { m_document->setSyntax(syntax); }
     [[nodiscard]] QString syntaxTheme() const { return m_syntaxTheme; }
     void setSyntaxTheme(const QString &name);
+    [[nodiscard]] LinePresenter *presenter() const { return m_presenter.data(); }
+    void setPresenter(LinePresenter *presenter);
+    [[nodiscard]] bool presenting() const noexcept { return (m_flags & Presenting) != 0U; }
+    void setPresenting(bool presenting);
+    [[nodiscard]] QColor accentColor() const { return QColor::fromRgba(m_colors.accent); }
+    void setAccentColor(const QColor &color);
+    [[nodiscard]] QColor codeColor() const { return QColor::fromRgba(m_colors.code); }
+    void setCodeColor(const QColor &color);
 
     // The whole text, lines ending with '\n'.
     Q_INVOKABLE [[nodiscard]] QString text() const { return buffer().toString(); }
@@ -320,6 +338,9 @@ signals:
     void modifiedChanged();
     void syntaxChanged();
     void syntaxThemeChanged();
+    void presenterChanged();
+    // A ⌘click on a presented link: what it points to, as written.
+    void linkActivated(const QString &target);
     void searchChanged();
     void indentationChanged();
     void defaultIndentationChanged();
@@ -374,6 +395,10 @@ private:
         quint64 variant{0};
         QString text;
         std::unique_ptr<QTextLayout> layout;
+        // Its superscripts and subscripts, drawn raised and lowered (Qt Quick
+        // draws glyph runs on the baseline): the rest transparent.
+        std::unique_ptr<QTextLayout> raised;
+        std::unique_ptr<QTextLayout> lowered;
         // The highlighting state the line starts in.
         KSyntaxHighlighting::State state;
         // The language server's tokens it was laid out with.
@@ -383,10 +408,21 @@ private:
         qreal top{0.0};
         // The folding regions it opens and leaves open.
         qsizetype opens{0};
+        // How the presenter shows it (empty: as it is), and the rows each of
+        // its visual lines takes (2 for a large heading); all its rows.
+        sdk::LineLook look;
+        qsizetype span{1};
+        qsizetype rows{1};
     };
     static constexpr quint64 Plain{0U};
     static constexpr quint64 Highlighted{1U};
     static constexpr quint64 Guessed{2U};
+    // Added to a row's variant: presented by its look, or shown as text with its look's sizes (a caret's line).
+    static constexpr quint64 PresentedVariant{1ULL << 62U};
+    static constexpr quint64 RawLookVariant{1ULL << 61U};
+    // A row's scripts' text nodes, by its id.
+    static constexpr quint64 RaisedKey{1ULL << 63U};
+    static constexpr quint64 LoweredKey{1ULL << 62U};
 
     // A laid out line number in view, found again by its line; its scene
     // graph node is matched by `id` (a new layout, e.g. in another font,
@@ -410,6 +446,19 @@ private:
         QRectF rect;
         qint64 severity{0};
         friend bool operator==(const Squiggle &, const Squiggle &) = default;
+    };
+
+    // What a presenter's look draws (relative to m_baseLine): a band, bar or line, a bullet, a checkbox.
+    struct Shape {
+        static constexpr quint32 Fill{0U};
+        static constexpr quint32 Disc{1U};
+        static constexpr quint32 Ring{2U};
+        static constexpr quint32 Box{3U};
+        static constexpr quint32 CheckedBox{4U};
+        QRectF rect;
+        QRgb color{0};
+        quint32 kind{Fill};
+        friend bool operator==(const Shape &, const Shape &) = default;
     };
 
     // What follows a folded line (relative to m_baseLine), unfolding it when clicked.
@@ -439,6 +488,8 @@ private:
         QRgb warning{0xffff9500U};
         QRgb information{0xff007affU};
         QRgb hint{0x66000000U};
+        QRgb accent{0xff3d8bffU};
+        QRgb code{0x14000000U};
     };
 
     // This view is editing: replaced() is its own change.
@@ -464,6 +515,10 @@ private:
     static constexpr quint64 DiagnosticsChanged{1U << 12U};
     // A place to record once the caret leaves its line (m_navigationLine/Column).
     static constexpr quint64 NavigationPending{1U << 13U};
+    // The presenter is used (setPresenting()).
+    static constexpr quint64 Presenting{1U << 14U};
+    // m_shapes changed since the scene last took them.
+    static constexpr quint64 ShapesChanged{1U << 15U};
 
     [[nodiscard]] const TextBuffer &buffer() const noexcept { return m_document->buffer(); }
     [[nodiscard]] SyntaxHighlighter &highlighter() const noexcept { return m_document->highlighter(); }
@@ -479,6 +534,35 @@ private:
     // After an edit or undo by this view: the caret goes to `caret`.
     void editedTo(TextDocument::Caret caret);
     void updateMetrics();
+    // Lines go through the presenter.
+    [[nodiscard]] bool presented() const noexcept { return m_presenter != nullptr && presenting(); }
+    // Rows are counted by m_wrapIndex (lines wrap, or a look makes a line taller).
+    [[nodiscard]] bool indexed() const noexcept { return wrap() || presented(); }
+    // A caret (or a composition) is on `line`: it shows its text.
+    [[nodiscard]] bool editingLine(qsizetype line, qsizetype cursorLine) const;
+    // The presenter, or what it shows, changed: everything laid out again.
+    void lookChanged();
+    // Its scripts' layouts; `formats` hides them in its own.
+    void layoutScripts(Row &row, QList<QTextLayout::FormatRange> &formats) const;
+    [[nodiscard]] qreal scriptShift(const Row &row) const;
+    // The formats that make `text` look as `look` says (`raw`: its text shown, its syntax faint).
+    [[nodiscard]] QTextCharFormat spanFormat(quint32 style, bool raw) const;
+    [[nodiscard]] QList<QTextLayout::FormatRange>
+    lookFormats(const sdk::LineLook &look, const QString &text, bool raw) const;
+    // How much larger a heading of `level` is, and the rows each of its visual lines takes.
+    [[nodiscard]] static qreal headingScale(qint32 level) noexcept;
+    [[nodiscard]] qsizetype headingSpan(qint32 level) const;
+    // The top of `textLine` in its row, and the row it starts on there.
+    [[nodiscard]] qreal visualTop(const QTextLine &textLine) const;
+    [[nodiscard]] const Row *laidOutRow(qsizetype line) const;
+    void layoutShapes();
+    void appendLookShapes(const Row &row, QList<Shape> &shapes) const;
+    void appendTableShapes(const Row &row, QList<Shape> &shapes) const;
+    void appendSpanShapes(const Row &row, QList<Shape> &shapes) const;
+    void appendMarkShapes(const Row &row, QList<Shape> &shapes) const;
+    void fillShapes(QSGGeometryNode *node) const;
+    // A presented checkbox at `point` replaced as it says; a link's target opened with ⌘. True when handled.
+    bool pressOnLook(const QPointF &point, Qt::KeyboardModifiers modifiers);
     // The one way this view changes the text: replaces `count` characters
     // at `position` with `text` in the document, recorded for undo; typing
     // merges into the previous edit while `mergeable`.
@@ -539,8 +623,12 @@ private:
     [[nodiscard]] qsizetype visibleLineCount() const;
     [[nodiscard]] QString displayText(qsizetype line) const;
     [[nodiscard]] std::unique_ptr<QTextLayout> layoutLine(qsizetype line) const;
-    [[nodiscard]] std::unique_ptr<QTextLayout>
-    layoutText(const QString &text, qsizetype preeditColumn, const QList<QTextLayout::FormatRange> &formats = {}) const;
+    [[nodiscard]] std::unique_ptr<QTextLayout> layoutText(
+        const QString &text,
+        qsizetype preeditColumn,
+        const QList<QTextLayout::FormatRange> &formats = {},
+        qsizetype span = 1
+    ) const;
     void layoutRows();
     [[nodiscard]] Row takeRow(qsizetype line, qsizetype cursorLine);
     // The variant of a row for `line` (not composing) and the state it starts in.
@@ -658,6 +746,7 @@ private:
     // The view's own document, shown while `document` is null.
     std::unique_ptr<TextDocument> m_ownDocument;
     QPointer<TextDocument> m_document;
+    QPointer<LinePresenter> m_presenter;
     WrapIndex m_wrapIndex;
     folding::FoldIndex m_folds;
     std::unique_ptr<TextSearch> m_search;
@@ -694,6 +783,7 @@ private:
     QVariantList m_diagnosticAreas;
     QList<FoldMark> m_foldMarks;
     QList<Placeholder> m_placeholders;
+    QList<Shape> m_shapes;
     QRectF m_caretRect;
     QString m_preedit;
     QString m_syntaxTheme;
@@ -736,7 +826,7 @@ private:
     // Bumped when the composition changes, so its line is laid out again
     // (above Plain, Highlighted and Guessed).
     quint64 m_preeditGeneration{3};
-    quint64 m_flags{0U};
+    quint64 m_flags{Presenting};
     Colors m_colors;
 };
 

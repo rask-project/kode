@@ -212,6 +212,21 @@ QUrl OpenDocuments::recentFolder(const QUrl &folder)
     return kept;
 }
 
+QUrl OpenDocuments::linkedFile(const QUrl &from, const QString &target)
+{
+    const QUrl link{target.trimmed()};
+    if (!link.isValid() || (link.isRelative() && from.isEmpty())) {
+        return {};
+    }
+    QUrl file{link.isRelative() ? from.resolved(link) : link};
+    if (file.scheme() != u"file" && file.scheme() != u"ssh") {
+        return {};
+    }
+    // A heading in it: the file alone.
+    file.setFragment({});
+    return file;
+}
+
 QString OpenDocuments::entryName(const QUrl &url)
 {
     const QString path{url.path()};

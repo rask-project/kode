@@ -14,6 +14,7 @@ qt_add_qml_module(kode_editor_bench
         ../../src/editor/EditorAccessible.h
         ../../src/editor/EditorAccessible.cpp
         ../../src/editor/EditorView.h
+        ../../src/editor/LinePresenter.h
         ../../src/editor/EditorView.cpp
         ../../src/editor/Folding.h
         ../../src/editor/Folding.cpp
@@ -36,7 +37,7 @@ qt_add_qml_module(kode_editor_bench
 )
 
 set_target_properties(kode_editor_bench PROPERTIES OUTPUT_NAME kode-editor-bench)
-target_include_directories(kode_editor_bench PRIVATE ../../src/editor)
+target_include_directories(kode_editor_bench PRIVATE ../../src/editor ../../sdk/src)
 target_link_libraries(kode_editor_bench PRIVATE Qt6::Quick KF6::SyntaxHighlighting)
 
 # Stage 10: the work that grows with the file, on the GUI thread (run-work.sh).
@@ -49,6 +50,7 @@ qt_add_executable(kode_work_bench
     ../../src/editor/EditorAccessible.h
     ../../src/editor/EditorAccessible.cpp
     ../../src/editor/EditorView.h
+    ../../src/editor/LinePresenter.h
     ../../src/editor/EditorView.cpp
     ../../src/editor/Folding.h
     ../../src/editor/Folding.cpp
@@ -76,6 +78,6 @@ qt_add_executable(kode_work_bench
     ../../src/remote/Ssh.cpp
 )
 set_target_properties(kode_work_bench PROPERTIES OUTPUT_NAME kode-work-bench)
-target_include_directories(kode_work_bench PRIVATE ../../src ../../src/editor)
+target_include_directories(kode_work_bench PRIVATE ../../src ../../src/editor ../../sdk/src)
 target_link_libraries(kode_work_bench PRIVATE Qt6::Network Qt6::Quick KF6::SyntaxHighlighting "-framework CoreFoundation")
 target_compile_definitions(kode_work_bench PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")

@@ -110,6 +110,11 @@ DocumentRef *Workspace::document(const QUrl &file) const
     return found != d->documents.end() ? found->data() : nullptr;
 }
 
+DocumentRef *Workspace::documentWithId(quint64 id) const
+{
+    return d->find(id);
+}
+
 void Workspace::open(const QUrl &file, qint32 line, qint32 column)
 {
     d->host->open(file, line, column);

@@ -1,5 +1,8 @@
 find_package(Qt6 REQUIRED COMPONENTS Network Qml Test)
 
+# The SDK's plain values (Kode/Sdk/LineLook.h), which the editor reads.
+include_directories(${PROJECT_SOURCE_DIR}/sdk/src)
+
 # The sources under test are compiled into each test: the app is an
 # executable, not a library.
 set(editor_sources
@@ -13,6 +16,7 @@ set(editor_sources
     ../src/editor/Folding.cpp
     ../src/editor/Indentation.h
     ../src/editor/Indentation.cpp
+    ../src/editor/LinePresenter.h
     ../src/editor/Matching.h
     ../src/editor/Matching.cpp
     ../src/editor/Minimap.h
@@ -306,6 +310,8 @@ qt_add_executable(tst_remote
     ../src/plugins/PluginHost.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
+    ../src/plugins/PluginViews.h
+    ../src/plugins/PluginViews.cpp
     ../src/OpenDocuments.h
     ../src/OpenDocuments.cpp
     ../src/FileTypes.h
@@ -384,6 +390,8 @@ qt_add_executable(tst_sdk
     ../src/plugins/PluginHost.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
+    ../src/plugins/PluginViews.h
+    ../src/plugins/PluginViews.cpp
     ../src/OpenDocuments.h
     ../src/OpenDocuments.cpp
     ../src/FileTypes.h
@@ -416,6 +424,8 @@ qt_add_executable(tst_plugins
     ../src/plugins/PluginHost.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
+    ../src/plugins/PluginViews.h
+    ../src/plugins/PluginViews.cpp
     ../src/OpenDocuments.h
     ../src/OpenDocuments.cpp
     ../src/FileTypes.h
