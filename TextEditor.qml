@@ -49,7 +49,8 @@ Flickable {
     }
 
     contentWidth: Math.max(width, editorView.contentWidth + (minimap.visible ? minimap.width : 0))
-    contentHeight: Math.max(height, editorView.contentHeight)
+    // Half a view past the last line: it can be scrolled up to the middle.
+    contentHeight: Math.max(height, editorView.contentHeight + Math.round(height / 2))
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     // Scrolls by wheel and trackpad only: a mouse drag selects text.
