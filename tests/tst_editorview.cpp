@@ -2,11 +2,14 @@
 
 #include "EditorView.h"
 #include "InlineSuggester.h"
+#include "Minimap.h"
 #include "TextDocument.h"
 
 #include <QAccessible>
 #include <QInputMethodEvent>
 #include <QKeyEvent>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
@@ -58,6 +61,68 @@ public:
 };
 
 } // namespace
+
+void TestEditorView::minimapScrollsTheView()
+{
+    // As TextEditor.qml: a Flickable that scrolls by wheel only, the view and the minimap in it.
+    qmlRegisterType<kode::EditorView>("KodeTest", 1, 0, "EditorView");
+    qmlRegisterType<kode::Minimap>("KodeTest", 1, 0, "Minimap");
+    QQmlEngine engine;
+    QQmlComponent component{&engine};
+    component.setData(
+        R"(
+import QtQuick
+import KodeTest
+Window {
+    width: 600
+    height: 400
+    visible: true
+    property alias flick: flick
+    Flickable {
+        id: flick
+        anchors.fill: parent
+        contentHeight: Math.max(height, view.contentHeight + Math.round(height / 2))
+        boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton
+        EditorView {
+            id: view
+            objectName: "view"
+            x: flick.contentX
+            y: flick.contentY
+            width: flick.width - 100
+            height: flick.height
+            contentX: flick.contentX
+            contentY: flick.contentY
+        }
+        Minimap {
+            x: flick.contentX + flick.width - width
+            y: flick.contentY
+            width: 100
+            height: flick.height
+            view: view
+            onScrollRequested: contentY => flick.contentY = Math.max(0, Math.min(contentY, flick.contentHeight - flick.height))
+        }
+    }
+})",
+        QUrl{}
+    );
+    const std::unique_ptr<QObject> root{component.create()};
+    QVERIFY2(root != nullptr, qPrintable(component.errorString()));
+    auto *const window{qobject_cast<QQuickWindow *>(root.get())};
+    QVERIFY(window != nullptr);
+    auto *const view{window->findChild<kode::EditorView *>(QStringLiteral("view"))};
+    QStringList lines;
+    for (qint32 i{0}; i < 3000; ++i) {
+        lines.append(QStringLiteral("line %1").arg(i));
+    }
+    view->setText(lines.join(u'\n'));
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    QObject *const flick{root->property("flick").value<QObject *>()};
+    QCOMPARE(flick->property("contentY").toReal(), 0.0);
+    // A click below the slider centers the line there.
+    QTest::mouseClick(window, Qt::LeftButton, {}, QPoint{550, 300});
+    QTRY_VERIFY(flick->property("contentY").toReal() > 0.0);
+}
 
 void TestEditorView::typingMergesIntoOneUndo()
 {

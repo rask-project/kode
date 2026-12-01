@@ -8,6 +8,7 @@ class TestEditorView : public QObject
 {
     Q_OBJECT
 private slots:
+    void minimapScrollsTheView();
     void typingMergesIntoOneUndo();
     void newlineStartsANewUndo();
     void backspaceMergesAndUndoRestoresCaret();

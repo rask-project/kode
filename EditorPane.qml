@@ -711,8 +711,10 @@ Item {
                 pane.focusEditor();
         }
 
-        // A click in it makes this split the active one, as the editor's focus does.
+        // A click in it makes this split the active one, as the editor's focus does. Only while it shows
+        // one: over the editor it would keep presses from the minimap.
         TapHandler {
+            enabled: viewerLoader.active
             gesturePolicy: TapHandler.DragThreshold
             onTapped: pane.activated()
         }
