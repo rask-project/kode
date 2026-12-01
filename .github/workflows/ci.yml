@@ -91,6 +91,14 @@ jobs:
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure
 
+      # Plugins built on the last released SDK of this major must still load.
+      - name: Check the SDK's ABI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -nE 's/^set\(KODE_SDK_VERSION_(MAJOR|MINOR) ([0-9]+)\)$/\2/p' sdk/CMakeLists.txt | paste -sd. -)
+          tools/check-sdk-abi.sh "build/ci/sdk/libKodeSdk.${VERSION%%.*}.dylib" "$VERSION"
+
       # The self-contained app, to try a branch's build (ad hoc signed).
       - name: Package
         run: |

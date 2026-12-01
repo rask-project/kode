@@ -69,8 +69,8 @@ tasks for other build systems, more viewers (PDF, hex).
 ### Its repository
 
 ```
-kode-plugin-markdown/
-  CMakeLists.txt          find_package(KodeSdk 1.0) + kode_add_plugin()
+kode-markdown/
+  CMakeLists.txt          find_package(KodeSdk 1.1) + kode_add_plugin()
   kode-plugin.json        the manifest
   qml/                    Preview.qml, Settings.qml…
   src/                    its C++ (QML_ELEMENT types in namespace kode::plugins::markdown)
@@ -91,10 +91,15 @@ markdown/
   kode-plugin.json
   qml/KodePlugins/Markdown/
     qmldir
-    libkodeplugin_markdown.dylib     compiled QML + C++, signed ad hoc
-    Markdown.qmltypes
+    libkodeplugin_markdown.dylib     compiled QML + C++, stripped, signed ad hoc
   LICENSE
 ```
+
+Made by `cmake --build build --target package-plugin` (`kode_add_plugin()`,
+`sdk/cmake/KodePluginPackage.cmake`): the build's rpaths taken out (Kode
+resolves `@rpath` through its own), linked with `-dead_strip_dylibs` (only
+the Qt libraries it uses: Kode bundles some of Qt's, not all), zipped by
+`ditto` without extended attributes.
 
 ### Its manifest
 
@@ -104,7 +109,7 @@ markdown/
   "name": "Markdown",
   "version": "1.0.0",
   "description": "A live preview of Markdown documents.",
-  "repository": "https://github.com/rask-project/kode-plugin-markdown",
+  "repository": "https://github.com/rask-project/kode-markdown",
   "license": "MIT",
   "sdk": "1.0",
   "module": "KodePlugins.Markdown",
@@ -188,8 +193,9 @@ sdk/
   to their `Private`), no inline code touching members, no data members in
   public headers; what a plugin implements (providers) are QObjects called
   through their meta-object (`Q_INVOKABLE`, signals), so a new method is
-  not a vtable change. Checked by `abidiff` against the last release's
-  library in CI.
+  not a vtable change. CI checks the exported symbols against the last
+  released SDK of the same major (`tools/check-sdk-abi.sh`: libabigail
+  reads ELF, not Mach-O), so a layout or meaning change still needs review.
 - Qt: a plugin built with Qt 6.N loads in a Kode on Qt 6.M, M ≥ N (Qt's
   binary compatibility; the dylib links Kode's Qt frameworks by their
   `@rpath` names, already loaded). Plugins build with the Qt of the oldest
@@ -203,17 +209,21 @@ sdk/
 ### Getting it
 
 Kode's release workflow publishes
-`KodeSdk-<sdk version>-macos-arm64.tar.xz`: the headers, `libKodeSdk.dylib`,
-`Kode.Sdk`'s and `Rask.*`'s `.qmltypes` (for qmllint and qmlcachegen),
-`KodeSdkConfig.cmake` and `KodePlugin.cmake`. A plugin's CI downloads it
-with Qt 6.12 (`install-qt-action`); locally, `-DKodeSdk_DIR=` a Kode build
-tree's `sdk/` works as well.
+`KodeSdk-<sdk version>-macos-arm64.tar.xz` (`cmake --build <build> --target
+package-sdk`: the `sdk` install component): `include/Kode/Sdk/` (the public
+headers), `lib/libKodeSdk.dylib`, `qml/` (`Kode.Sdk`'s and `Rask.*`'s
+`qmldir`, `.qmltypes` and QML files, for qmllint and qmlcachegen) and
+`lib/cmake/KodeSdk/` (`KodeSdkConfig.cmake`, `KodePlugin.cmake`). A plugin's
+CI downloads it with Qt 6.12 (`install-qt-action`; Markdown's
+`tools/fetch-sdk.sh`: the newest Kode release whose SDK fits the manifest);
+locally, `-DKodeSdk_DIR=` a Kode build tree's `sdk/` works as well.
 
-`kode_add_plugin(markdown MODULE KodePlugins.Markdown MANIFEST
-kode-plugin.json QML_FILES … SOURCES …)`: `qt_add_qml_module` as a plugin
-library, linked to `KodeSdk::Sdk`, the manifest checked against its schema,
-an install step laying out the zip, signed ad hoc, and a `package` target
-making it.
+`kode_add_plugin(kodeplugin_markdown MANIFEST kode-plugin.json QML_FILES …
+SOURCES …)`: the manifest's `module` as a `qt_add_qml_module` plugin
+library linked to `KodeSdk::Sdk`, laid out in `<build>/plugin` as Kode
+loads it (`--plugin-folder <build>/plugin`), the manifest checked at
+configure time (id, name, version, module, an SDK this one serves), and a
+`package-plugin` target making the zip.
 
 ---
 
@@ -334,11 +344,11 @@ something else:
 {
   "plugins": [
     { "id": "markdown", "name": "Markdown", "description": "…",
-      "repository": "https://github.com/rask-project/kode-plugin-markdown",
+      "repository": "https://github.com/rask-project/kode-markdown",
       "icon": "text.document",
       "releases": [
         { "version": "1.0.0", "sdk": "1.0",
-          "url": "https://github.com/rask-project/kode-plugin-markdown/releases/download/v1.0.0/kode-plugin-markdown-1.0.0-macos-arm64.zip",
+          "url": "https://github.com/rask-project/kode-markdown/releases/download/v1.0.0/kode-plugin-markdown-1.0.0-macos-arm64.zip",
           "sha256": "…", "size": 412345 }
       ] }
   ]
@@ -489,7 +499,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P1 — Plugins found, enabled, loaded; commands | ✅ |
 | P2 — Toolbars and presenters; Markdown | ✅ |
 | P2b — Previews and viewers in a split; Images | ⬜ |
-| P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ⬜ |
+| P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | 🟡 |
 | P4 — Installing: the registry, Settings > Plugins | ⬜ |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
 | P6 — Processes, JSON-RPC, HTTP, secrets | ⬜ |
@@ -586,12 +596,14 @@ too.
 
 ### P3 — Packaging
 
-`kode_add_plugin()`, the manifest's JSON schema, the zip;
-`KodeSdk-<version>-macos-arm64.tar.xz` from `release.yml`; `abidiff`
-against the last release in `ci.yml`; `rask-project/kode-plugin-template`
+✅ `kode_add_plugin()` (the manifest checked in CMake, not by a JSON schema),
+the zip; ✅ `KodeSdk-<version>-macos-arm64.tar.xz` from `release.yml`;
+✅ the exported symbols against the last released SDK in `ci.yml`
+(`tools/check-sdk-abi.sh`); ✅ Markdown (`rask-project/kode-markdown`) on it,
+its CI and release workflows; ⬜ `rask-project/kode-plugin-template`
 (CI: build against the SDK artifact, qmllint, tests; release: the zip).
 Markdown and Images moved onto it.
-**Done when:** a tag on `kode-plugin-markdown` publishes a zip that Kode
+**Done when:** a tag on `kode-markdown` publishes a zip that Kode
 loads unpacked.
 
 ### P4 — Installing

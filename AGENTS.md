@@ -436,7 +436,14 @@ Guidance for AI agents working in this repository.
 - `sdk/` — the plugins' SDK (`docs/PLUGINS.md`): `libKodeSdk.<major>.dylib`
   backing the QML module `Kode.Sdk` (built into `sdk/qml`), versioned on
   its own (`KODE_SDK_VERSION_*`), hidden symbols with `KODE_SDK_EXPORT`,
-  embedded by `rask_embed_libraries()`. `Host` (what plugins may ask, by
+  embedded by `rask_embed_libraries()`; for plugins' builds the `sdk` install
+  component (headers, the library, `Kode.Sdk`'s and `Rask.*`'s QML types,
+  `KodeSdkConfig.cmake` and `sdk/cmake/KodePlugin.cmake`'s
+  `kode_add_plugin()`, whose `package-plugin` makes a plugin's zip:
+  `KodePluginPackage.cmake`), tarred by `package-sdk` (`release.yml`
+  publishes it), a build tree's `sdk/` usable as `KodeSdk_DIR` too;
+  `tools/check-sdk-abi.sh` (CI) compares its exported symbols with the last
+  released SDK's. `Host` (what plugins may ask, by
   document ids; Kode implements it; not part of the SDK's compatibility),
   `Workspace` (the documents, the active one and folder, opening),
   `DocumentRef` (a document's text, edits by version in one undo step,

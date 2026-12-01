@@ -74,3 +74,64 @@ foreach(source IN LISTS sources)
         set_property(SOURCE ${source} APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Debug>:-Wpadded>)
     endif()
 endforeach()
+
+# --- For plugins' builds (docs/PLUGINS.md, "Getting it") ---------------------
+# find_package(KodeSdk) from this build tree (-DKodeSdk_DIR=<build>/sdk) or
+# from the installed "sdk" component, which package-sdk tars as
+# dist/KodeSdk-<version>-macos-<arch>.tar.xz.
+include(CMakePackageConfigHelpers)
+set(sdk_cmake_files cmake/KodePlugin.cmake cmake/KodePluginPackage.cmake)
+foreach(file IN LISTS sdk_cmake_files)
+    configure_file(${file} "${CMAKE_CURRENT_BINARY_DIR}" COPYONLY)
+endforeach()
+
+set(KODE_SDK_RELATIVE_PREFIX ".")
+set(KODE_SDK_LIBRARY "${CMAKE_CURRENT_BINARY_DIR}/libKodeSdk.${KODE_SDK_VERSION_MAJOR}.dylib")
+set(KODE_SDK_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src;${CMAKE_CURRENT_BINARY_DIR}/src")
+set(KODE_SDK_LIBRARY_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+set(KODE_SDK_QML_DIRS "\"${CMAKE_CURRENT_BINARY_DIR}/qml\" \"${PROJECT_BINARY_DIR}/external/rask/qml\"")
+configure_file(cmake/KodeSdkConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/KodeSdkConfig.cmake" @ONLY)
+
+set(KODE_SDK_RELATIVE_PREFIX "../../..")
+set(KODE_SDK_LIBRARY "\${_KodeSdk_prefix}/lib/libKodeSdk.${KODE_SDK_VERSION_MAJOR}.dylib")
+set(KODE_SDK_INCLUDE_DIRS "\${_KodeSdk_prefix}/include")
+set(KODE_SDK_LIBRARY_DIR "\${_KodeSdk_prefix}/lib")
+set(KODE_SDK_QML_DIRS "\"\${_KodeSdk_prefix}/qml\"")
+configure_file(cmake/KodeSdkConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/install/KodeSdkConfig.cmake" @ONLY)
+
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/KodeSdkConfigVersion.cmake"
+    VERSION ${KODE_SDK_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+
+install(TARGETS kode_sdk LIBRARY DESTINATION lib COMPONENT sdk EXCLUDE_FROM_ALL)
+install(FILES ${public_headers} "${CMAKE_CURRENT_BINARY_DIR}/src/Kode/Sdk/kodesdk_export.h"
+    DESTINATION include/Kode/Sdk COMPONENT sdk EXCLUDE_FROM_ALL
+)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qml/Kode/Sdk/qmldir" "${CMAKE_CURRENT_BINARY_DIR}/qml/Kode/Sdk/kode_sdk.qmltypes"
+    DESTINATION qml/Kode/Sdk COMPONENT sdk EXCLUDE_FROM_ALL
+)
+# Rask's modules, which plugins' QML imports: their types, for qmllint and qmlcachegen.
+install(DIRECTORY "${PROJECT_BINARY_DIR}/external/rask/qml/Rask"
+    DESTINATION qml COMPONENT sdk EXCLUDE_FROM_ALL
+    FILES_MATCHING PATTERN "qmldir" PATTERN "*.qmltypes" PATTERN "*.qml"
+)
+install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/install/KodeSdkConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/KodeSdkConfigVersion.cmake"
+        ${sdk_cmake_files}
+    DESTINATION lib/cmake/KodeSdk COMPONENT sdk EXCLUDE_FROM_ALL
+)
+
+set(sdk_package "KodeSdk-${KODE_SDK_VERSION}-macos-${CMAKE_OSX_ARCHITECTURES}")
+set(sdk_stage "${PROJECT_BINARY_DIR}/sdk-package")
+add_custom_target(package-sdk
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${sdk_stage}"
+    COMMAND "${CMAKE_COMMAND}" --install "${PROJECT_BINARY_DIR}" --component sdk --prefix "${sdk_stage}/${sdk_package}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${PROJECT_BINARY_DIR}/dist"
+    COMMAND tar -C "${sdk_stage}" -cJf "${PROJECT_BINARY_DIR}/dist/${sdk_package}.tar.xz" "${sdk_package}"
+    COMMENT "Packaging dist/${sdk_package}.tar.xz"
+    VERBATIM
+)
+# Rask's modules' types are made with the app.
+add_dependencies(package-sdk kode_sdk kode)
