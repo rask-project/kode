@@ -12,11 +12,14 @@ PluginService {
     Greeter {
         id: greeter
     }
+
     Command {
         name: "hello.greet"
         onTriggered: {
             service.greeted += 1;
             service.lastGreeting = greeter.greet(service.Plugin.setting("greeting"), Workspace.activeDocument?.name ?? "Kode");
+
+            console.debug(this, service.lastGreeting);
         }
     }
 }
