@@ -412,7 +412,7 @@ set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_sdk PROPERT
 add_test(NAME tst_sdk COMMAND tst_sdk)
 set_tests_properties(tst_sdk PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# The tests' plugin (tests/plugins/hello), loaded by tst_plugins from its build folder.
+# The tests' plugin (tests/plugins/hello), loaded by tst_plugins from its build folder's plugin/.
 add_subdirectory(plugins/hello)
 
 qt_add_executable(tst_plugins
@@ -443,7 +443,7 @@ target_include_directories(tst_plugins PRIVATE ../src ../src/editor ../src/forma
 target_link_libraries(tst_plugins PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
 target_compile_definitions(tst_plugins PRIVATE
     KODE_VERSION="${KODE_DISPLAY_VERSION}"
-    KODE_TEST_PLUGIN="${CMAKE_CURRENT_BINARY_DIR}/plugins/hello"
+    KODE_TEST_PLUGIN="${CMAKE_CURRENT_BINARY_DIR}/plugins/hello/plugin"
 )
 set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_plugins PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 add_dependencies(tst_plugins kodeplugin_hello)

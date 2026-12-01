@@ -1,17 +1,12 @@
-# The tests' plugin, laid out as Kode loads a plugin being made
-# (kode --plugin <this build folder>): kode-plugin.json beside qml/.
-qt_add_qml_module(kodeplugin_hello
-    URI KodePlugins.Hello
-    VERSION 1.0
-    PLUGIN_TARGET kodeplugin_hello
-    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/KodePlugins/Hello"
-    IMPORT_PATH "${PROJECT_BINARY_DIR}/sdk/qml"
+# The tests' plugin, made as every plugin is (kode_add_plugin(), the SDK of
+# this build): laid out in <this build folder>/plugin as Kode loads it.
+set(KodeSdk_VERSION_MAJOR ${KODE_SDK_VERSION_MAJOR})
+set(KodeSdk_VERSION_MINOR ${KODE_SDK_VERSION_MINOR})
+set(KodeSdk_QML_DIRS "${PROJECT_BINARY_DIR}/sdk/qml")
+include("${PROJECT_SOURCE_DIR}/sdk/cmake/KodePlugin.cmake")
+
+kode_add_plugin(kodeplugin_hello
+    MANIFEST kode-plugin.json
     QML_FILES Service.qml
     SOURCES Greeter.h Greeter.cpp
 )
-set_target_properties(kodeplugin_hello PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/qml/KodePlugins/Hello"
-)
-target_link_libraries(kodeplugin_hello PRIVATE KodeSdk::Sdk)
-target_compile_options(kodeplugin_hello PRIVATE -fno-exceptions)
-configure_file(kode-plugin.json "${CMAKE_CURRENT_BINARY_DIR}/kode-plugin.json" COPYONLY)
