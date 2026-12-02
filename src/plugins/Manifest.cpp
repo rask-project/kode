@@ -173,6 +173,7 @@ std::expected<QList<Place>, QString> readPlaces(const QJsonArray &array, const Q
             .title = object.value(u"title"_s).toString(),
             .icon = object.value(u"icon"_s).toString(),
             .at = object.value(u"at"_s).toString(u"right"_s),
+            .folderContains = strings(object.value(u"folderContains"_s)),
         };
         if (place.at != u"right"_s && place.at != u"bottom"_s) {
             return std::unexpected{tr("Each of its %1 is at the right or at the bottom.").arg(kind)};

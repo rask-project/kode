@@ -28,7 +28,8 @@ Item {
 
     // 0: the folder's tree; then the plugins' pages.
     property int page: 0
-    readonly property var pluginPages: Plugins.sidebarPages
+    // Those the folder shows (git's only in a repository).
+    readonly property var pluginPages: folderPlaces.shown
 
     property url folder
     // The file of the document in view, marked in the tree.
@@ -463,6 +464,24 @@ Item {
             currentIndex: sidebar.page
             onActivated: index => sidebar.page = index
         }
+    }
+
+    FolderPlaces {
+        id: folderPlaces
+
+        // The page shown, kept by its key as the pages come and go.
+        property string shownKey
+
+        folder: sidebar.folder
+        places: Plugins.sidebarPages
+        onShownChanged: {
+            const index = shown.findIndex(page => page.key === shownKey);
+            sidebar.page = index < 0 ? 0 : index + 1;
+        }
+    }
+    Binding {
+        folderPlaces.shownKey: sidebar.page > 0 ? (sidebar.pluginPages[sidebar.page - 1]?.key ?? "") : ""
+        delayed: true
     }
 
     // A plugin's page, in place of the tree.

@@ -63,6 +63,8 @@ struct Place {
     QString icon;
     // A panel page's side until the user moves it: "right" or "bottom".
     QString at;
+    // Shown only for a folder holding one of these, or under one that does (".git"); empty: always.
+    QStringList folderContains;
 };
 
 struct Manifest {

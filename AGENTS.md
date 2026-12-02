@@ -125,7 +125,9 @@ Guidance for AI agents working in this repository.
   `Files::decorate()` fills by folder; `at(url)` again when `revision`
   moves; a folder above one gets a dot, an ignored file is dimmed); text, icon
   and row sizes from `Preferences.sidebarSize`; the plugins' pages
-  (`Plugins.sidebarPages`) in place of the tree, a `SegmentedControl` (Files
+  (`Plugins.sidebarPages`, those the folder shows: `src/plugins/FolderPlaces`,
+  a page's `folderContains` found in the folder or above it, as git finds
+  a repository) in place of the tree, a `SegmentedControl` (Files
   first) under the title bar while there are any (`page`);
 - `src/FileTree.{h,cpp}` — `FileTree`: a `QSortFilterProxyModel` over a
   `QFileSystemModel` (a `remote::RemoteTree` for an ssh:// folder: `remote`,

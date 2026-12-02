@@ -1,6 +1,7 @@
 #include "tst_plugins.h"
 
 #include "Document.h"
+#include "FolderPlaces.h"
 #include "Manifest.h"
 #include "OpenDocuments.h"
 #include "PluginHost.h"
@@ -870,6 +871,34 @@ void TestPlugins::placesPagesAndItems()
     QVERIFY(plugins.panelPages().isEmpty());
     QVERIFY(plugins.statusItems().isEmpty());
     QVERIFY(plugins.settingsPageOf(u"hello"_s).isEmpty());
+}
+
+void TestPlugins::showsPagesForTheirFolders()
+{
+    const Kode kode;
+    QTemporaryDir dir;
+    QVERIFY(QDir{dir.path()}.mkpath(u"sub/deep"_s));
+    const QVariantMap always{{u"key"_s, u"p/Always"_s}};
+    const QVariantMap inRepository{{u"key"_s, u"p/Git"_s}, {u"folderContains"_s, QStringList{u".git"_s}}};
+    kode::FolderPlaces places;
+    places.setPlaces({always, inRepository});
+    QCOMPARE(places.shown(), (QVariantList{always}));
+
+    // Outside a repository: only the page without a condition.
+    places.setFolder(QUrl::fromLocalFile(dir.filePath(u"sub/deep"_s)));
+    QTRY_COMPARE(places.shown(), (QVariantList{always}));
+
+    // A repository made above the folder (git init): found when asked again.
+    QVERIFY(QDir{dir.path()}.mkdir(u".git"_s));
+    places.check();
+    QTRY_COMPARE(places.shown(), (QVariantList{always, inRepository}));
+    places.setFolder(QUrl::fromLocalFile(dir.path()));
+    QTRY_COMPARE(places.shown(), (QVariantList{always, inRepository}));
+
+    // Gone again.
+    QVERIFY(QDir{dir.filePath(u".git"_s)}.removeRecursively());
+    places.check();
+    QTRY_COMPARE(places.shown(), (QVariantList{always}));
 }
 
 void TestPlugins::keepsSecretSettingsInTheKeychain()

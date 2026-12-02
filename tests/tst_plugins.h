@@ -37,6 +37,7 @@ private slots:
     void givesWayToKodesShortcuts();
     void keepsSettings();
     void placesPagesAndItems();
+    void showsPagesForTheirFolders();
     void keepsSecretSettingsInTheKeychain();
     void hidesADisabledPluginsCommands();
 

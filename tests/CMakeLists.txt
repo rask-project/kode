@@ -435,6 +435,8 @@ add_subdirectory(plugins/hello)
 qt_add_executable(tst_plugins
     tst_plugins.h
     tst_plugins.cpp
+    ../src/plugins/FolderPlaces.h
+    ../src/plugins/FolderPlaces.cpp
     ../src/plugins/Manifest.h
     ../src/plugins/Manifest.cpp
     ../src/plugins/PluginHost.h
