@@ -443,7 +443,7 @@ git's; they stay in P7 as planned.
 | G1 — The plugin's base; blame (line, tip, file); the branch item | ✅ |
 | G2 — Changed lines in the gutter, the peek; the tree's status | 🚧 |
 | G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | ⬜ |
-| G4 — The Git page: stage, unstage, discard, commit; `DiffView` | 🚧 |
+| G4 — The Git page: stage, unstage, discard, commit; `DiffView` | ✅ |
 | G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | ⬜ |
 | G6 — History, commit details, line history; `openText()` | ⬜ |
 | G7 — Conflicts; stash; Output | ⬜ |
@@ -516,7 +516,7 @@ message, the merge left to the terminal).
 The Git page, `DiffView` in a split, Compare With.
 **Done when:** a change is staged, reviewed in a diff and committed from
 Kode, and amended.
-**Status:** 🚧 the page (`GitPage`, `Repository`: `git status
+**Status:** ✅ the page (`GitPage`, `Repository`: `git status
 --porcelain=v2 -z --untracked-files=all`), its groups (Merge Changes,
 Staged, Changes, Untracked; collapsed by their title), stage, unstage
 (`rm --cached` before the first commit), discard (asked; untracked files
@@ -534,7 +534,9 @@ files changed, untracked too: `Plugin.setBadge()`). The changed words inside a c
 removed and the one added beside it, their common subsequence; lines
 sharing no word tinted whole). Compare With… (the editor's right-click
 menu: a branch, tag or commit asked in a sheet, HEAD~1 first, the last
-one again). Checked by hand here. ⬜ The inline view. Changes made outside Kode (the
+one again). The inline view (the bar's button, `Preferences.unifiedDiff`:
+one text, each change's removed lines before its added ones, numbered by
+the after side). Checked by hand here. Changes made outside Kode (the
 terminal's add, commit, checkout) show at once: each repository shown is
 watched (`FileWatch`, SDK 1.6: its git folder and `logs/HEAD`; reads run
 with `--no-optional-locks`, so they never write the index themselves);

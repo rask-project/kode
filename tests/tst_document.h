@@ -34,6 +34,7 @@ private slots:
     void reportsALargeFileItCannotRead();
     void alignsAComparison();
     void marksTheChangedWords();
+    void unifiesAComparison();
     void keepsAReadOnlyTextAsItIs();
 
 private:

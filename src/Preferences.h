@@ -33,6 +33,8 @@ class Preferences : public QObject
     Q_PROPERTY(bool showInvisibles READ showInvisibles WRITE setShowInvisibles NOTIFY changed)
     Q_PROPERTY(bool showIndentGuides READ showIndentGuides WRITE setShowIndentGuides NOTIFY changed)
     Q_PROPERTY(bool showMinimap READ showMinimap WRITE setShowMinimap NOTIFY changed)
+    // Comparisons in one text, removed lines before added ones (else side by side).
+    Q_PROPERTY(bool unifiedDiff READ unifiedDiff WRITE setUnifiedDiff NOTIFY changed)
     // Re-Indent the whole text before saving it.
     Q_PROPERTY(bool reindentOnSave READ reindentOnSave WRITE setReindentOnSave NOTIFY changed)
     // Formatting before saving: Formatters::FormatOnSave (off, the lines edited, the whole document).
@@ -96,6 +98,8 @@ public:
     void setShowIndentGuides(bool show);
     [[nodiscard]] static bool showMinimap();
     void setShowMinimap(bool show);
+    [[nodiscard]] static bool unifiedDiff();
+    void setUnifiedDiff(bool unified);
     [[nodiscard]] static bool reindentOnSave();
     void setReindentOnSave(bool reindent);
     [[nodiscard]] static qint32 formatOnSave();

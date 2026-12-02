@@ -395,6 +395,22 @@ void TestDocument::alignsAComparison()
     QCOMPARE(comparison.changeFrom(5, false), 4);
 }
 
+void TestDocument::unifiesAComparison()
+{
+    using namespace Qt::StringLiterals;
+    const kode::Comparison::Sides one{kode::Comparison::align(u"a\nold b\nc\nd\n"_s, u"a\nnew b\nc\nadded\nd\n"_s, true)
+    };
+    QCOMPARE(one.after, u"a\nold b\nnew b\nc\nadded\nd"_s);
+    // The after side's numbers; removed lines none.
+    QCOMPARE(one.afterNumbers, (QList<qint32>{1, 0, 2, 3, 4, 5}));
+    QCOMPARE(one.changes, (QList<qint32>{1, 4}));
+    QCOMPARE(one.afterBands.size(), 3);
+    QCOMPARE(one.afterSpans.size(), 2);
+    QCOMPARE(one.afterSpans.at(0).line, 1);
+    QCOMPARE(one.afterSpans.at(1).line, 2);
+    QVERIFY(one.before.isEmpty());
+}
+
 void TestDocument::marksTheChangedWords()
 {
     using namespace Qt::StringLiterals;

@@ -7,7 +7,8 @@ import Rask.Controls
 import Rask.Platform
 
 // A comparison's two sides (docs/GIT.md, "Diffs"): read-only editors side by
-// side, each line facing the same line of the other, scrolled together;
+// side, each line facing the same line of the other, scrolled together, or
+// one inline (`Preferences.unifiedDiff`, the bar's button);
 // Navigate > Next/Previous Change (⌥F5, ⌥⇧F5) and the bar's arrows go from
 // change to change.
 Item {
@@ -17,17 +18,29 @@ Item {
     // Behind the text, as the editor's.
     property color backgroundColor: "transparent"
 
+    readonly property bool unified: Preferences.unifiedDiff
+
     function goToChange(forward: bool) {
-        const side = before.editor.activeFocus ? before : after;
+        const side = root.unified ? single : (before.editor.activeFocus ? before : after);
         const line = root.comparison.changeFrom(side.editor.cursorLine, forward);
         if (line < 0)
             return;
+        if (root.unified) {
+            single.editor.jumpTo(line, 0);
+            return;
+        }
         before.editor.jumpTo(line, 0);
         after.editor.jumpTo(line, 0);
     }
 
     function focusEditor() {
-        after.editor.forceActiveFocus();
+        (root.unified ? single : after).editor.forceActiveFocus();
+    }
+
+    Binding {
+        target: root.comparison
+        property: "unified"
+        value: root.unified
     }
 
     // Each side's title, the count of changes and the arrows.
@@ -45,6 +58,7 @@ Item {
             anchors.leftMargin: 10
             anchors.right: divider.left
             anchors.verticalCenter: parent.verticalCenter
+            visible: !root.unified
             text: root.comparison.titles[0] ?? ""
             elide: Text.ElideRight
             font.pixelSize: 11
@@ -53,7 +67,7 @@ Item {
         }
 
         RowLayout {
-            anchors.left: divider.right
+            anchors.left: root.unified ? parent.left : divider.right
             anchors.leftMargin: 10
             anchors.right: parent.right
             anchors.rightMargin: 6
@@ -62,7 +76,7 @@ Item {
 
             Label {
                 Layout.fillWidth: true
-                text: root.comparison.titles[1] ?? ""
+                text: root.unified ? `${root.comparison.titles[0] ?? ""} → ${root.comparison.titles[1] ?? ""}` : (root.comparison.titles[1] ?? "")
                 elide: Text.ElideRight
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
@@ -94,12 +108,22 @@ Item {
                 toolTip: qsTr("Next Change (⌥F5)")
                 onClicked: root.goToChange(true)
             }
+            BarButton {
+                implicitWidth: 22
+                implicitHeight: 20
+                icon.name: root.unified ? "rectangle.split.2x1" : "rectangle.split.1x2"
+                icon.width: 12
+                icon.height: 12
+                toolTip: root.unified ? qsTr("Side by Side") : qsTr("Inline")
+                onClicked: Preferences.unifiedDiff = !root.unified
+            }
         }
 
         Rectangle {
             id: divider
 
             x: Math.round(parent.width / 2)
+            visible: !root.unified
             width: 1
             height: parent.height
             color: Qt.alpha(SystemColors.label, 0.1)
@@ -132,6 +156,7 @@ Item {
         id: before
 
         anchors.left: parent.left
+        visible: !root.unified
         editor.document: root.comparison.before
         onContentYChanged: after.contentY = before.contentY
     }
@@ -141,6 +166,7 @@ Item {
 
         anchors.right: parent.right
         width: root.width - before.width - 1
+        visible: !root.unified
         editor.document: root.comparison.after
         onContentYChanged: before.contentY = after.contentY
     }
@@ -150,6 +176,16 @@ Item {
         anchors.bottom: parent.bottom
         x: before.width
         width: 1
+        visible: !root.unified
         color: Qt.alpha(SystemColors.label, 0.1)
+    }
+
+    Side {
+        id: single
+
+        anchors.left: parent.left
+        width: root.width
+        visible: root.unified
+        editor.document: root.comparison.unifiedText
     }
 }

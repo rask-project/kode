@@ -26,6 +26,7 @@ const QString wrapKey{QStringLiteral("view/wrap")};
 const QString showInvisiblesKey{QStringLiteral("view/showInvisibles")};
 const QString showIndentGuidesKey{QStringLiteral("view/showIndentGuides")};
 const QString showMinimapKey{QStringLiteral("view/showMinimap")};
+const QString unifiedDiffKey{QStringLiteral("view/unifiedDiff")};
 const QString reindentOnSaveKey{QStringLiteral("editor/reindentOnSave")};
 const QString formatOnSaveKey{QStringLiteral("editor/formatOnSave")};
 const QString indentWithTabsKey{QStringLiteral("editor/indentWithTabs")};
@@ -148,6 +149,16 @@ bool Preferences::showMinimap()
 void Preferences::setShowMinimap(bool show)
 {
     store(showMinimapKey, show);
+}
+
+bool Preferences::unifiedDiff()
+{
+    return QSettings().value(unifiedDiffKey, false).toBool();
+}
+
+void Preferences::setUnifiedDiff(bool unified)
+{
+    store(unifiedDiffKey, unified);
 }
 
 bool Preferences::reindentOnSave()

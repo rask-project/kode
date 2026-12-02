@@ -88,7 +88,9 @@ Guidance for AI agents working in this repository.
   read-only `TextEditor`s side by side over `Comparison` (`src/Comparison`:
   the sides aligned with blank lines on a worker, `format::lineDiff()`,
   each numbered by its own lines, removed and added lines tinted, the words changed in a pair of them
-  more (`Decorations::Span`); scrolled
+  more (`Decorations::Span`); or inline (`unified`, the bar's button,
+  `Preferences.unifiedDiff`: one text, removed lines before added ones,
+  numbered by the after side; only the documents shown hold text); scrolled
   together; Navigate > Next/Previous Change, `goToChange()`), a `Document`
   of its own (`OpenDocuments::compare()`, a `kode-compare:` URL, viewed:
   no language server, linter or plugin sees it; opened by a plugin's

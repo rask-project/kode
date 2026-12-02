@@ -199,16 +199,62 @@ void markWords(
     appendSpans(right.spans, afterLine, after, b, common.after, addedWordTint);
 }
 
+// One text: the lines kept, each change's removed lines then its added ones.
+[[nodiscard]] Comparison::Sides unifiedSides(const QString &before, const QString &after)
+{
+    const QList<QStringView> a{linesOf(before)};
+    const QList<QStringView> b{linesOf(after)};
+    Side one;
+    QList<qint32> changes;
+    qsizetype nextB{0};
+    const auto same{[&](qsizetype untilB) {
+        for (; nextB < untilB; ++nextB) {
+            one.add(b.at(nextB), nextB);
+        }
+    }};
+    for (const format::LineChange &change : format::lineDiff(before, after)) {
+        const qsizetype removed{std::min(change.beforeCount, a.size() - change.before)};
+        const qsizetype added{std::min(change.afterCount, b.size() - change.after)};
+        same(std::min(change.after, b.size()));
+        if (removed <= 0 && added <= 0) {
+            continue;
+        }
+        const qsizetype at{one.lines.size()};
+        changes.append(static_cast<qint32>(at));
+        for (qsizetype pair{0}; pair < std::min(removed, added); ++pair) {
+            markWords(a.at(change.before + pair), b.at(change.after + pair), at + pair, at + removed + pair, one, one);
+        }
+        one.addTinted(a, change.before, removed, removedTint);
+        // Removed lines go unnumbered: the numbers are the after side's.
+        std::fill(one.numbers.end() - removed, one.numbers.end(), 0);
+        one.addTinted(b, change.after, added, addedTint);
+        nextB = change.after + added;
+    }
+    same(b.size());
+    std::ranges::stable_sort(one.spans, {}, &Decorations::Span::line);
+    return Comparison::Sides{
+        .after = one.lines.join(u'\n'),
+        .afterNumbers = std::move(one.numbers),
+        .afterBands = std::move(one.bands),
+        .afterSpans = std::move(one.spans),
+        .changes = std::move(changes),
+    };
+}
+
 } // namespace
 
 Comparison::Comparison(QObject *parent) : QObject{parent}
 {
     m_before.setReadOnly(true);
     m_after.setReadOnly(true);
+    m_unified.setReadOnly(true);
 }
 
-Comparison::Sides Comparison::align(const QString &before, const QString &after)
+Comparison::Sides Comparison::align(const QString &before, const QString &after, bool unified)
 {
+    if (unified) {
+        return unifiedSides(before, after);
+    }
     const QList<QStringView> a{linesOf(before)};
     const QList<QStringView> b{linesOf(after)};
     Side left;
@@ -265,15 +311,35 @@ void Comparison::setTexts(
 {
     m_before.detectSyntax(fileName);
     m_after.detectSyntax(fileName);
+    m_unified.detectSyntax(fileName);
     m_titles = titles;
+    m_beforeText = before;
+    m_afterText = after;
+    compare();
+}
+
+void Comparison::setUnified(bool unified)
+{
+    if (this->unified() == unified) {
+        return;
+    }
+    m_unifiedShown = unified ? 1U : 0U;
+    compare();
+}
+
+void Comparison::compare()
+{
     m_ready = 0U;
     const quint64 generation{++m_generation};
     emit changed();
     QPromise<Sides> promise;
     QFuture<Sides> future{promise.future()};
-    QThreadPool::globalInstance()->start([promise = std::move(promise), before, after]() mutable {
+    QThreadPool::globalInstance()->start([promise = std::move(promise),
+                                          before = m_beforeText,
+                                          after = m_afterText,
+                                          unified = quint64{m_unifiedShown}]() mutable {
         promise.start();
-        promise.addResult(align(before, after));
+        promise.addResult(align(before, after, unified != 0U));
         promise.finish();
     });
     future.then(this, [this, generation](Sides sides) {
@@ -285,6 +351,21 @@ void Comparison::setTexts(
 
 void Comparison::show(Sides sides)
 {
+    // Only the documents shown hold text.
+    if (unified()) {
+        m_before.setText({});
+        m_after.setText({});
+        m_unified.setLineNumbers(std::move(sides.afterNumbers));
+        m_unified.setText(sides.after);
+        m_unified.decorations().setBands(std::move(sides.afterBands));
+        m_unified.decorations().setSpans(std::move(sides.afterSpans));
+        emit m_unified.decorationsChanged();
+        m_changes = std::move(sides.changes);
+        m_ready = 1U;
+        emit changed();
+        return;
+    }
+    m_unified.setText({});
     m_before.setLineNumbers(std::move(sides.beforeNumbers));
     m_after.setLineNumbers(std::move(sides.afterNumbers));
     m_before.setText(sides.before);
