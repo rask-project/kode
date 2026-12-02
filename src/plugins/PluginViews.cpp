@@ -19,6 +19,7 @@ PluginPresenter::PluginPresenter(QString key, sdk::Presenter &presenter, QObject
 {
     presenter.setParent(this);
     connect(&presenter, &sdk::Presenter::changed, this, &LinePresenter::changed);
+    connect(&presenter, &sdk::Presenter::linesChanged, this, &LinePresenter::linesChanged);
 }
 
 sdk::LineLook PluginPresenter::look(qsizetype line)

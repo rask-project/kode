@@ -624,6 +624,7 @@ void EditorView::setPresenter(LinePresenter *presenter)
     m_presenter = presenter;
     if (presenter != nullptr) {
         connect(presenter, &LinePresenter::changed, this, &EditorView::lookChanged);
+        connect(presenter, &LinePresenter::linesChanged, this, &EditorView::lookLinesChanged);
         connect(presenter, &QObject::destroyed, this, [this] { setPresenter(nullptr); });
     }
     lookChanged();
@@ -643,7 +644,35 @@ void EditorView::setPresenting(bool presenting)
 void EditorView::lookChanged()
 {
     // Rows are counted otherwise (headings take two): from the line at the top.
+    m_lookLines = {-1, -1};
     resetWrap(topLine());
+}
+
+void EditorView::lookLinesChanged(qsizetype first, qsizetype last)
+{
+    if (!presented() || first < 0 || last < first) {
+        return;
+    }
+    // Counted when laying out: an edit's lines may not be in m_wrapIndex yet.
+    m_lookLines = m_lookLines.first < 0
+                      ? std::pair{first, last}
+                      : std::pair{std::min(first, m_lookLines.first), std::max(last, m_lookLines.second)};
+    polish();
+}
+
+qsizetype EditorView::countLookLines()
+{
+    const auto [first, last]{std::exchange(m_lookLines, {-1, -1})};
+    const qsizetype lines{buffer().lineCount()};
+    if (first < 0 || !indexed() || first >= lines) {
+        return 0;
+    }
+    const qsizetype end{std::min(last, lines - 1)};
+    // The lines in view are measured again as they are laid out; the line at the top stays.
+    const qsizetype anchor{topLine()};
+    const qsizetype before{rowOfLine(anchor)};
+    m_wrapIndex.linesReplaced(buffer(), first, end - first, end - first);
+    return rowOfLine(anchor) - before;
 }
 
 // --- suggestions ----------------------------------------------------------
@@ -3786,7 +3815,8 @@ void EditorView::updatePolish()
         return top >= m_contentY && top + m_lineHeight <= m_contentY + height();
     }};
     const bool caretShown{caretInView()};
-    const qsizetype shift{layoutRows()};
+    const qsizetype counted{countLookLines()};
+    const qsizetype shift{counted + layoutRows()};
     layoutDecorations();
     layoutMatches();
     layoutInvisibles();

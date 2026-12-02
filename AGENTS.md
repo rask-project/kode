@@ -463,7 +463,7 @@ Guidance for AI agents working in this repository.
   `Command` (a manifest's command's handler), `PluginService` (the root of
   a plugin's service), `ViewRef` (a split's view for a toolbar: selection,
   edits in one undo step, `presenting`), `Presenter` and `LineLook` (how a
-  document's lines look: SDK 1.1), `Suggester` (suggestions after the caret:
+  document's lines look: SDK 1.1; `linesChanged()`, only some lines: SDK 1.4), `Suggester` (suggestions after the caret:
   `request()` by ticket, `answer()`; SDK 1.2, with `DocumentRef.lineAt()`/
   `lineStart()`), `ViewerRef` (a viewer's file and Kode's saving:
   `modified`, `saveRequested()`, `saveFinished()`; SDK 1.3), `Http`/`HttpReply` (HTTP and HTTPS through NSURLSession,
@@ -476,13 +476,14 @@ Guidance for AI agents working in this repository.
   over the old one; `Plugins.install()`, Settings > Plugins' Install…, in
   Downloads, after a warning), `PluginHost` (QML singleton,
   the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
+  edits followed only once a plugin is active: `followEdits()`;
   `Main.qml` binds the active document and folder, and opens what a plugin
   asks: `openRequested`; it owns `Plugins`), `Manifest` (`kode-plugin.json`
   read and checked), `Plugins` (QML singleton: the plugins found — the
   installed folder, `AppDataLocation/Plugins`, then `--plugin-folder`/
   `KODE_PLUGIN_PATH` —, turned off (`plugins/disabled`), activated on a
   command, a syntax or a folder's file, loaded by `loadFromModule()`; the
-  crash guard `plugins/loading`, safe mode `--safe-mode` or ⌥ held; each
+  crash guard `plugins/loading`, until a plugin's library has loaded; safe mode `--safe-mode` or ⌥ held; each
   plugin's settings in `plugins/<id>/settings`; `PluginCommands`, a menu's
   commands from the manifests whose `when` holds, Kode's shortcuts taken
   away: `reserveShortcuts()`; `toolbarFor()` and `presenterFor()`, the
@@ -666,7 +667,9 @@ Guidance for AI agents working in this repository.
     definition (`definitionRequested`).
   - Presenting (`presenter`, a `LinePresenter` from `Plugins.presenterFor()`,
     `presenting`): each row asks its line's `sdk::LineLook` and is reused
-    only with the same look; the look's formats replace the highlighting
+    only with the same look; the presenter's `linesChanged()` counts only
+    those lines again (`m_lookLines`, in `updatePolish()`), `changed()`
+    every line; the look's formats replace the highlighting
     (kept in code blocks), a hidden span takes no room (letter spacing of
     minus its advance), pads add room, a heading is larger over
     `headingSpan()` rows (counted in the `WrapIndex`, used then even without

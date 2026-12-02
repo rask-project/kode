@@ -203,6 +203,8 @@ private:
         static constexpr quint64 Enabled{1U};
         static constexpr quint64 Active{2U};
         static constexpr quint64 Development{4U};
+        // Its library is loaded: what loads more of its module needs no crash guard.
+        static constexpr quint64 Loaded{8U};
 
         plugins::Manifest manifest;
         QString folder;
@@ -234,6 +236,8 @@ private:
     // The usable plugin's component of `list` for `file` ("plugin/Component"); empty: none.
     [[nodiscard]] QString shownBy(QList<plugins::Viewer> plugins::Manifest::*list, const QUrl &file) const;
     void changed(const QString &id);
+    // `load` with the crash guard on `entry` the first time its library may load.
+    template <typename Load> void guarded(Entry &entry, Load load);
     // `entry`'s suggester `name`, made once; null when it fails (its error kept).
     [[nodiscard]] sdk::Suggester *suggester(Entry &entry, const QString &name);
 

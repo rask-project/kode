@@ -393,24 +393,24 @@ bool Plugins::activate(const QString &id)
     if (m_engine == nullptr) {
         return false;
     }
-    QSettings settings;
-    settings.setValue(loadingKey, id);
-    settings.sync();
     m_engine->addImportPath(QDir{entry->folder}.filePath(u"qml"_s));
     entry->flags |= Entry::Active;
+    m_host->followEdits();
     if (!entry->manifest.service.isEmpty()) {
-        QQmlComponent component{m_engine};
-        component.loadFromModule(entry->manifest.module, entry->manifest.service);
-        std::unique_ptr<QObject> service{component.isReady() ? component.create() : nullptr};
-        if (service == nullptr) {
-            entry->error = component.errorString().trimmed();
-            entry->flags &= ~Entry::Active;
-        } else {
+        guarded(*entry, [this, entry] {
+            QQmlComponent component{m_engine};
+            component.loadFromModule(entry->manifest.module, entry->manifest.service);
+            std::unique_ptr<QObject> service{component.isReady() ? component.create() : nullptr};
+            if (service == nullptr) {
+                entry->error = component.errorString().trimmed();
+                entry->flags &= ~Entry::Active;
+                return false;
+            }
             QJSEngine::setObjectOwnership(service.get(), QJSEngine::CppOwnership);
             entry->service.reset(service.release());
-        }
+            return true;
+        });
     }
-    settings.remove(loadingKey);
     changed(id);
     if (!entry->error.isEmpty()) {
         rebuildCommands();
@@ -428,12 +428,11 @@ QQmlComponent *Plugins::component(Entry &entry, const QString &name)
         return made;
     }
     auto component{std::make_unique<QQmlComponent>(m_engine, this)};
-    // Its library may load only now (a plugin without a service): guarded as activate() is.
-    QSettings settings;
-    settings.setValue(loadingKey, entry.manifest.id);
-    settings.sync();
-    component->loadFromModule(entry.manifest.module, name);
-    settings.remove(loadingKey);
+    // Its library may load only now (a plugin without a service).
+    guarded(entry, [&component, &entry, &name] {
+        component->loadFromModule(entry.manifest.module, name);
+        return component->isReady();
+    });
     if (!component->isReady()) {
         entry.error = component->errorString().trimmed();
         changed(entry.manifest.id);
@@ -844,6 +843,22 @@ QString Plugins::owner(const QString &command) const
         }
     }
     return {};
+}
+
+template <typename Load> void Plugins::guarded(Entry &entry, Load load)
+{
+    if (entry.has(Entry::Loaded)) {
+        load();
+        return;
+    }
+    // Written to disk before: a crash in the library leaves it there for the next launch.
+    QSettings settings;
+    settings.setValue(loadingKey, entry.manifest.id);
+    settings.sync();
+    if (load()) {
+        entry.flags |= Entry::Loaded;
+    }
+    settings.remove(loadingKey);
 }
 
 void Plugins::changed(const QString &id)

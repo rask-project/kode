@@ -70,4 +70,5 @@ private slots:
     void movingOrEscapeDismissesTheSuggestion();
     void staleSuggestionsAreDropped();
     void suggestionAskedOnlyOnceTypingPauses();
+    void presentedLinesChangeAlone();
 };

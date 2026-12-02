@@ -143,7 +143,9 @@ void TestSdk::readsADocumentsText()
 void TestSdk::appliesEditsInOneUndoStep()
 {
     kode::OpenDocuments documents;
-    const kode::PluginHost host{documents};
+    kode::PluginHost host{documents};
+    // As once a plugin is active: edits reach the documents' versions.
+    host.followEdits();
     kode::Document *const document{documents.open(createFile(m_files, u"edit.txt"_s, "one two three"))};
     DocumentRef *const ref{Workspace::shared()->document(document->fileUrl())};
     const QSignalSpy changed{ref, &DocumentRef::changed};
@@ -164,6 +166,27 @@ void TestSdk::appliesEditsInOneUndoStep()
     QCOMPARE(ref->text(), u"1 two 3"_s);
 
     document->textDocument()->undo();
+    QCOMPARE(ref->text(), u"one two three"_s);
+}
+
+void TestSdk::followsEditsOnceAPluginIsActive()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    kode::Document *const document{documents.open(createFile(m_files, u"later.txt"_s, "one"))};
+    DocumentRef *const ref{Workspace::shared()->document(document->fileUrl())};
+    const QSignalSpy changed{ref, &DocumentRef::changed};
+
+    // No plugin yet: typing costs nothing more.
+    document->textDocument()->replace(3, 0, u" two"_s, false, {});
+    QVERIFY(changed.isEmpty());
+
+    // A document open before it is followed too.
+    host.followEdits();
+    const qint64 version{ref->version()};
+    document->textDocument()->replace(7, 0, u" three"_s, false, {});
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(ref->version() > version);
     QCOMPARE(ref->text(), u"one two three"_s);
 }
 

@@ -44,6 +44,8 @@ public:
     [[nodiscard]] static PluginHost *create(QQmlEngine *engine, QJSEngine *scriptEngine);
 
     [[nodiscard]] Plugins &plugins() const noexcept { return *m_plugins; }
+    // Edits reach the SDK's documents from here on (a plugin is active): none before, at no cost per keystroke.
+    void followEdits();
     [[nodiscard]] Document *activeDocumentObject() const { return m_active.data(); }
     void setActiveDocument(Document *document);
     void setActiveFolder(const QUrl &folder);
@@ -82,8 +84,11 @@ signals:
     void openRequested(const QUrl &file, qint32 line, qint32 column);
 
 private:
+    static constexpr quint64 FollowingEdits{1U};
+
     void sync();
     void follow(Document *document, quint64 id);
+    void followEdits(Document *document, quint64 id);
     [[nodiscard]] Document *document(quint64 id) const { return m_documents.value(id).data(); }
 
     QPointer<OpenDocuments> m_open;
@@ -93,6 +98,7 @@ private:
     QHash<quint64, QPointer<Document>> m_documents;
     QHash<const Document *, quint64> m_ids;
     quint64 m_next{1};
+    quint64 m_flags{0};
 };
 
 } // namespace kode

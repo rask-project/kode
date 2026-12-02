@@ -2,6 +2,7 @@
 
 #include "EditorView.h"
 #include "InlineSuggester.h"
+#include "LinePresenter.h"
 #include "Minimap.h"
 #include "TextDocument.h"
 
@@ -58,6 +59,22 @@ public:
     QStringList taken;
     qint64 tickets{0};
     bool lastAsked{false};
+};
+
+// Each line's heading level, told as a plugin's presenter tells it.
+class StandInPresenter : public kode::LinePresenter
+{
+public:
+    kode::sdk::LineLook look(qsizetype line) override
+    {
+        kode::sdk::LineLook look;
+        look.heading = headings.value(line);
+        asked.append(line);
+        return look;
+    }
+
+    QHash<qsizetype, qint32> headings;
+    QList<qsizetype> asked;
 };
 
 } // namespace
@@ -1236,4 +1253,42 @@ void TestEditorView::suggestionAskedOnlyOnceTypingPauses()
     QCOMPARE(editor.text(), QStringLiteral("hello world"));
     QVERIFY(editor.cursorRectangle().x() > caretX);
     editor.setSuggester(nullptr);
+}
+
+void TestEditorView::presentedLinesChangeAlone()
+{
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({400.0, 300.0});
+    window.resize(400, 300);
+    window.show();
+    QStringList lines;
+    for (qint32 line{0}; line < 200; ++line) {
+        lines.append(QStringLiteral("line %1").arg(line));
+    }
+    editor.setText(lines.join(u'\n'));
+    editor.setCursorPosition(editor.text().size());
+    StandInPresenter presenter;
+    editor.setPresenter(&presenter);
+    editor.setPresenting(true);
+    QTRY_VERIFY(!presenter.asked.isEmpty());
+    const qreal plain{editor.contentHeight()};
+
+    // Line 1 turns a heading: it takes more rows.
+    presenter.headings.insert(1, 1);
+    emit presenter.linesChanged(1, 1);
+    QTRY_VERIFY(editor.contentHeight() > plain);
+    const qreal heading{editor.contentHeight()};
+
+    // Back to a plain line.
+    presenter.headings.clear();
+    emit presenter.linesChanged(1, 1);
+    QTRY_COMPARE(editor.contentHeight(), plain);
+
+    // Lines past the text are ignored.
+    emit presenter.linesChanged(500, 900);
+    QCoreApplication::processEvents();
+    QCOMPARE(editor.contentHeight(), plain);
+    QVERIFY(heading > plain);
 }

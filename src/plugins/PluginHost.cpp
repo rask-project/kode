@@ -221,14 +221,34 @@ void PluginHost::sync()
     }
 }
 
-void PluginHost::follow(Document *document, quint64 id)
+void PluginHost::followEdits()
+{
+    if ((m_flags & FollowingEdits) != 0U) {
+        return;
+    }
+    m_flags |= FollowingEdits;
+    for (auto document{m_documents.cbegin()}; document != m_documents.cend(); ++document) {
+        if (document.value() != nullptr) {
+            followEdits(document.value(), document.key());
+        }
+    }
+}
+
+void PluginHost::followEdits(Document *document, quint64 id)
 {
     const auto edited{[this, id]() { emit documentEdited(id); }};
-    const auto state{[this, id]() { emit documentStateChanged(id); }};
     const TextDocument *const text{document->textDocument()};
     connect(text, &TextDocument::replaced, this, edited);
     connect(text, &TextDocument::reset, this, edited);
-    connect(text, &TextDocument::syntaxChanged, this, state);
+}
+
+void PluginHost::follow(Document *document, quint64 id)
+{
+    const auto state{[this, id]() { emit documentStateChanged(id); }};
+    if ((m_flags & FollowingEdits) != 0U) {
+        followEdits(document, id);
+    }
+    connect(document->textDocument(), &TextDocument::syntaxChanged, this, state);
     connect(document, &Document::fileUrlChanged, this, state);
     connect(document, &Document::modifiedChanged, this, state);
     connect(document, &Document::loadingChanged, this, state);

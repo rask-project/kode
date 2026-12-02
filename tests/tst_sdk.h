@@ -13,6 +13,7 @@ private slots:
     void followsTheOpenDocuments();
     void readsADocumentsText();
     void appliesEditsInOneUndoStep();
+    void followsEditsOnceAPluginIsActive();
     void refusesEditsThatDoNotFit();
     void tellsTheActiveDocumentAndFolder();
     void opensThroughKode();

@@ -586,6 +586,10 @@ private:
     [[nodiscard]] bool editingLine(qsizetype line, qsizetype cursorLine) const;
     // The presenter, or what it shows, changed: everything laid out again.
     void lookChanged();
+    // Some lines look otherwise: they are counted again (m_lookLines, in updatePolish()) and laid out.
+    void lookLinesChanged(qsizetype first, qsizetype last);
+    // Rows by which the line at the top moved.
+    [[nodiscard]] qsizetype countLookLines();
     // The caret moved: a suggestion shown elsewhere goes, one is asked once typing pauses.
     void followCaretForSuggestion();
     void requestSuggestion(bool asked);
@@ -837,6 +841,8 @@ private:
     // The selections selectBlock() grew from, for unselectBlock(), and the one it made.
     QList<std::pair<qint64, qint64>> m_blockSteps;
     std::pair<qint64, qint64> m_blockSelection{-1, -1};
+    // Lines whose look changed, to count again in updatePolish(); -1: none.
+    std::pair<qsizetype, qsizetype> m_lookLines{-1, -1};
     QList<QRectF> m_bracketRects;
     QList<QRectF> m_wordRects;
     QList<QRectF> m_matchRects;

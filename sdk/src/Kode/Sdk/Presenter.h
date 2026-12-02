@@ -33,8 +33,10 @@ public:
 
 signals:
     void documentChanged();
-    // Lines look otherwise for a reason other than an edit (a setting).
+    // Lines look otherwise for a reason other than an edit (a setting): every line laid out again.
     void changed();
+    // Lines `first` to `last` look otherwise (after an edit, as the text reads now): only those. SDK 1.4.
+    void linesChanged(qint64 first, qint64 last);
 
 private:
     QPointer<DocumentRef> m_document;

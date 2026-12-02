@@ -24,6 +24,8 @@ public:
 signals:
     // Lines look otherwise for a reason other than an edit.
     void changed();
+    // Lines `first` to `last` look otherwise.
+    void linesChanged(qsizetype first, qsizetype last);
 };
 
 } // namespace kode
