@@ -1128,21 +1128,20 @@ ApplicationWindow {
                 Instantiator {
                     model: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
 
-                    delegate: MenuItem {
+                    delegate: PageMenuItem {
                         required property string modelData
-                        required property int index
 
-                        action: Action {
-                            text: modelData
-                            checkable: true
-                            checked: root.sidebarVisible && sidebar.page === index
-                            enabled: index === 0 || root.folder.toString() !== ""
-                            shortcut: index < 9 ? "Ctrl+" + (index + 1) : ""
-                            onTriggered: root.toggleSidebarPage(index)
-                        }
+                        title: modelData
+                        modifiers: "Ctrl"
+                        shown: root.sidebarVisible && sidebar.page === index
+                        available: index === 0 || root.folder.toString() !== ""
+                        onChosen: root.toggleSidebarPage(index)
                     }
 
-                    onObjectAdded: (index, object) => sidebarPagesMenu.insertItem(index, object)
+                    onObjectAdded: (index, object) => {
+                        sidebarPagesMenu.insertItem(index, object);
+                        (object as PageMenuItem).added();
+                    }
                     onObjectRemoved: (index, object) => sidebarPagesMenu.removeItem(object)
                 }
             }
@@ -1154,20 +1153,19 @@ ApplicationWindow {
                 Instantiator {
                     model: root.panelPages
 
-                    delegate: MenuItem {
+                    delegate: PageMenuItem {
                         required property var modelData
-                        required property int index
 
-                        action: Action {
-                            text: modelData.title
-                            checkable: true
-                            checked: root.isPanelPageShown(modelData.key)
-                            shortcut: index < 9 ? "Ctrl+Alt+" + (index + 1) : ""
-                            onTriggered: root.togglePanelPage(index)
-                        }
+                        title: modelData.title
+                        modifiers: "Ctrl+Alt"
+                        shown: root.isPanelPageShown(modelData.key)
+                        onChosen: root.togglePanelPage(index)
                     }
 
-                    onObjectAdded: (index, object) => panelPagesMenu.insertItem(index, object)
+                    onObjectAdded: (index, object) => {
+                        panelPagesMenu.insertItem(index, object);
+                        (object as PageMenuItem).added();
+                    }
                     onObjectRemoved: (index, object) => panelPagesMenu.removeItem(object)
                 }
             }

@@ -115,6 +115,7 @@ qt_add_qml_module(kode
         GoToLine.qml
         Main.qml
         PaneLayout.qml
+        PageMenuItem.qml
         PluginMenuItem.qml
         SettingsWindow.qml
         Sidebar.qml
