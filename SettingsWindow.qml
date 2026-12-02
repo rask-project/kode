@@ -1500,19 +1500,26 @@ Window {
 
             // The plugin whose page shows (the layout's sub-page); empty: the list.
             readonly property string shown: settings.subpage
+            // What the last install, update or removal did.
+            property string outcome
 
             function open(id: string, name: string) {
                 settings.open(id, name);
             }
 
             spacing: 6
+            // The index, each time the page shows: what can be installed or updated.
+            onVisibleChanged: {
+                if (visible)
+                    Plugins.readIndex();
+            }
 
             FormGroup {
                 visible: pluginsPage.shown === ""
 
                 FormRow {
                     label: Plugins.count > 0 ? qsTr("Plugins") : qsTr("No plugins installed")
-                    detail: Plugins.safeMode ? qsTr("Safe mode: none is loaded until Kode opens normally") : qsTr("A plugin turned off is unloaded the next time Kode opens")
+                    detail: Plugins.safeMode ? qsTr("Safe mode: none is loaded until Kode opens normally") : pluginsPage.outcome !== "" ? pluginsPage.outcome : qsTr("A plugin turned off is unloaded the next time Kode opens")
                     showSeparator: false
                 }
 
@@ -1532,10 +1539,12 @@ Window {
                         required property bool development
                         required property list<string> conflicts
                         required property var settings
-                        readonly property bool configurable: pluginRow.on && pluginRow.error === "" && pluginRow.settings.length > 0
+                        required property string update
+                        required property bool removed
+                        readonly property bool configurable: pluginRow.on && pluginRow.error === "" && pluginRow.settings.length > 0 && !pluginRow.removed
 
                         label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
-                        detail: pluginRow.error !== "" ? pluginRow.error : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
+                        detail: Plugins.installingId === pluginRow.pluginId ? qsTr("Updating to %1…").arg(pluginRow.update) : pluginRow.removed ? qsTr("Removed: it goes the next time Kode opens") : pluginRow.error !== "" ? pluginRow.error : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
                         selectable: pluginRow.configurable
                         onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         leading: IconImage {
@@ -1545,10 +1554,28 @@ Window {
                             color: SystemColors.secondaryLabel
                         }
 
+                        Button {
+                            visible: pluginRow.update !== ""
+                            focusPolicy: Qt.TabFocus
+                            text: qsTr("Update to %1").arg(pluginRow.update)
+                            enabled: !Plugins.installing
+                            onClicked: Plugins.installListed(pluginRow.pluginId)
+                        }
                         Switch {
-                            enabled: pluginRow.error === ""
+                            enabled: pluginRow.error === "" && !pluginRow.removed
                             checked: pluginRow.on
                             onToggled: Plugins.setEnabled(pluginRow.pluginId, checked)
+                        }
+                        BarButton {
+                            visible: !pluginRow.development && !pluginRow.removed
+                            enabled: !Plugins.installing
+                            icon.name: "trash"
+                            toolTip: qsTr("Remove %1").arg(pluginRow.name)
+                            onClicked: {
+                                removeWarning.pluginId = pluginRow.pluginId;
+                                removeWarning.text = qsTr("Remove %1?").arg(pluginRow.name);
+                                removeWarning.open();
+                            }
                         }
                         BarButton {
                             visible: pluginRow.configurable
@@ -1560,18 +1587,66 @@ Window {
                 }
             }
 
+            Alert {
+                id: removeWarning
+
+                property string pluginId
+
+                window: root
+                informativeText: qsTr("Its settings are kept, should you install it again.")
+                buttons: [qsTr("Remove"), qsTr("Cancel")]
+                onFinished: button => {
+                    if (button === 0 && !Plugins.remove(removeWarning.pluginId))
+                        pluginsPage.outcome = qsTr("Not removed: its folder cannot be deleted");
+                }
+            }
+
+            // The index's plugins not installed (docs/PLUGINS.md, "The registry"): rask-project's, reviewed.
+            FormGroup {
+                visible: pluginsPage.shown === ""
+
+                FormRow {
+                    label: qsTr("Available")
+                    detail: Plugins.readingIndex ? qsTr("Reading the plugins' list…") : Plugins.indexError !== "" ? Plugins.indexError : Plugins.available.length === 0 ? qsTr("Every plugin for this Kode is installed") : qsTr("Made by Kode's makers")
+                    showSeparator: false
+                }
+
+                Repeater {
+                    model: Plugins.available
+
+                    delegate: FormRow {
+                        id: availableRow
+
+                        required property var modelData
+
+                        label: qsTr("%1 %2").arg(availableRow.modelData.name).arg(availableRow.modelData.version)
+                        detail: Plugins.installingId === availableRow.modelData.pluginId ? qsTr("Installing…") : availableRow.modelData.description
+                        leading: IconImage {
+                            name: availableRow.modelData.symbol !== "" ? availableRow.modelData.symbol : "puzzlepiece.extension"
+                            sourceSize.width: 16
+                            sourceSize.height: 16
+                            color: SystemColors.secondaryLabel
+                        }
+
+                        Button {
+                            focusPolicy: Qt.TabFocus
+                            text: qsTr("Install")
+                            enabled: !Plugins.installing
+                            onClicked: Plugins.installListed(availableRow.modelData.pluginId)
+                        }
+                    }
+                }
+            }
+
             // Installing a plugin's zip (its release's), as the Finder would put it in the plugins' folder.
             FormGroup {
                 id: installGroup
 
-                // What the last install did.
-                property string outcome
-
                 visible: pluginsPage.shown === ""
 
                 FormRow {
-                    label: qsTr("Install a plugin")
-                    detail: Plugins.installing ? qsTr("Installing…") : installGroup.outcome !== "" ? installGroup.outcome : qsTr("From its zip, as its release offers it")
+                    label: qsTr("Install from File")
+                    detail: Plugins.installing && Plugins.installingId === "" ? qsTr("Installing…") : qsTr("From its zip, as its release offers it")
                     showSeparator: false
 
                     Button {
@@ -1590,10 +1665,10 @@ Window {
                     target: Plugins
 
                     function onInstalled(name: string, restart: bool) {
-                        installGroup.outcome = restart ? qsTr("%1 installed: it takes over the next time Kode opens").arg(name) : qsTr("%1 installed").arg(name);
+                        pluginsPage.outcome = restart ? qsTr("%1 installed: it takes over the next time Kode opens").arg(name) : qsTr("%1 installed").arg(name);
                     }
                     function onInstallFailed(error: string) {
-                        installGroup.outcome = qsTr("Not installed: %1").arg(error);
+                        pluginsPage.outcome = qsTr("Not installed: %1").arg(error);
                     }
                 }
 

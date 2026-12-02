@@ -10,3 +10,6 @@
 [submodule "external/yyjson"]
 	path = external/yyjson
 	url = https://github.com/ibireme/yyjson.git
+[submodule "external/monocypher"]
+	path = external/monocypher
+	url = https://github.com/LoupVaillant/Monocypher.git

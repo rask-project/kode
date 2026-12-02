@@ -58,6 +58,7 @@ int main(int argc, char *argv[])
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/Plugins"),
         development
     );
+    plugins.setIndex(QUrl{QStringLiteral(KODE_PLUGINS_INDEX_URL)}, QByteArrayLiteral(KODE_PLUGINS_PUBLIC_KEY));
     plugins.setSafeMode(
         parser.isSet(safeModeOption) || QGuiApplication::queryKeyboardModifiers().testFlag(Qt::AltModifier)
     );

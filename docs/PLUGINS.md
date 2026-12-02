@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P3 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: **in progress** (P0–P4 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -376,18 +376,29 @@ side.
 }
 ```
 
-A plugin's release workflow (a `v*` tag) builds, tests, uploads the zip to
-its GitHub Release and opens the index's update on `kode-plugins` (its own
-workflow checks the zip: manifest, layout, SHA-256, size).
+Beside it `index.json.sig`: the index's Ed25519 signature (base64), which
+Kode checks with the public key it is built with (`KODE_PLUGINS_PUBLIC_KEY`,
+`index.pub` in the repository; the index's URL is `KODE_PLUGINS_INDEX_URL`).
+An index that does not hold is refused whole.
+
+A plugin's release workflow (a `v*` tag) builds, tests and uploads the zip
+and its `SHA256SUMS.txt` to its GitHub Release. `kode-plugins`' Publish
+workflow (on each push, every six hours, by hand) adds the new releases of
+the plugins in its `sources.json` (`tools/sync.py`: the zip checked against
+`SHA256SUMS.txt`, one folder named by the id, a manifest of that id, the
+tag's version and an SDK), commits `index.json` (a release once listed never
+changes), signs it (`tools/sign.sh`, the `INDEX_ED25519_PRIVATE_KEY` secret)
+and publishes both with Pages.
 
 ### In Kode
 
 Settings > Plugins (`PluginsPage.qml`, made when shown):
 
 - **Installed:** each one's name, version, on/off, Update when the index has
-  a newer one for this SDK, Remove, its repository, what it contributes,
-  why it was refused or disabled.
-- **Available:** the index's plugins not installed, Install.
+  a newer one for this SDK, Remove (confirmed; its settings kept; one loaded
+  goes the next time Kode opens: `plugins/removed`), why it was refused or
+  disabled. ✅ Done, but its repository and what it contributes.
+- **Available:** the index's plugins not installed, Install. ✅ Done.
 - **Install from File…:** a zip from disk, after an `Alert` saying it runs
   with Kode's rights and was not reviewed. ✅ Done: "Install a plugin",
   Install… (the dialog opens in Downloads; `Plugins.install()`,
@@ -397,16 +408,18 @@ Settings > Plugins (`PluginsPage.qml`, made when shown):
   (its id its folder's name, the SDK), then renamed into place over the old
   one; listed at once, unless the one it replaces is loaded (or being
   made): then from the next launch.
-- The index is read when the page shows and once a day at most (Updates'
-  setting: "Check for plugin updates").
+- The index is read each time the page shows (`Plugins.readIndex()`,
+  `src/plugins/PluginIndex`: the signature checked with Monocypher's Ed25519,
+  `external/monocypher`; each plugin's newest release for this SDK, HTTPS
+  only). Telling of updates outside Settings waits for `Notify` (P5).
 
-Installing (`src/plugins/Installer`): downloaded with NSURLSession into a
-temporary folder (no quarantine: Kode does not set it), SHA-256 checked,
-extracted with `ditto -x -k`, every entry checked (inside the plugin's
-folder, no links leaving it, regular files and folders only), the manifest
-checked, then moved into `Plugins/<id>/` in one rename (the old version
-removed after). From a file, the quarantine attribute is removed once the
-user agreed.
+Installing from the index (`Plugins.installListed()`, the same
+`PluginArchive` as a file's): the release downloaded through `sdk::Http`
+(NSURLSession: no quarantine) into the hidden staging folder beside the
+plugins, its size and SHA-256 checked as the index gives them, then listed,
+unpacked and checked as a file's, its manifest of the index's id and
+version, moved into `Plugins/<id>/` in one rename (the old version removed
+after); a loaded one is replaced from the next launch.
 
 ### Signing
 
@@ -549,7 +562,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P2 — Toolbars and presenters; Markdown | ✅ |
 | P2b — Previews and viewers in a split; Images | ✅ |
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ✅ |
-| P4 — Installing: the registry, Settings > Plugins | 🟡 |
+| P4 — Installing: the registry, Settings > Plugins | ✅ |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
 | P6 — Processes, JSON-RPC, HTTP, secrets | 🟡 |
 | P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
@@ -671,21 +684,26 @@ Markdown and Images moved onto it, each releasing its zip from a tag
 **Done when:** a tag on `kode-markdown` publishes a zip that Kode
 loads unpacked.
 
-### P4 — Installing
+### P4 — Installing ✅
 
-`rask-project/kode-plugins` and its index (Pages, the check workflow);
-`src/plugins/Installer` (download, SHA-256, `ditto`, the checks, the
-rename); Settings > Plugins' Available, Update, Remove, Install from
+`rask-project/kode-plugins` and its signed index (Pages, the Publish
+workflow); `PluginIndex` and `PluginArchive` (download, SHA-256, `ditto`,
+the checks, the rename); Settings > Plugins' Available, Update, Remove, Install from
 File….
 Tests: a zip with `..`, a link out, a wrong SHA-256, a manifest of another
 id, a newer SDK — each refused, nothing left behind; an update replacing
 the old version.
 **Done when:** Markdown and Images install from Settings on a Kode that
 never had them.
-**Status:** Install from File… done (`PluginArchive`; tests: a zip
+**Status:** ✅ Install from File… (`PluginArchive`; tests: a zip
 installed over an older version, in its place in the list; refused without
 a manifest, with another id, without one folder at the top, not a zip —
-nothing left behind). The index, Available, Update and Remove remain.
+nothing left behind). ✅ The signed index (`PluginIndex`), Available,
+Update and Remove (tests: an index read, its newest release for this SDK, one
+changed or signed by another key refused; installed and updated from a local
+server; a download of another SHA-256, larger than listed, of another id or
+version, or missing — refused, nothing left behind; removed at once, or when
+Kode opens again for a loaded one). ✅ `rask-project/kode-plugins`.
 
 ### P5 — The window's places
 
@@ -752,8 +770,6 @@ change is accepted, on a local folder and on a host's.
 
 ## 13. Open decisions
 
-- Signing the index (an ed25519 key as Sparkle's appcast) or trusting
-  GitHub's HTTPS and the SHA-256s alone.
 - Plugins for Linux hosts' sides (a plugin's part running in `kode-remote`):
   not needed by any plugin above, which run processes there instead.
 - Plugins depending on others (Markdown's view for other plugins), or the

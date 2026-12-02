@@ -27,6 +27,9 @@ Guidance for AI agents working in this repository.
   at configure time into `build/…/deps` by `cmake/KSyntaxHighlighting.cmake`
   and embedded as `libKF6SyntaxHighlighting.6.dylib`; bump both tags
   together.
+- `external/monocypher` — Monocypher (submodule, a release tag), its
+  Ed25519 (`optional/monocypher-ed25519`) built as the `monocypher` library:
+  the plugins' index's signature.
 - `external/rask` — the shared `Rask.*` modules, a git submodule
   (`git submodule update --init`). Kode uses `Rask.Window` (`NativeWindow`),
   `Rask.Platform` (`Appearance`, `SystemColors`), `Rask.Controls`
@@ -474,7 +477,15 @@ Guidance for AI agents working in this repository.
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
   `ditto --noqtn` beside the plugins, no links, its manifest checked, renamed
   over the old one; `Plugins.install()`, Settings > Plugins' Install…, in
-  Downloads, after a warning), `PluginHost` (QML singleton,
+  Downloads, after a warning; or an index's release downloaded first through
+  `sdk::Http`, its size and SHA-256 checked, its manifest of that id and
+  version: `Plugins.installListed()`, Install and Update), `PluginIndex`
+  (`rask-project/kode-plugins`' `index.json`, its Ed25519 signature
+  `index.json.sig` checked with `KODE_PLUGINS_PUBLIC_KEY` — Monocypher,
+  `external/monocypher` —, each plugin's newest release for this SDK;
+  `KODE_PLUGINS_INDEX_URL`; read by `Plugins.readIndex()` each time Settings >
+  Plugins shows: `available`, the rows' `update`; `Plugins.remove()`, at once
+  or, loaded, the next time Kode opens: `plugins/removed`), `PluginHost` (QML singleton,
   the SDK's `Host` over `OpenDocuments`, `Document` and `remote::files`;
   edits followed only once a plugin is active: `followEdits()`;
   `Main.qml` binds the active document and folder, and opens what a plugin

@@ -4,6 +4,7 @@
 #include "PluginHost.h"
 #include "PluginViews.h"
 
+#include <Kode/Sdk/Http.h>
 #include <Kode/Sdk/Plugin.h>
 #include <Kode/Sdk/Presenter.h>
 #include <Kode/Sdk/Suggester.h>
@@ -50,6 +51,10 @@ bool quarantined(const QString &folder)
     return false;
 }
 const QString disabledKey{u"plugins/disabled"_s};
+// Plugins removed while loaded: their folders go at the next scan().
+const QString removedKey{u"plugins/removed"_s};
+// Seconds without an answer before reading the index fails.
+constexpr double indexTimeout{30};
 
 QString settingKey(const QString &plugin, const QString &key)
 {
@@ -180,8 +185,15 @@ void Plugins::setFolders(const QString &installed, const QStringList &developmen
     m_development = development;
 }
 
+void Plugins::setIndex(QUrl url, QByteArray publicKey)
+{
+    m_indexUrl = std::move(url);
+    m_indexKey = std::move(publicKey);
+}
+
 void Plugins::scan()
 {
+    removePending();
     beginResetModel();
     m_plugins.clear();
     if (!m_installed.isEmpty()) {
@@ -238,15 +250,145 @@ void Plugins::read(const QString &folder, bool development)
     m_plugins.emplace_back(std::move(entry));
 }
 
+void Plugins::removePending()
+{
+    QSettings settings;
+    const QStringList removed{settings.value(removedKey).toStringList()};
+    settings.remove(removedKey);
+    if (m_installed.isEmpty()) {
+        return;
+    }
+    for (const QString &id : removed) {
+        if (!id.isEmpty() && QFileInfo{id}.fileName() == id && !id.startsWith(u'.')) {
+            QDir{QDir{m_installed}.filePath(id)}.removeRecursively();
+        }
+    }
+}
+
 void Plugins::install(const QUrl &zip)
 {
     if (m_archive != nullptr || m_installed.isEmpty()) {
         return;
     }
-    m_archive.reset(std::make_unique<PluginArchive>(zip.toLocalFile(), m_installed, SdkMajor, SdkMinor).release());
+    startArchive(std::make_unique<PluginArchive>(zip.toLocalFile(), m_installed, SdkMajor, SdkMinor), {});
+}
+
+void Plugins::installListed(const QString &id)
+{
+    const plugins::Listed *const plugin{listed(id)};
+    if (m_archive != nullptr || m_installed.isEmpty() || plugin == nullptr) {
+        return;
+    }
+    startArchive(std::make_unique<PluginArchive>(id, plugin->release, m_installed, SdkMajor, SdkMinor), id);
+}
+
+void Plugins::startArchive(std::unique_ptr<PluginArchive> archive, const QString &id)
+{
+    m_archive.reset(archive.release());
+    m_installingId = id;
     connect(m_archive.get(), &PluginArchive::finished, this, &Plugins::archiveFinished, Qt::QueuedConnection);
     emit installingChanged();
     m_archive->start();
+}
+
+bool Plugins::remove(const QString &id)
+{
+    Entry *const entry{find(id)};
+    if (entry == nullptr || entry->has(Entry::Development) || entry->has(Entry::Removed)) {
+        return false;
+    }
+    QSettings settings;
+    if (entry->has(Entry::Active) || entry->has(Entry::Loaded)) {
+        QStringList removed{settings.value(removedKey).toStringList()};
+        removed.append(id);
+        settings.setValue(removedKey, removed);
+        entry->flags |= Entry::Removed;
+        changed(id);
+        return true;
+    }
+    if (!QDir{entry->folder}.removeRecursively()) {
+        return false;
+    }
+    QStringList disabled{settings.value(disabledKey).toStringList()};
+    disabled.removeAll(id);
+    settings.setValue(disabledKey, disabled);
+    const auto row{static_cast<qint32>(std::distance(m_plugins.data(), entry))};
+    beginRemoveRows({}, row, row);
+    m_plugins.erase(m_plugins.begin() + row);
+    endRemoveRows();
+    emit countChanged();
+    emit indexChanged();
+    rebuildCommands();
+    activeDocumentChanged();
+    return true;
+}
+
+void Plugins::readIndex()
+{
+    if (m_indexUrl.isEmpty() || readingIndex()) {
+        return;
+    }
+    QUrl signature{m_indexUrl};
+    signature.setPath(m_indexUrl.path() + u".sig"_s);
+    m_indexReply.reset(sdk::Http::send({.url = m_indexUrl, .timeout = indexTimeout}).release());
+    m_signatureReply.reset(sdk::Http::send({.url = signature, .timeout = indexTimeout}).release());
+    for (const sdk::HttpReply *const reply : {m_indexReply.get(), m_signatureReply.get()}) {
+        connect(reply, &sdk::HttpReply::finished, this, [this]() {
+            if (m_indexReply->isFinished() && m_signatureReply->isFinished()) {
+                indexRead();
+            }
+        });
+    }
+    emit indexChanged();
+}
+
+void Plugins::indexRead()
+{
+    // From their own signal: they go once it returns.
+    const std::unique_ptr<sdk::HttpReply, DeleteLater> list{std::move(m_indexReply)};
+    const std::unique_ptr<sdk::HttpReply, DeleteLater> signature{std::move(m_signatureReply)};
+    const auto failure{[](const sdk::HttpReply &reply) {
+        return !reply.error().isEmpty() ? reply.error()
+               : reply.status() != 200  ? tr("HTTP %1").arg(reply.status())
+                                        : QString{};
+    }};
+    if (const QString error{failure(*list).isEmpty() ? failure(*signature) : failure(*list)}; !error.isEmpty()) {
+        m_indexError = tr("The plugins' list could not be read: %1").arg(error);
+        emit indexChanged();
+        return;
+    }
+    auto read{plugins::readIndex(list->readAll(), signature->readAll(), m_indexKey, SdkMajor, SdkMinor)};
+    m_indexError = read ? QString{} : read.error();
+    m_index = read ? std::move(*read) : QList<plugins::Listed>{};
+    emit indexChanged();
+    if (!m_plugins.empty()) {
+        emit dataChanged(index(0), index(count() - 1), {UpdateRole});
+    }
+}
+
+const plugins::Listed *Plugins::listed(const QString &id) const
+{
+    const auto found{std::ranges::find(m_index, id, &plugins::Listed::id)};
+    return found == m_index.end() ? nullptr : &*found;
+}
+
+QVariantList Plugins::available() const
+{
+    QVariantList plugins;
+    for (const plugins::Listed &plugin : m_index) {
+        if (find(plugin.id) != nullptr) {
+            continue;
+        }
+        plugins.append(QVariantMap{
+            {u"pluginId"_s, plugin.id},
+            {u"name"_s, plugin.name},
+            {u"version"_s, plugin.release.version},
+            {u"description"_s, plugin.description},
+            {u"symbol"_s, plugin.icon},
+            {u"repository"_s, plugin.repository},
+        });
+    }
+    return plugins;
 }
 
 void Plugins::archiveFinished(const QString &id, const QString &error)
@@ -255,14 +397,23 @@ void Plugins::archiveFinished(const QString &id, const QString &error)
         return;
     }
     m_archive.reset();
+    m_installingId.clear();
     emit installingChanged();
     if (!error.isEmpty()) {
         emit installFailed(error);
         return;
     }
+    // Installed again: no longer removed when Kode opens.
+    QSettings settings;
+    QStringList removed{settings.value(removedKey).toStringList()};
+    if (removed.removeAll(id) > 0) {
+        settings.setValue(removedKey, removed);
+    }
     const auto old{std::ranges::find_if(m_plugins, [&id](const Entry &entry) { return entry.manifest.id == id; })};
     // A loaded one stays (its library, its objects), as one being made does.
     if (old != m_plugins.end() && (old->has(Entry::Active) || old->has(Entry::Development))) {
+        old->flags &= ~Entry::Removed;
+        changed(id);
         emit installed(old->manifest.name, true);
         return;
     }
@@ -284,6 +435,7 @@ void Plugins::archiveFinished(const QString &id, const QString &error)
     emit countChanged();
     rebuildCommands();
     activeDocumentChanged();
+    emit indexChanged();
     emit installed(m_plugins.at(static_cast<std::size_t>(row)).manifest.name, false);
 }
 
@@ -654,6 +806,16 @@ QVariant Plugins::data(const QModelIndex &index, qint32 role) const
     }
     case SettingsRole:
         return settingsOf(manifest.id);
+    case UpdateRole: {
+        const plugins::Listed *const plugin{listed(manifest.id)};
+        const bool newer{
+            plugin != nullptr && entry.error.isEmpty() && !entry.has(Entry::Development) &&
+            !entry.has(Entry::Removed) && plugins::newer(plugin->release.version, manifest.version)
+        };
+        return newer ? plugin->release.version : QString{};
+    }
+    case RemovedRole:
+        return entry.has(Entry::Removed);
     case ConflictsRole: {
         QStringList conflicts;
         for (const plugins::Command &command : manifest.commands) {
@@ -686,6 +848,8 @@ QHash<qint32, QByteArray> Plugins::roleNames() const
         {CommandsRole, "commands"},
         {SettingsRole, "settings"},
         {ConflictsRole, "conflicts"},
+        {UpdateRole, "update"},
+        {RemovedRole, "removed"},
     };
 }
 

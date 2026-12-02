@@ -311,6 +311,8 @@ qt_add_executable(tst_remote
     ../src/plugins/PluginHost.cpp
     ../src/plugins/PluginArchive.h
     ../src/plugins/PluginArchive.cpp
+    ../src/plugins/PluginIndex.h
+    ../src/plugins/PluginIndex.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
     ../src/plugins/PluginViews.h
@@ -337,7 +339,7 @@ qt_add_executable(tst_remote
     ${remote_sources}
 )
 target_include_directories(tst_remote PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp ../src/plugins)
-target_link_libraries(tst_remote PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+target_link_libraries(tst_remote PRIVATE KodeSdk::Sdk monocypher Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
 set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_remote PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 target_compile_definitions(tst_remote PRIVATE
     KODE_VERSION="${KODE_DISPLAY_VERSION}"
@@ -393,6 +395,8 @@ qt_add_executable(tst_sdk
     ../src/plugins/PluginHost.cpp
     ../src/plugins/PluginArchive.h
     ../src/plugins/PluginArchive.cpp
+    ../src/plugins/PluginIndex.h
+    ../src/plugins/PluginIndex.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
     ../src/plugins/PluginViews.h
@@ -411,7 +415,7 @@ qt_add_executable(tst_sdk
     ${remote_sources}
 )
 target_include_directories(tst_sdk PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp ../src/plugins)
-target_link_libraries(tst_sdk PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+target_link_libraries(tst_sdk PRIVATE KodeSdk::Sdk monocypher Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
 target_compile_definitions(tst_sdk PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_sdk PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 add_test(NAME tst_sdk COMMAND tst_sdk)
@@ -429,6 +433,8 @@ qt_add_executable(tst_plugins
     ../src/plugins/PluginHost.cpp
     ../src/plugins/PluginArchive.h
     ../src/plugins/PluginArchive.cpp
+    ../src/plugins/PluginIndex.h
+    ../src/plugins/PluginIndex.cpp
     ../src/plugins/Plugins.h
     ../src/plugins/Plugins.cpp
     ../src/plugins/PluginViews.h
@@ -447,7 +453,7 @@ qt_add_executable(tst_plugins
     ${remote_sources}
 )
 target_include_directories(tst_plugins PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp ../src/plugins)
-target_link_libraries(tst_plugins PRIVATE KodeSdk::Sdk Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+target_link_libraries(tst_plugins PRIVATE KodeSdk::Sdk monocypher Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
 target_compile_definitions(tst_plugins PRIVATE
     KODE_VERSION="${KODE_DISPLAY_VERSION}"
     KODE_TEST_PLUGIN="${CMAKE_CURRENT_BINARY_DIR}/plugins/hello/plugin"

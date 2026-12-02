@@ -23,6 +23,11 @@ private slots:
     void installsAZip();
     void refusesZips_data();
     void refusesZips();
+    void readsASignedIndex();
+    void installsAndUpdatesFromTheIndex();
+    void refusesDownloads_data();
+    void refusesDownloads();
+    void removesAPlugin();
     void showsCommandsWithoutLoading();
     void activatesOnACommand();
     void activatesForASyntax();

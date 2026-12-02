@@ -4,18 +4,26 @@
 #include "Manifest.h"
 #include "OpenDocuments.h"
 #include "PluginHost.h"
+#include "PluginIndex.h"
 #include "PluginViews.h"
 #include "Plugins.h"
 #include "TextDocument.h"
 
+#include <monocypher-ed25519.h>
+
 #include <QAction>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QProcess>
 #include <QQmlEngine>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTest>
+
+#include <array>
 
 using namespace Qt::StringLiterals;
 
@@ -62,6 +70,98 @@ QUrl createFile(const QTemporaryDir &dir, const QString &name)
         file.write("text\n");
     }
     return QUrl::fromLocalFile(file.fileName());
+}
+
+// A key pair for the tests' indexes (a fixed seed).
+struct IndexKey {
+    std::array<quint8, 64> secret{};
+    std::array<quint8, 32> open{};
+
+    IndexKey()
+    {
+        std::array<quint8, 32> seed{};
+        seed.fill(7);
+        crypto_ed25519_key_pair(secret.data(), open.data(), seed.data());
+    }
+
+    [[nodiscard]] QByteArray publicKey() const
+    {
+        return QByteArray{reinterpret_cast<const char *>(open.data()), qsizetype{32}}.toBase64();
+    }
+
+    [[nodiscard]] QByteArray sign(const QByteArray &message) const
+    {
+        std::array<quint8, 64> signature{};
+        crypto_ed25519_sign(
+            signature.data(),
+            secret.data(),
+            reinterpret_cast<const quint8 *>(message.constData()),
+            static_cast<std::size_t>(message.size())
+        );
+        return QByteArray{reinterpret_cast<const char *>(signature.data()), qsizetype{64}}.toBase64();
+    }
+};
+
+// A local HTTP server: each path's body (404 for others).
+class StandInServer : public QTcpServer
+{
+public:
+    QHash<QString, QByteArray> files;
+
+    StandInServer()
+    {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            QTcpSocket *const socket{nextPendingConnection()};
+            connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
+                const QByteArray request{socket->readAll()};
+                const QString path{QString::fromLatin1(request.split(' ').value(1))};
+                const bool found{files.contains(path)};
+                const QByteArray body{files.value(path)};
+                socket->write(
+                    (found ? "HTTP/1.1 200 OK\r\n"_ba : "HTTP/1.1 404 Not Found\r\n"_ba) +
+                    "Content-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body
+                );
+                socket->disconnectFromHost();
+            });
+        });
+    }
+
+    [[nodiscard]] QString url(const QString &path) const
+    {
+        return u"http://127.0.0.1:%1%2"_s.arg(serverPort()).arg(path);
+    }
+};
+
+QByteArray readAll(const QString &path)
+{
+    QFile file{path};
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+}
+
+// An index's release of `zip` (its bytes) at `url`.
+QString releaseJson(const QString &version, const QString &sdk, const QString &url, const QByteArray &zip)
+{
+    return uR"({"version": "%1", "sdk": "%2", "url": "%3", "sha256": "%4", "size": %5})"_s.arg(
+        version,
+        sdk,
+        url,
+        QString::fromLatin1(QCryptographicHash::hash(zip, QCryptographicHash::Sha256).toHex()),
+        QString::number(zip.size())
+    );
+}
+
+QByteArray indexJson(const QStringList &plugins)
+{
+    return (uR"({"plugins": [)"_s + plugins.join(u", "_s) + u"]}"_s).toUtf8();
+}
+
+QString pluginJson(const QString &id, const QStringList &releases)
+{
+    return uR"({"id": "%1", "name": "%1", "description": "The %1 plugin", "icon": "star", "releases": [%2]})"_s.arg(
+        id,
+        releases.join(u", "_s)
+    );
 }
 
 struct Kode {
@@ -264,6 +364,178 @@ void TestPlugins::refusesZips()
     QVERIFY2(spy.at(0).at(0).toString().contains(error), qPrintable(spy.at(0).at(0).toString()));
     QCOMPARE(kode.plugins().count(), 0);
     QVERIFY(QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestPlugins::readsASignedIndex()
+{
+    const IndexKey key;
+    const QByteArray zip{"zip"};
+    const QByteArray json{indexJson({
+        pluginJson(
+            u"demo"_s,
+            {releaseJson(u"1.0.0"_s, u"1.0"_s, u"https://example.com/1.zip"_s, zip),
+             releaseJson(u"1.10.0"_s, u"1.1"_s, u"https://example.com/2.zip"_s, zip),
+             releaseJson(u"1.9.0"_s, u"1.0"_s, u"https://example.com/3.zip"_s, zip),
+             // For a newer Kode, and another major.
+             releaseJson(u"3.0.0"_s, u"1.99"_s, u"https://example.com/4.zip"_s, zip),
+             releaseJson(u"9.0.0"_s, u"2.0"_s, u"https://example.com/5.zip"_s, zip)}
+        ),
+        // Only over plain HTTP to another host, or only for a newer Kode: not listed.
+        pluginJson(u"plain"_s, {releaseJson(u"1.0.0"_s, u"1.0"_s, u"http://example.com/1.zip"_s, zip)}),
+        pluginJson(u"later"_s, {releaseJson(u"1.0.0"_s, u"1.99"_s, u"https://example.com/1.zip"_s, zip)}),
+    })};
+
+    const auto index{kode::plugins::readIndex(json, key.sign(json), key.publicKey(), 1, 4)};
+    QVERIFY2(index.has_value(), qPrintable(index.error()));
+    QCOMPARE(index->size(), 1);
+    QCOMPARE(index->constFirst().id, u"demo"_s);
+    QCOMPARE(index->constFirst().icon, u"star"_s);
+    QCOMPARE(index->constFirst().release.version, u"1.10.0"_s);
+    QCOMPARE(index->constFirst().release.url, QUrl{u"https://example.com/2.zip"_s});
+    QCOMPARE(index->constFirst().release.size, zip.size());
+
+    // Changed after signing, signed by another key, not signed.
+    QByteArray changed{json};
+    changed.replace("1.9.0", "1.9.1");
+    QVERIFY(!kode::plugins::readIndex(changed, key.sign(json), key.publicKey(), 1, 4));
+    IndexKey other;
+    other.secret.fill(0);
+    crypto_ed25519_key_pair(other.secret.data(), other.open.data(), std::array<quint8, 32>{}.data());
+    QVERIFY(!kode::plugins::readIndex(json, other.sign(json), key.publicKey(), 1, 4));
+    QVERIFY(!kode::plugins::readIndex(json, {}, key.publicKey(), 1, 4));
+}
+
+void TestPlugins::installsAndUpdatesFromTheIndex()
+{
+    const QString installed{m_files.filePath(u"listed"_s)};
+    writePlugin(m_files, u"listed/demo"_s, manifestWith({}, {}));
+    writePlugin(m_files, u"releases/demo"_s, manifestWith(u"1.0.0"_s, u"2.0.0"_s));
+    writePlugin(m_files, u"releases/zeta"_s, manifestWith(u"\"demo"_s, u"\"zeta"_s));
+    const QByteArray demo{readAll(zip(m_files, u"releases/demo"_s, u"demo-2.zip"_s).toLocalFile())};
+    const QByteArray zeta{readAll(zip(m_files, u"releases/zeta"_s, u"zeta-1.zip"_s).toLocalFile())};
+    StandInServer server;
+    const IndexKey key;
+    const QByteArray json{indexJson({
+        pluginJson(u"demo"_s, {releaseJson(u"2.0.0"_s, u"1.0"_s, server.url(u"/demo-2.zip"_s), demo)}),
+        pluginJson(u"zeta"_s, {releaseJson(u"1.0.0"_s, u"1.0"_s, server.url(u"/zeta-1.zip"_s), zeta)}),
+    })};
+    server.files = {
+        {u"/index.json"_s, json},
+        {u"/index.json.sig"_s, key.sign(json)},
+        {u"/demo-2.zip"_s, demo},
+        {u"/zeta-1.zip"_s, zeta},
+    };
+
+    const Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    plugins.setIndex(QUrl{server.url(u"/index.json"_s)}, key.publicKey());
+    QSignalSpy read{&plugins, &kode::Plugins::indexChanged};
+    plugins.readIndex();
+    QVERIFY(plugins.readingIndex());
+    QTRY_VERIFY(!plugins.readingIndex());
+    QVERIFY2(plugins.indexError().isEmpty(), qPrintable(plugins.indexError()));
+    QCOMPARE(roleOf(plugins, u"demo"_s, kode::Plugins::UpdateRole).toString(), u"2.0.0"_s);
+    QCOMPARE(plugins.available().size(), 1);
+    QCOMPARE(plugins.available().constFirst().toMap().value(u"pluginId"_s).toString(), u"zeta"_s);
+
+    QSignalSpy spy{&plugins, &kode::Plugins::installed};
+    plugins.installListed(u"zeta"_s);
+    QCOMPARE(plugins.installingId(), u"zeta"_s);
+    QVERIFY(spy.wait());
+    QVERIFY(plugins.installingId().isEmpty());
+    QVERIFY(plugins.available().isEmpty());
+    plugins.installListed(u"demo"_s);
+    QVERIFY(spy.wait());
+    QCOMPARE(roleOf(plugins, u"demo"_s, kode::Plugins::VersionRole).toString(), u"2.0.0"_s);
+    QVERIFY(roleOf(plugins, u"demo"_s, kode::Plugins::UpdateRole).toString().isEmpty());
+    QCOMPARE(plugins.count(), 2);
+    QCOMPARE(
+        QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot),
+        (QStringList{u"demo"_s, u"zeta"_s})
+    );
+
+    // An index another key signed: nothing offered.
+    server.files.insert(u"/index.json.sig"_s, IndexKey{}.sign(json + " "));
+    plugins.readIndex();
+    QTRY_VERIFY(!plugins.readingIndex());
+    QVERIFY(plugins.indexError().contains(u"not signed"_s));
+}
+
+void TestPlugins::refusesDownloads_data()
+{
+    QTest::addColumn<QString>("listed");
+    QTest::addColumn<QString>("error");
+    QTest::newRow("another SHA-256") << u"sha"_s << u"not the one the list names"_s;
+    QTest::newRow("larger") << u"size"_s << u"larger than the list says"_s;
+    QTest::newRow("another version") << u"version"_s << u"not the plugin the list names"_s;
+    QTest::newRow("another id") << u"id"_s << u"not the plugin the list names"_s;
+    QTest::newRow("missing") << u"missing"_s << u"HTTP 404"_s;
+}
+
+void TestPlugins::refusesDownloads()
+{
+    QFETCH(QString, listed);
+    QFETCH(QString, error);
+    writePlugin(m_files, u"offered/demo"_s, manifestWith({}, {}));
+    const QByteArray demo{readAll(zip(m_files, u"offered/demo"_s, u"offered.zip"_s).toLocalFile())};
+    StandInServer server;
+    const IndexKey key;
+    const QString version{listed == u"version"_s ? u"1.0.1"_s : u"1.0.0"_s};
+    const QString id{listed == u"id"_s ? u"other"_s : u"demo"_s};
+    QString release{releaseJson(version, u"1.0"_s, server.url(u"/demo.zip"_s), demo)};
+    if (listed == u"sha"_s) {
+        release = releaseJson(version, u"1.0"_s, server.url(u"/demo.zip"_s), demo + "x");
+        release.replace(u"\"size\": %1"_s.arg(demo.size() + 1), u"\"size\": %1"_s.arg(demo.size()));
+    } else if (listed == u"size"_s) {
+        release.replace(u"\"size\": %1"_s.arg(demo.size()), u"\"size\": %1"_s.arg(demo.size() - 1));
+    }
+    const QByteArray json{indexJson({pluginJson(id, {release})})};
+    server.files = {{u"/index.json"_s, json}, {u"/index.json.sig"_s, key.sign(json)}};
+    if (listed != u"missing"_s) {
+        server.files.insert(u"/demo.zip"_s, demo);
+    }
+
+    const QString installed{m_files.filePath(u"refused-downloads"_s)};
+    const Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    plugins.setIndex(QUrl{server.url(u"/index.json"_s)}, key.publicKey());
+    plugins.readIndex();
+    QTRY_VERIFY(!plugins.readingIndex());
+    QCOMPARE(plugins.available().size(), 1);
+    QSignalSpy spy{&plugins, &kode::Plugins::installFailed};
+    plugins.installListed(id);
+    QVERIFY(spy.wait());
+    QVERIFY2(spy.at(0).at(0).toString().contains(error), qPrintable(spy.at(0).at(0).toString()));
+    QCOMPARE(plugins.count(), 0);
+    QVERIFY(QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
+}
+
+void TestPlugins::removesAPlugin()
+{
+    const QString installed{m_files.filePath(u"removed"_s)};
+    writePlugin(m_files, u"removed/demo"_s, manifestWith({}, {}));
+    QCOMPARE(QProcess::execute(u"/usr/bin/ditto"_s, {helloFolder, installed + u"/hello"_s}), 0);
+    {
+        const Kode kode{installed, {}};
+        kode::Plugins &plugins{kode.plugins()};
+        plugins.setEnabled(u"demo"_s, false);
+
+        // Not loaded: gone at once, turned off or not.
+        QVERIFY(plugins.remove(u"demo"_s));
+        QCOMPARE(plugins.count(), 1);
+        QVERIFY(!QFileInfo::exists(installed + u"/demo"_s));
+        QVERIFY(!QSettings{}.value(u"plugins/disabled"_s).toStringList().contains(u"demo"_s));
+
+        // Loaded: the next time Kode opens.
+        QVERIFY(plugins.activate(u"hello"_s));
+        QVERIFY(plugins.remove(u"hello"_s));
+        QVERIFY(roleOf(plugins, u"hello"_s, kode::Plugins::RemovedRole).toBool());
+        QVERIFY(QFileInfo::exists(installed + u"/hello"_s));
+        QVERIFY(!plugins.remove(u"hello"_s));
+    }
+    const Kode again{installed, {}};
+    QCOMPARE(again.plugins().count(), 0);
+    QVERIFY(!QFileInfo::exists(installed + u"/hello"_s));
 }
 
 void TestPlugins::opensAFileInAViewer()

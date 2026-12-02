@@ -3,6 +3,7 @@
 #include "InlineSuggester.h"
 #include "LinePresenter.h"
 #include "Manifest.h"
+#include "PluginIndex.h"
 
 #include <QAbstractListModel>
 #include <QHash>
@@ -20,6 +21,7 @@ class QJSEngine;
 namespace kode::sdk
 {
 class Command;
+class HttpReply;
 class Suggester;
 } // namespace kode::sdk
 
@@ -94,8 +96,16 @@ class Plugins : public QAbstractListModel
     Q_PROPERTY(bool safeMode READ safeMode CONSTANT)
     // A zip being installed (install()).
     Q_PROPERTY(bool installing READ installing NOTIFY installingChanged)
+    // The id of the plugin being installed from the index; empty: none, or a zip from disk.
+    Q_PROPERTY(QString installingId READ installingId NOTIFY installingChanged)
     // The extensions plugins' viewers show: a folder with one is a package, shown as a file (an .icon).
     Q_PROPERTY(QStringList viewedExtensions READ viewedExtensions NOTIFY viewersChanged)
+    // The index's plugins not installed, for this Kode: each {pluginId, name, version, description, symbol,
+    // repository}.
+    Q_PROPERTY(QVariantList available READ available NOTIFY indexChanged)
+    // The index being read (readIndex()), and why the last read failed (empty: it did not).
+    Q_PROPERTY(bool readingIndex READ readingIndex NOTIFY indexChanged)
+    Q_PROPERTY(QString indexError READ indexError NOTIFY indexChanged)
 public:
     enum Role : quint16 {
         IdRole = Qt::UserRole + 1,
@@ -114,6 +124,10 @@ public:
         ConflictsRole,
         // Its manifest's settings: each {key, title, type}.
         SettingsRole,
+        // The index's newer version for this Kode; empty: none.
+        UpdateRole,
+        // Removed while loaded: gone the next time Kode opens.
+        RemovedRole,
     };
     Q_ENUM(Role)
 
@@ -129,6 +143,8 @@ public:
     // Where installed plugins are (a folder each), and plugins being made (their build folders).
     void setFolders(const QString &installed, const QStringList &development);
     void setSafeMode(bool safe) noexcept { m_flags = safe ? (m_flags | SafeMode) : (m_flags & ~SafeMode); }
+    // The index (docs/PLUGINS.md, "The registry") and the key it is signed with (base64); an empty URL: none.
+    void setIndex(QUrl url, QByteArray publicKey);
     // Reads the manifests (again).
     void scan();
 
@@ -136,6 +152,10 @@ public:
     [[nodiscard]] QString crashed() const { return m_crashed; }
     [[nodiscard]] bool safeMode() const noexcept { return (m_flags & SafeMode) != 0U; }
     [[nodiscard]] bool installing() const noexcept { return m_archive != nullptr; }
+    [[nodiscard]] QString installingId() const { return m_installingId; }
+    [[nodiscard]] QVariantList available() const;
+    [[nodiscard]] bool readingIndex() const noexcept { return m_indexReply != nullptr || m_signatureReply != nullptr; }
+    [[nodiscard]] QString indexError() const { return m_indexError; }
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
     [[nodiscard]] QHash<qint32, QByteArray> roleNames() const override;
@@ -143,6 +163,12 @@ public:
     // Installs a plugin's zip into the installed plugins' folder (PluginArchive),
     // replacing the one of its id; answered by installed() or installFailed().
     Q_INVOKABLE void install(const QUrl &zip);
+    // Reads the index again (and its signature), unless it is being read.
+    Q_INVOKABLE void readIndex();
+    // Installs or updates `id` from the index: its newest release for this Kode.
+    Q_INVOKABLE void installListed(const QString &id);
+    // Removes an installed plugin: at once, or the next time Kode opens if it is loaded.
+    Q_INVOKABLE bool remove(const QString &id);
     // On or off from the next launch on; its commands go or come at once.
     Q_INVOKABLE void setEnabled(const QString &id, bool enabled);
     // The commands for `menu` (File, Edit, View, Navigate, Tools).
@@ -188,6 +214,7 @@ signals:
     void crashedChanged();
     void settingChanged(const QString &plugin, const QString &key);
     void installingChanged();
+    void indexChanged();
     void viewersChanged();
     // `name` installed; `restart`: it replaced one loaded (or being made), which stays until Kode opens again.
     void installed(const QString &name, bool restart);
@@ -205,6 +232,8 @@ private:
         static constexpr quint64 Development{4U};
         // Its library is loaded: what loads more of its module needs no crash guard.
         static constexpr quint64 Loaded{8U};
+        // Removed while loaded (remove()).
+        static constexpr quint64 Removed{16U};
 
         plugins::Manifest manifest;
         QString folder;
@@ -225,6 +254,11 @@ private:
     void activateFor(const QString &syntax);
     void activateForFolder(const QUrl &folder);
     void archiveFinished(const QString &id, const QString &error);
+    void startArchive(std::unique_ptr<PluginArchive> archive, const QString &id);
+    void indexRead();
+    // The folders removed while their plugins were loaded (remove()), now.
+    void removePending();
+    [[nodiscard]] const plugins::Listed *listed(const QString &id) const;
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;
     [[nodiscard]] QString owner(const QString &command) const;
@@ -244,6 +278,15 @@ private:
     QPointer<PluginHost> m_host;
     QPointer<QQmlEngine> m_engine;
     std::unique_ptr<PluginArchive, DeleteLater> m_archive;
+    std::unique_ptr<sdk::HttpReply, DeleteLater> m_indexReply;
+    std::unique_ptr<sdk::HttpReply, DeleteLater> m_signatureReply;
+    QList<plugins::Listed> m_index;
+    QUrl m_indexUrl;
+    QByteArray m_indexKey;
+    QByteArray m_indexJson;
+    QByteArray m_indexSignature;
+    QString m_indexError;
+    QString m_installingId;
     QString m_installed;
     QStringList m_development;
     QString m_crashed;
