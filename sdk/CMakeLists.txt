@@ -15,6 +15,7 @@ set(public_headers
     src/Kode/Sdk/Http.h
     src/Kode/Sdk/JsonRpc.h
     src/Kode/Sdk/LineLook.h
+    src/Kode/Sdk/Notification.h
     src/Kode/Sdk/Plugin.h
     src/Kode/Sdk/Presenter.h
     src/Kode/Sdk/Process.h
@@ -32,6 +33,7 @@ set(sources
     src/Kode/Sdk/Host.cpp
     src/Kode/Sdk/Http.mm
     src/Kode/Sdk/JsonRpc.cpp
+    src/Kode/Sdk/Notification.cpp
     src/Kode/Sdk/Plugin.cpp
     src/Kode/Sdk/Presenter.cpp
     src/Kode/Sdk/Process.cpp

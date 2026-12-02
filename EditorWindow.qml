@@ -35,12 +35,31 @@ ApplicationWindow {
     property url folder
     property bool sidebarVisible: false
     property real sidebarWidth: 240
-    // The panel (Apply Fixes, for now): at the right, or at the bottom under the splits.
+    // The panels, as Xcode's inspectors (at the right, the whole height) and its debug area (at the bottom, under
+    // the splits): each shows one of the pages placed on its side, shown or hidden on its own.
     property bool panelVisible: false
-    // Where it is and its size are the user's, for every window (Preferences); while its edge is dragged, here only.
-    property bool panelAtBottom: Preferences.panelAtBottom
+    property bool bottomPanelVisible: false
+    // The page each shows (a key: "kode/fixes", "plugin/Component"); empty or moved away: its side's first.
+    property string rightPageKey
+    property string bottomPageKey
+    // Their sizes are the user's, for every window (Preferences); while an edge is dragged, here only.
     property real panelWidth: Preferences.panelWidth
     property real panelHeight: Preferences.panelHeight
+    // Every panel page, Kode's then the plugins', and each side's: where the user put it, else where it asks to be.
+    readonly property var panelPages: [
+        {
+            key: "kode/fixes",
+            title: qsTr("Apply Fixes"),
+            icon: "wrench.and.screwdriver",
+            at: "right"
+        }
+    ].concat(Plugins.panelPages)
+    readonly property var rightPages: panelPages.filter(page => !root.isAtBottom(page))
+    readonly property var bottomPages: panelPages.filter(page => root.isAtBottom(page))
+    readonly property string rightPage: rightPages.some(page => page.key === rightPageKey) ? rightPageKey : (rightPages[0]?.key ?? "")
+    readonly property string bottomPage: bottomPages.some(page => page.key === bottomPageKey) ? bottomPageKey : (bottomPages[0]?.key ?? "")
+    readonly property bool rightShown: panelVisible && rightPages.length > 0
+    readonly property bool bottomShown: bottomPanelVisible && bottomPages.length > 0
 
     // The title bar's height: the sidebar, the splits and the panel at the right reach the window's top.
     readonly property real titleBarHeight: Math.max(root.SafeArea.margins.top, 34)
@@ -79,24 +98,95 @@ ApplicationWindow {
     // Edit > Analyze Project: the panel on the project's findings; analyzed unless this folder has been (its Analyze runs it again).
     function analyzeProject() {
         windowFixes.project = true;
-        panel.page = 0;
-        root.panelVisible = true;
+        root.showPanelPage("kode/fixes");
         const linters = OpenDocuments.linters;
         if (linters.folder.toString() !== root.folder.toString() && !linters.analyzing)
             linters.analyze(root.folder);
     }
 
-    // Shown or hidden, it slides; moved, it slides out of one place and into the other.
-    function movePanel(bottom: bool) {
-        if (bottom === root.panelAtBottom)
-            return;
-        if (!root.panelVisible) {
-            Preferences.panelAtBottom = bottom;
+    // A page's shortcut: shows it, or hides the sidebar (the panel) when it is the one shown.
+    function toggleSidebarPage(index: int) {
+        if (root.sidebarVisible && sidebar.page === index) {
+            root.sidebarVisible = false;
             return;
         }
-        revealAnimation.stop();
-        panelMove.toBottom = bottom;
-        panelMove.restart();
+        sidebar.page = index;
+        root.sidebarVisible = true;
+    }
+
+    function isAtBottom(page: var): bool {
+        return (Preferences.panelPlaces[page.key] ?? page.at) === "bottom";
+    }
+
+    function isPanelPageShown(key: string): bool {
+        return (root.rightShown && root.rightPage === key) || (root.bottomShown && root.bottomPage === key);
+    }
+
+    // On its side, that panel shown.
+    function showPanelPage(key: string) {
+        const page = root.panelPages.find(page => page.key === key);
+        if (!page)
+            return;
+        if (root.isAtBottom(page)) {
+            root.bottomPageKey = key;
+            root.bottomPanelVisible = true;
+            return;
+        }
+        root.rightPageKey = key;
+        root.panelVisible = true;
+    }
+
+    function togglePanelPage(index: int) {
+        const page = root.panelPages[index];
+        if (!page)
+            return;
+        if (!root.isPanelPageShown(page.key)) {
+            root.showPanelPage(page.key);
+            return;
+        }
+        if (root.isAtBottom(page))
+            root.bottomPanelVisible = false;
+        else
+            root.panelVisible = false;
+    }
+
+    // To the other side, for every window; shown there when it was shown here.
+    function movePanelPage(key: string) {
+        const page = root.panelPages.find(page => page.key === key);
+        if (!page)
+            return;
+        const toBottom = !root.isAtBottom(page);
+        const shown = root.isPanelPageShown(key);
+        Preferences.setPanelPlace(key, toBottom);
+        if (!shown)
+            return;
+        if (toBottom)
+            root.panelVisible = false;
+        else
+            root.bottomPanelVisible = false;
+        root.showPanelPage(key);
+    }
+
+    // A panel page's right-click menu.
+    function showPageMenu(key: string) {
+        const page = root.panelPages.find(page => page.key === key);
+        if (!page)
+            return;
+        pageMenu.key = key;
+        pageMenu.atBottom = root.isAtBottom(page);
+        pageMenu.popup();
+    }
+
+    // A place Apply Fixes chose: in the active split.
+    function goToPlace(file: url, line: int, column: int, position: int) {
+        if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
+            root.activeView.showPosition(position);
+        else
+            root.activeView.goToLocation({
+                file: file,
+                line: line,
+                column: column
+            });
     }
 
     function newDocument() {
@@ -212,7 +302,10 @@ ApplicationWindow {
             folder: root.folder.toString(),
             sidebar: root.sidebarVisible,
             sidebarWidth: sidebar.SplitView.preferredWidth,
-            panel: root.panelVisible
+            panel: root.panelVisible,
+            bottomPanel: root.bottomPanelVisible,
+            panelPage: root.rightPageKey,
+            bottomPanelPage: root.bottomPageKey
         };
     }
 
@@ -240,13 +333,18 @@ ApplicationWindow {
         });
     }
 
-    onPanelVisibleChanged: {
-        panelMove.stop();
-        revealAnimation.to = root.panelVisible ? 1 : 0;
-        revealAnimation.restart();
+    // Shown or hidden, a panel slides.
+    onRightShownChanged: {
+        rightReveal.to = root.rightShown ? 1 : 0;
+        rightReveal.restart();
+    }
+    onBottomShownChanged: {
+        bottomReveal.to = root.bottomShown ? 1 : 0;
+        bottomReveal.restart();
     }
     Component.onCompleted: {
-        workArea.reveal = root.panelVisible ? 1 : 0;
+        workArea.rightReveal = root.rightShown ? 1 : 0;
+        workArea.bottomReveal = root.bottomShown ? 1 : 0;
         // Kode's shortcuts: the plugins' commands give way to them.
         Plugins.reserveShortcuts(root);
     }
@@ -358,6 +456,21 @@ ApplicationWindow {
         }
     }
 
+    // A panel page's: to the other side.
+    Menu {
+        id: pageMenu
+
+        property string key
+        property bool atBottom: false
+
+        popupType: Popup.Native
+
+        MenuItem {
+            text: pageMenu.atBottom ? qsTr("Move to Right Panel") : qsTr("Move to Bottom Panel")
+            onTriggered: root.movePanelPage(pageMenu.key)
+        }
+    }
+
     // Apply Fixes' list, kept by the window: its scope and what was chosen outlive the panel's page.
     Fixes {
         id: windowFixes
@@ -367,7 +480,7 @@ ApplicationWindow {
         linters: OpenDocuments.linters
         formatters: OpenDocuments.formatters
         folder: root.folder
-        active: root.panelVisible
+        active: root.isPanelPageShown("kode/fixes")
     }
 
     // ⌘K: a file of the window's folder, found by name.
@@ -870,8 +983,7 @@ ApplicationWindow {
                     shortcut: "Alt+Shift+Return"
                     onTriggered: {
                         windowFixes.project = false;
-                        panel.page = 0;
-                        root.panelVisible = true;
+                        root.showPanelPage("kode/fixes");
                     }
                 }
             }
@@ -974,10 +1086,72 @@ ApplicationWindow {
             }
             MenuItem {
                 action: Action {
-                    text: root.panelVisible ? qsTr("Hide Panel") : qsTr("Show Panel")
+                    text: root.rightShown ? qsTr("Hide Right Panel") : qsTr("Show Right Panel")
                     // ⌥⌘0, as Xcode's inspectors.
                     shortcut: "Ctrl+Alt+0"
-                    onTriggered: root.panelVisible = !root.panelVisible
+                    enabled: root.rightPages.length > 0
+                    onTriggered: root.panelVisible = !root.rightShown
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: root.bottomShown ? qsTr("Hide Bottom Panel") : qsTr("Show Bottom Panel")
+                    // ⇧⌘Y, as Xcode's debug area.
+                    shortcut: "Ctrl+Shift+Y"
+                    enabled: root.bottomPages.length > 0
+                    onTriggered: root.bottomPanelVisible = !root.bottomShown
+                }
+            }
+            // Each page, as Xcode's navigators (⌘1…) and inspectors (⌥⌘1…): Kode's, then the plugins'.
+            Menu {
+                id: sidebarPagesMenu
+
+                title: qsTr("Sidebar Pages")
+
+                Instantiator {
+                    model: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
+
+                    delegate: MenuItem {
+                        required property string modelData
+                        required property int index
+
+                        action: Action {
+                            text: modelData
+                            checkable: true
+                            checked: root.sidebarVisible && sidebar.page === index
+                            enabled: index === 0 || root.folder.toString() !== ""
+                            shortcut: index < 9 ? "Ctrl+" + (index + 1) : ""
+                            onTriggered: root.toggleSidebarPage(index)
+                        }
+                    }
+
+                    onObjectAdded: (index, object) => sidebarPagesMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => sidebarPagesMenu.removeItem(object)
+                }
+            }
+            Menu {
+                id: panelPagesMenu
+
+                title: qsTr("Panel Pages")
+
+                Instantiator {
+                    model: root.panelPages
+
+                    delegate: MenuItem {
+                        required property var modelData
+                        required property int index
+
+                        action: Action {
+                            text: modelData.title
+                            checkable: true
+                            checked: root.isPanelPageShown(modelData.key)
+                            shortcut: index < 9 ? "Ctrl+Alt+" + (index + 1) : ""
+                            onTriggered: root.togglePanelPage(index)
+                        }
+                    }
+
+                    onObjectAdded: (index, object) => panelPagesMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => panelPagesMenu.removeItem(object)
                 }
             }
             MenuItem {
@@ -1419,27 +1593,17 @@ ApplicationWindow {
             Item {
                 SplitView.fillWidth: true
                 // The sidebar gives way before the editor (and the panel beside it) gets too narrow.
-                SplitView.minimumWidth: 240 + (root.panelVisible && !root.panelAtBottom ? 260 : 0)
+                SplitView.minimumWidth: 240 + (root.rightShown ? 260 : 0)
 
-                // The splits and the panel, at their right or under them.
+                // The splits and the panels, one at their right, one under them.
                 Item {
                     id: workArea
 
-                    // 0 hidden … 1 shown: the panel slides in and out.
-                    property real reveal: 0
-                    // Where a dragged panel would go: "right", "bottom" or "" (stays).
-                    property string dropTarget: ""
-                    property bool dragging: false
-                    readonly property real extent: root.panelAtBottom ? Math.max(0, Math.min(root.panelHeight, height - 120)) : Math.max(0, Math.min(root.panelWidth, width - 240))
-
-                    function targetAt(position: point): string {
-                        const local = workArea.mapFromItem(null, position.x, position.y);
-                        if (local.x < 0 || local.y < 0 || local.x > workArea.width || local.y > workArea.height)
-                            return "";
-                        if (local.y > workArea.height * 0.6)
-                            return "bottom";
-                        return local.x > workArea.width * 0.6 ? "right" : "";
-                    }
+                    // 0 hidden … 1 shown: each panel slides in and out.
+                    property real rightReveal: 0
+                    property real bottomReveal: 0
+                    readonly property real rightExtent: Math.max(0, Math.min(root.panelWidth, width - 240))
+                    readonly property real bottomExtent: Math.max(0, Math.min(root.panelHeight, height - 120))
 
                     anchors.top: parent.top
                     anchors.left: parent.left
@@ -1447,14 +1611,14 @@ ApplicationWindow {
                     anchors.bottom: statusBar.top
 
                     PaneLayout {
-                        width: root.panelAtBottom ? workArea.width : panel.x
-                        height: root.panelAtBottom ? panel.y : workArea.height
+                        width: rightPanel.x
+                        height: bottomPanel.y
                         splits: windowSplits
                         // Those at the top fill the title bar; at its left, after the sidebar button.
                         topInset: root.titleBarHeight
                         leadingInset: root.sidebarVisible ? 0 : sidebarButton.x + sidebarButton.width - 6
-                        // Before the panel button, unless the panel is under it (none with the panel at the bottom).
-                        trailingInset: root.panelAtBottom || workArea.width - panel.x >= 40 ? 0 : root.width - panelButton.x - 6
+                        // Before the panel button, unless the right panel is under it.
+                        trailingInset: !panelButton.visible || workArea.width - rightPanel.x >= 40 ? 0 : root.width - panelButton.x - 6
                         nativeWindow: windowStyle
                         onDocumentChosen: (view, document) => root.showDocument(document, view)
                         onReviewRequested: (document, action) => root.review([document], action)
@@ -1468,160 +1632,93 @@ ApplicationWindow {
                         onApplyFixesRequested: applyFixesAction.trigger()
                     }
 
+                    // At the right, the whole height: its pages in the title bar, before the panel button.
                     Panel {
-                        id: panel
+                        id: rightPanel
 
-                        x: root.panelAtBottom ? 0 : workArea.width - workArea.extent * workArea.reveal
-                        y: root.panelAtBottom ? workArea.height - workArea.extent * workArea.reveal : 0
-                        width: root.panelAtBottom ? workArea.width : workArea.extent
-                        height: root.panelAtBottom ? workArea.extent : workArea.height
-                        visible: workArea.reveal > 0
-                        atBottom: root.panelAtBottom
+                        x: workArea.width - workArea.rightExtent * workArea.rightReveal
+                        width: workArea.rightExtent
+                        height: workArea.height
+                        visible: workArea.rightReveal > 0
+                        pages: root.rightPages
+                        pageKey: root.rightPage
                         fixes: windowFixes
                         document: root.activeDocument
                         folder: root.folder
                         topInset: root.titleBarHeight
+                        trailingRoom: root.width - panelButton.x + 4
                         nativeWindow: windowStyle
-                        onPlaceChosen: (file, line, column, position) => {
-                            if (root.activeDocument !== null && (file.toString() === "" || file === root.activeDocument.fileUrl))
-                                root.activeView.showPosition(position);
-                            else
-                                root.activeView.goToLocation({
-                                    file: file,
-                                    line: line,
-                                    column: column
-                                });
+                        onPlaceChosen: (file, line, column, position) => root.goToPlace(file, line, column, position)
+                        onPageChosen: key => root.rightPageKey = key
+                        onPageMenuRequested: key => root.showPageMenu(key)
+                    }
+
+                    // At the bottom, under the splits: its pages in the status bar.
+                    Panel {
+                        id: bottomPanel
+
+                        y: workArea.height - workArea.bottomExtent * workArea.bottomReveal
+                        width: rightPanel.visible ? rightPanel.x : workArea.width
+                        height: workArea.bottomExtent
+                        visible: workArea.bottomReveal > 0
+                        atBottom: true
+                        pages: root.bottomPages
+                        pageKey: root.bottomPage
+                        fixes: windowFixes
+                        document: root.activeDocument
+                        folder: root.folder
+                        onPlaceChosen: (file, line, column, position) => root.goToPlace(file, line, column, position)
+                        onPageChosen: key => root.bottomPageKey = key
+                        onPageMenuRequested: key => root.showPageMenu(key)
+                    }
+
+                    // Their edges toward the splits, dragged: the right one's width, the bottom one's height.
+                    PanelEdge {
+                        visible: rightPanel.visible && !rightReveal.running
+                        x: rightPanel.x - 4
+                        width: 9
+                        height: workArea.height
+                        vertical: false
+                        extent: workArea.rightExtent
+                        onResized: extent => root.panelWidth = Math.max(260, Math.min(extent, workArea.width - 240))
+                        onFinished: {
+                            Preferences.panelWidth = Math.round(root.panelWidth);
+                            root.panelWidth = Qt.binding(() => Preferences.panelWidth);
                         }
-                        onMoveDragged: position => {
-                            workArea.dragging = true;
-                            workArea.dropTarget = workArea.targetAt(position);
-                        }
-                        onMoveDropped: {
-                            workArea.dragging = false;
-                            if (workArea.dropTarget !== "")
-                                root.movePanel(workArea.dropTarget === "bottom");
-                            workArea.dropTarget = "";
+                    }
+                    PanelEdge {
+                        visible: bottomPanel.visible && !bottomReveal.running
+                        y: bottomPanel.y - 4
+                        width: bottomPanel.width
+                        height: 9
+                        vertical: true
+                        extent: workArea.bottomExtent
+                        onResized: extent => root.panelHeight = Math.max(120, Math.min(extent, workArea.height - 120))
+                        onFinished: {
+                            Preferences.panelHeight = Math.round(root.panelHeight);
+                            root.panelHeight = Qt.binding(() => Preferences.panelHeight);
                         }
                     }
 
-                    // Its edge toward the splits, dragged: its width (height at the bottom).
-                    Item {
-                        visible: panel.visible && !panelMove.running
-                        x: root.panelAtBottom ? 0 : panel.x - 4
-                        y: root.panelAtBottom ? panel.y - 4 : 0
-                        width: root.panelAtBottom ? workArea.width : 9
-                        height: root.panelAtBottom ? 9 : workArea.height
-
-                        HoverHandler {
-                            cursorShape: root.panelAtBottom ? Qt.SplitVCursor : Qt.SplitHCursor
-                        }
-                        DragHandler {
-                            id: resize
-
-                            property real start: 0
-
-                            target: null
-                            xAxis.enabled: !root.panelAtBottom
-                            yAxis.enabled: root.panelAtBottom
-                            onActiveChanged: {
-                                if (active) {
-                                    resize.start = workArea.extent;
-                                    return;
-                                }
-                                Preferences.panelWidth = Math.round(root.panelWidth);
-                                Preferences.panelHeight = Math.round(root.panelHeight);
-                                root.panelWidth = Qt.binding(() => Preferences.panelWidth);
-                                root.panelHeight = Qt.binding(() => Preferences.panelHeight);
-                            }
-                            onTranslationChanged: {
-                                if (!active)
-                                    return;
-                                if (root.panelAtBottom)
-                                    root.panelHeight = Math.max(120, Math.min(resize.start - translation.y, workArea.height - 120));
-                                else
-                                    root.panelWidth = Math.max(260, Math.min(resize.start - translation.x, workArea.width - 240));
-                            }
-                        }
-                    }
-
-                    // While its header is dragged: where it would go.
-                    Rectangle {
-                        readonly property bool atBottom: workArea.dropTarget === "bottom"
-                        readonly property real size: atBottom ? Math.min(root.panelHeight, workArea.height - 120) : Math.min(root.panelWidth, workArea.width - 240)
-
-                        visible: workArea.dragging && workArea.dropTarget !== ""
-                        x: (atBottom ? 0 : workArea.width - size) + 4
-                        y: (atBottom ? workArea.height - size : root.titleBarHeight) + 4
-                        width: (atBottom ? workArea.width : size) - 8
-                        height: (atBottom ? size : workArea.height - root.titleBarHeight) - 8
-                        radius: 8
-                        color: Qt.alpha(SystemColors.controlAccent, 0.14)
-                        border.width: 1
-                        border.color: Qt.alpha(SystemColors.controlAccent, 0.6)
-
-                        Behavior on x {
-                            NumberAnimation {
-                                duration: 150
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                        Behavior on y {
-                            NumberAnimation {
-                                duration: 150
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                        Behavior on width {
-                            NumberAnimation {
-                                duration: 150
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                        Behavior on height {
-                            NumberAnimation {
-                                duration: 150
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                    }
-
-                    // Shown or hidden: it slides.
                     NumberAnimation {
-                        id: revealAnimation
+                        id: rightReveal
 
                         target: workArea
-                        property: "reveal"
+                        property: "rightReveal"
                         duration: 200
                         easing.type: Easing.OutCubic
                     }
+                    NumberAnimation {
+                        id: bottomReveal
 
-                    // Moved: out of one place, into the other.
-                    SequentialAnimation {
-                        id: panelMove
-
-                        property bool toBottom: false
-
-                        NumberAnimation {
-                            target: workArea
-                            property: "reveal"
-                            to: 0
-                            duration: 140
-                            easing.type: Easing.InCubic
-                        }
-                        ScriptAction {
-                            script: Preferences.panelAtBottom = panelMove.toBottom
-                        }
-                        NumberAnimation {
-                            target: workArea
-                            property: "reveal"
-                            to: 1
-                            duration: 220
-                            easing.type: Easing.OutCubic
-                        }
+                        target: workArea
+                        property: "bottomReveal"
+                        duration: 200
+                        easing.type: Easing.OutCubic
                     }
                 }
 
-                // The language server at its right; with the panel at the bottom, its pages.
+                // The language server at its right; the bottom panel's pages at its left.
                 WindowStatusBar {
                     id: statusBar
 
@@ -1630,18 +1727,20 @@ ApplicationWindow {
                     anchors.bottom: parent.bottom
                     currentText: root.activeDocument ? root.activeDocument.textDocument : null
                     folder: root.folder
-                    pages: panel.pages
-                    pageIcons: panel.icons
-                    pagesShown: root.panelAtBottom
-                    currentPage: root.panelVisible ? panel.page : -1
+                    pages: root.bottomPages.map(page => page.title)
+                    pageIcons: root.bottomPages.map(page => page.icon)
+                    pagesShown: root.bottomPages.length > 0
+                    currentPage: root.bottomShown ? root.bottomPages.findIndex(page => page.key === root.bottomPage) : -1
                     onPageActivated: index => {
-                        if (root.panelVisible && panel.page === index) {
-                            root.panelVisible = false;
+                        const key = root.bottomPages[index].key;
+                        if (root.bottomShown && root.bottomPage === key) {
+                            root.bottomPanelVisible = false;
                             return;
                         }
-                        panel.page = index;
-                        root.panelVisible = true;
+                        root.bottomPageKey = key;
+                        root.bottomPanelVisible = true;
                     }
+                    onPageMenuRequested: index => root.showPageMenu(root.bottomPages[index].key)
                 }
             }
         }
@@ -1659,18 +1758,18 @@ ApplicationWindow {
         onClicked: root.sidebarVisible = !root.sidebarVisible
     }
 
-    // At the title bar's right, as Xcode's inspectors' button: it stays there with the panel hidden.
-    // With the panel at the bottom, its pages' buttons in the status bar do this.
+    // At the title bar's right, as Xcode's inspectors' button: it stays there with the right panel hidden
+    // (none while every page is at the bottom: the status bar's pages show that one).
     TitleBarButton {
         id: panelButton
 
-        visible: !root.panelAtBottom
+        visible: root.rightPages.length > 0
         x: root.width - width - 8
         y: (root.titleBarHeight - height) / 2
         icon.name: "sidebar.right"
-        Accessible.name: root.panelVisible ? qsTr("Hide panel") : qsTr("Show panel")
-        toolTip: root.panelVisible ? qsTr("Hide Panel") : qsTr("Show Panel")
-        onClicked: root.panelVisible = !root.panelVisible
+        Accessible.name: root.rightShown ? qsTr("Hide right panel") : qsTr("Show right panel")
+        toolTip: root.rightShown ? qsTr("Hide Right Panel (⌥⌘0)") : qsTr("Show Right Panel (⌥⌘0)")
+        onClicked: root.panelVisible = !root.rightShown
     }
 
     // Ctrl+Tab, Ctrl+Shift+Tab: the active split's switcher (Meta is Control on macOS).

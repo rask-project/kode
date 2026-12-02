@@ -248,7 +248,7 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | `Highlighting` | `formats(text, syntax)`: a text's format ranges in the current theme, on a worker | `SyntaxHighlighter`'s definitions |
 | `Diff` | `lines(a, b)`: the changes between two texts, on a worker | `format::textDiff()` |
 | `Images` | `image://kodeimage/<url>`: any format ImageIO reads (PNG, JPEG, HEIC, WebP, GIF, TIFF, PSD, SVG through Qt), a host's through `Files`; size and frames | ImageIO (new) |
-| `Notify` | a message in the window's status bar (as the language server's activity), with progress and a spinner; `Alert` and `TextPrompt` from `Rask.Dialogs` for questions | `WindowStatusBar` |
+| `Notify` | ✅ SDK 1.5: `Notification { text; busy; progress; active }`, a message in the windows' status bars (as the language server's activity), with a spinner (`busy`) and a bar (`progress`, 0–1; -1: none), shown while it exists and is `active`, the last shown on top; `Alert` and `TextPrompt` from `Rask.Dialogs` for questions | `Host::post()`/`withdraw()`, `PluginHost.notification`, `WindowStatusBar` |
 | UI | `Rask.Controls`, `Rask.Platform` (`SystemColors`, `Appearance`), `Rask.Dialogs`; `Kode.Sdk`'s `Sheet` frame, `DiffView`, `MarkdownView`, `CodeView` (read-only highlighted text) | `rask`, the SDK |
 
 Not given: Kode's QML items, `Preferences` beyond the editor's font and
@@ -269,10 +269,10 @@ each needs is in the last column.
 | `presenters` | how the lines of a document of the syntaxes look in the editor (live preview) | `document: DocumentRef` (a `Presenter`, C++) | `EditorView`'s `presenter` (`Plugins.presenterFor()`, one per document): rows laid out with the look, headings over several rows, shapes drawn in one geometry node |
 | `previews` | a text file shown another way in its split (SVG), its text a toggle away (View > Show Source, ⌥⌘↩, the split's button), by UTType or extension as `viewers`: `{types, extensions, component}`; another split shows the text beside it, following its edits | `viewer` (`ViewerRef`: `document`, the text it reads and edits; Kode saves and undoes it) | `OpenDocuments` reads it as text, `Document.preview` naming the component (asked before the viewers: an SVG is an image too); `EditorPane` shows it while not `showingSource` |
 | `viewers` | a split showing a file Kode does not edit as text, by UTType (conforming: `public.image`) or extension (images, PDF): `{types, extensions, component}` | `viewer` (`ViewerRef`: `url`, `modified`, `saveRequested()`/`saveFinished()`), `Files` | `OpenDocuments` asks the viewers before reading a file as text (here or on a host); a viewer's split saved in the session as its file |
-| `panelPages` | a page of the panel (right or bottom, as Apply Fixes), its title, icon | `window: WindowRef` | `Panel`'s `titles`/`pages`/`icons` and its `Loader` from Kode's pages plus the plugins' |
-| `sidebarPages` | a page of the sidebar beside the folder's tree (as Xcode's navigators: Project, Changes…), an icon in a row under the title bar | `window` | `Sidebar` with pages (the tree the first, the row hidden while it is the only one) |
-| `statusItems` | the window's status bar, left of the language server | `window` | `WindowStatusBar`'s items from the plugins' (width bounded) |
-| `settings` | Settings > the plugin's own section: the manifest's keys as `FormRow`s (bool, int, string, choice, folder, secret → `Secrets`), or a `component` of its own | `Plugin.settings` | `SettingsWindow`'s sidebar with the enabled plugins' sections |
+| `panelPages` | ✅ a page of the right or the bottom panel (as Apply Fixes): `{component, title, icon, at}`, an SF Symbol, `at` `"right"` (the default) or `"bottom"` where it starts; the user moves it (a right click on it: Move to Right/Bottom Panel); its segment in the title bar before the panel button (icons alone) or in the status bar | `folder`: the window's | `Panel`'s `titles`/`pages`/`icons` and a `Loader` from Kode's pages plus the plugins' (`Plugins.panelPages`, `placeComponent()`), made while shown; View > Panel Pages, ⌥⌘1… |
+| `sidebarPages` | ✅ a page of the sidebar in place of the folder's tree (as Xcode's navigators), `{component, title, icon}`: a `SegmentedControl` under the title bar (Files the first, icons alone when narrow; hidden while Files is the only one) | `folder` | `Sidebar`'s `page` and `Loader` (`Plugins.sidebarPages`), made while chosen; View > Sidebar Pages, ⌘1… |
+| `statusItems` | ✅ the window's status bar, left of the language server and the plugins' notification, `{component}`: only once its plugin is active (making it would load the plugin) | `folder` | `WindowStatusBar`'s `Repeater` over `Plugins.statusItems` (width bounded) |
+| `settings`, `settingsPage` | ✅ Settings > Plugins > the plugin's page: the manifest's `settings` as `FormRow`s (bool, int, string, choice, secret → `Secrets`), then `settingsPage`, a component of its own, made while the page shows | `Plugin.setting()`/`setSetting()` | `SettingsWindow`'s plugin page (`Plugins.settingsPageOf()`) |
 | `diagnostics` | problems in documents (waves, the status bar's count, Quick Fix) from a plugin's source (`cmake`), files not open included | `DiagnosticSet.set(url, [...])` | `TextDocument`'s diagnostics by source (the server's and the linter's are two already: generalized) |
 | `decorations` | marks in the gutter (added/changed/removed lines), a line's background, per document | `DecorationSet.set(document, [...])` | `EditorView` draws them (one geometry node, the rows in view only, as the indent guides) |
 | `fileDecorations` | the sidebar's tree: a color and a letter per file (git's M, A, ?) | `FileDecorations.set(folder, {path: decoration})` | `FileTree`'s `decoration` role, `Sidebar`'s delegate |
@@ -411,7 +411,7 @@ Settings > Plugins (`PluginsPage.qml`, made when shown):
 - The index is read each time the page shows (`Plugins.readIndex()`,
   `src/plugins/PluginIndex`: the signature checked with Monocypher's Ed25519,
   `external/monocypher`; each plugin's newest release for this SDK, HTTPS
-  only). Telling of updates outside Settings waits for `Notify` (P5).
+  only). Telling of updates outside Settings: a `Notification` (P5) to come.
 
 Installing from the index (`Plugins.installListed()`, the same
 `PluginArchive` as a file's): the release downloaded through `sdk::Http`
@@ -563,7 +563,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P2b — Previews and viewers in a split; Images | ✅ |
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ✅ |
 | P4 — Installing: the registry, Settings > Plugins | ✅ |
-| P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
+| P5 — The window's places: panel, sidebar, status bar, settings | ✅ |
 | P6 — Processes, JSON-RPC, HTTP, secrets | ✅ |
 | P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
 | P8 — Building; CMake | ⬜ |
@@ -705,11 +705,17 @@ server; a download of another SHA-256, larger than listed, of another id or
 version, or missing — refused, nothing left behind; removed at once, or when
 Kode opens again for a loaded one). ✅ `rask-project/kode-plugins`.
 
-### P5 — The window's places
+### P5 — The window's places ✅
 
 `panelPages`, `sidebarPages` (the sidebar's row of pages), `statusItems`,
-`settings` (sections from the manifest's keys, or a component), `Notify`.
-Tests: `hello` gaining one of each; each made only when shown.
+`settingsPage` (a component under the manifest's settings), `Notification`
+(SDK 1.5). Each place's component given the window's `folder`, made only
+while shown (`Plugins.placeComponent()`, only a manifest's places; the
+plugin activated then); the pages listed from the manifests, the status
+items only for active plugins; each list's signal only when it changed
+(making a page activates its plugin: no binding loop). Tests: `hello` with
+one of each (`tst_plugins::placesPagesAndItems`), the manifests refused
+(`refusesManifests`), `tst_sdk::showsTheLatestNotification`.
 **Done when:** a plugin can place a page in the panel and the sidebar, an
 item in the status bar and a section in Settings.
 

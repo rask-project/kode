@@ -7,6 +7,6 @@ include("${PROJECT_SOURCE_DIR}/sdk/cmake/KodePlugin.cmake")
 
 kode_add_plugin(kodeplugin_hello
     MANIFEST kode-plugin.json
-    QML_FILES Service.qml
+    QML_FILES Service.qml HelloPanel.qml HelloSidebar.qml HelloStatus.qml HelloSettings.qml
     SOURCES Greeter.h Greeter.cpp
 )

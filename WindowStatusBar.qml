@@ -7,18 +7,21 @@ import Rask.Controls
 import Rask.Platform
 
 import Kode
+import Kode.Sdk
 
 // The window's status bar, under the splits and the panel (the sidebar goes
 // to the bottom). At its right the language server of the document in view
 // and what it is busy with (a remote folder's host instead while it is not
-// online), its width bounded; with the panel at the bottom, the panel's
-// pages from the left, up to it.
+// online), its width bounded; before it the plugins' items (of the active
+// plugins, each given the window's `folder`) and the plugins' notification;
+// the bottom panel's pages from the left, up to them (a right click: a page's
+// menu).
 Item {
     id: bar
 
     property TextDocument currentText: null
     property url folder
-    // The panel's pages, shown with the panel at the bottom; the one shown (-1: the panel hidden).
+    // The bottom panel's pages; the one shown (-1: the panel hidden).
     property list<string> pages
     property list<string> pageIcons
     property int currentPage: -1
@@ -28,10 +31,13 @@ Item {
     readonly property string activity: currentText?.languageServerActivity ?? ""
     readonly property Host host: OpenDocuments.isRemote(folder.toString()) ? Hosts.forUrl(folder) : null
     readonly property bool hostShown: host !== null && host.state !== Host.Online
+    readonly property Notification notification: PluginHost.notification
     readonly property bool busy: hostShown ? (host.state === Host.Connecting || host.state === Host.Installing || host.state === Host.Offline) : activity !== ""
 
     // A page's button: shows it, or hides the panel when it is the one shown.
     signal pageActivated(int index)
+    // A right click on a page's button: its menu.
+    signal pageMenuRequested(int index)
 
     implicitHeight: 28
 
@@ -88,10 +94,74 @@ Item {
         }
     }
 
+    // The plugins' items, then their notification, right to left from the server.
+    Row {
+        id: pluginRow
+
+        readonly property real end: serverRow.visible ? serverRow.x - 14 : bar.width - 12
+
+        x: end - width
+        height: parent.height
+        spacing: 12
+        layoutDirection: Qt.RightToLeft
+
+        Repeater {
+            model: Plugins.statusItems
+
+            delegate: Loader {
+                id: itemLoader
+
+                required property var modelData
+
+                anchors.verticalCenter: parent.verticalCenter
+                // Bounded, as the server's.
+                width: Math.min(implicitWidth, 200)
+                clip: true
+                sourceComponent: Plugins.placeComponent(itemLoader.modelData.key)
+
+                Binding {
+                    target: itemLoader.item
+                    property: "folder"
+                    value: bar.folder
+                    when: itemLoader.item !== null
+                }
+            }
+        }
+
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 5
+            visible: bar.notification !== null
+
+            BusyIndicator {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 12
+                height: 12
+                padding: 0
+                running: visible
+                visible: bar.notification?.busy ?? false
+            }
+            ProgressBar {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 60
+                visible: (bar.notification?.progress ?? -1) >= 0
+                value: bar.notification?.progress ?? 0
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, 240)
+                elide: Text.ElideRight
+                text: bar.notification?.text ?? ""
+                color: SystemColors.secondaryLabel
+                font.pixelSize: 11
+            }
+        }
+    }
+
     SegmentedControl {
         id: pageButtons
 
-        readonly property real end: serverRow.visible ? serverRow.x - 14 : bar.width - 12
+        readonly property real end: pluginRow.width > 0 ? pluginRow.x - 14 : pluginRow.end
 
         x: 12
         anchors.verticalCenter: parent.verticalCenter
@@ -104,5 +174,14 @@ Item {
         icons: bar.pageIcons
         currentIndex: bar.currentPage
         onActivated: index => bar.pageActivated(index)
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: eventPoint => {
+                const index = Math.floor((eventPoint.position.x - pageButtons.leftPadding) / pageButtons.segmentWidth);
+                if (index >= 0 && index < bar.pages.length)
+                    bar.pageMenuRequested(index);
+            }
+        }
     }
 }

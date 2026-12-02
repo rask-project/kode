@@ -2,24 +2,65 @@
   "id": "hello",
   "name": "Hello",
   "version": "1.0.0",
-  "description": "The tests' plugin: a command, a service, a setting and C++.",
+  "description": "The tests' plugin: a command, a service, a setting, C++ and a place in each part of the window.",
   "license": "MIT",
-  "sdk": "1.0",
+  "sdk": "1.5",
   "module": "KodePlugins.Hello",
   "icon": "hand.wave",
   "service": "Service",
   "activation": {
-    "syntaxes": ["Markdown"],
-    "commands": ["hello.greet"]
+    "syntaxes": [
+      "Markdown"
+    ],
+    "commands": [
+      "hello.greet"
+    ]
   },
   "contributes": {
     "commands": [
-      { "id": "hello.greet", "title": "Greet", "icon": "hand.wave", "menu": "Tools", "shortcut": "Ctrl+Alt+Shift+H" },
-      { "id": "hello.markdown", "title": "Markdown Only", "menu": "View", "shortcut": "Ctrl+Alt+Shift+J",
-        "when": "syntax == Markdown && scheme == file" }
+      {
+        "id": "hello.greet",
+        "title": "Greet",
+        "icon": "hand.wave",
+        "menu": "Tools",
+        "shortcut": "Ctrl+Alt+Shift+H"
+      },
+      {
+        "id": "hello.markdown",
+        "title": "Markdown Only",
+        "menu": "View",
+        "shortcut": "Ctrl+Alt+Shift+J",
+        "when": "syntax == Markdown && scheme == file"
+      }
     ],
     "settings": [
-      { "key": "greeting", "title": "Greeting", "type": "string", "default": "Hello" }
-    ]
+      {
+        "key": "greeting",
+        "title": "Greeting",
+        "type": "string",
+        "default": "Hello"
+      }
+    ],
+    "panelPages": [
+      {
+        "component": "HelloPanel",
+        "title": "Hello",
+        "icon": "hand.wave",
+        "at": "bottom"
+      }
+    ],
+    "sidebarPages": [
+      {
+        "component": "HelloSidebar",
+        "title": "Hello",
+        "icon": "hand.wave"
+      }
+    ],
+    "statusItems": [
+      {
+        "component": "HelloStatus"
+      }
+    ],
+    "settingsPage": "HelloSettings"
   }
 }

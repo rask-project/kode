@@ -4,6 +4,7 @@
 
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Host.h>
+#include <Kode/Sdk/Notification.h>
 
 #include <QHash>
 #include <QPointer>
@@ -32,6 +33,8 @@ class PluginHost : public sdk::Host
     Q_PROPERTY(kode::Document *activeDocument READ activeDocumentObject WRITE setActiveDocument NOTIFY
                    activeDocumentChanged)
     Q_PROPERTY(QUrl activeFolder READ activeFolder WRITE setActiveFolder NOTIFY activeFolderChanged)
+    // What the status bars show of the plugins' notifications; null: none.
+    Q_PROPERTY(kode::sdk::Notification *notification READ notification NOTIFY notificationChanged)
 public:
     // `engine`: where plugins load; none, none can (a test).
     explicit PluginHost(OpenDocuments &documents, QQmlEngine *engine = nullptr, QObject *parent = nullptr);

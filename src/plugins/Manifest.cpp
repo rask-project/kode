@@ -161,8 +161,63 @@ std::expected<QList<Viewer>, QString> readViewers(const QJsonArray &array)
     return viewers;
 }
 
+// `kind`'s places; `titled`: each needs a title and an icon.
+std::expected<QList<Place>, QString> readPlaces(const QJsonArray &array, const QString &kind, bool titled)
+{
+    static const QRegularExpression name{u"^[A-Z][A-Za-z0-9]*$"_s};
+    QList<Place> places;
+    for (const auto &value : array) {
+        const QJsonObject object{value.toObject()};
+        Place place{
+            .component = object.value(u"component"_s).toString(),
+            .title = object.value(u"title"_s).toString(),
+            .icon = object.value(u"icon"_s).toString(),
+            .at = object.value(u"at"_s).toString(u"right"_s),
+        };
+        if (place.at != u"right"_s && place.at != u"bottom"_s) {
+            return std::unexpected{tr("Each of its %1 is at the right or at the bottom.").arg(kind)};
+        }
+        if (!name.match(place.component).hasMatch() || (titled && (place.title.isEmpty() || place.icon.isEmpty()))) {
+            return std::unexpected{
+                titled ? tr("Each of its %1 needs a component, a title and an icon.").arg(kind)
+                       : tr("Each of its %1 needs a component.").arg(kind)
+            };
+        }
+        places.emplace_back(std::move(place));
+    }
+    return places;
+}
+
+std::expected<void, QString> readPlacesOf(Manifest &manifest, const QJsonObject &contributes)
+{
+    static const QRegularExpression name{u"^[A-Z][A-Za-z0-9]*$"_s};
+    auto panelPages{readPlaces(contributes.value(u"panelPages"_s).toArray(), u"panel pages"_s, true)};
+    if (!panelPages) {
+        return std::unexpected{panelPages.error()};
+    }
+    manifest.panelPages = std::move(*panelPages);
+    auto sidebarPages{readPlaces(contributes.value(u"sidebarPages"_s).toArray(), u"sidebar pages"_s, true)};
+    if (!sidebarPages) {
+        return std::unexpected{sidebarPages.error()};
+    }
+    manifest.sidebarPages = std::move(*sidebarPages);
+    auto statusItems{readPlaces(contributes.value(u"statusItems"_s).toArray(), u"status items"_s, false)};
+    if (!statusItems) {
+        return std::unexpected{statusItems.error()};
+    }
+    manifest.statusItems = std::move(*statusItems);
+    manifest.settingsPage = contributes.value(u"settingsPage"_s).toString();
+    if (!manifest.settingsPage.isEmpty() && !name.match(manifest.settingsPage).hasMatch()) {
+        return std::unexpected{tr("Its settingsPage must be a component's name.")};
+    }
+    return {};
+}
+
 std::expected<void, QString> readContributions(Manifest &manifest, const QJsonObject &contributes)
 {
+    if (auto places{readPlacesOf(manifest, contributes)}; !places) {
+        return places;
+    }
     auto toolbars{readComponents(contributes.value(u"toolbars"_s).toArray(), u"toolbars"_s)};
     if (!toolbars) {
         return std::unexpected{toolbars.error()};
@@ -241,6 +296,10 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .suggesters = {},
         .viewers = {},
         .previews = {},
+        .panelPages = {},
+        .sidebarPages = {},
+        .statusItems = {},
+        .settingsPage = {},
         .sdkMajor = sdk.size() == 2 ? sdk.at(0).toInt() : 0,
         .sdkMinor = sdk.size() == 2 ? sdk.at(1).toInt() : 0,
     };

@@ -208,7 +208,7 @@ void TestPlugins::readsAManifest()
 {
     QFile file{helloFolder + u"/kode-plugin.json"_s};
     QVERIFY(file.open(QIODevice::ReadOnly));
-    const auto manifest{kode::plugins::readManifest(file.readAll(), 1, 0)};
+    const auto manifest{kode::plugins::readManifest(file.readAll(), 1, 5)};
     QVERIFY2(manifest.has_value(), qPrintable(manifest.error()));
     QCOMPARE(manifest->id, u"hello"_s);
     QCOMPARE(manifest->module, u"KodePlugins.Hello"_s);
@@ -243,6 +243,23 @@ void TestPlugins::refusesManifests_data()
     QTest::newRow("viewer"
     ) << manifestWith(u"\"commands\""_s, u"\"viewers\": [{\"types\": [\"public.image\"]}], \"commands\""_s)
       << u"viewers"_s;
+    QTest::newRow("panel page")
+        << manifestWith(
+               u"\"commands\""_s,
+               u"\"panelPages\": [{\"component\": \"Page\", \"title\": \"Page\"}], \"commands\""_s
+           )
+        << u"a title and an icon"_s;
+    QTest::newRow("panel side")
+        << manifestWith(
+               u"\"commands\""_s,
+               u"\"panelPages\": [{\"component\": \"Page\", \"title\": \"Page\", \"icon\": \"x\", \"at\": \"left\"}], \"commands\""_s
+           )
+        << u"at the right or at the bottom"_s;
+    QTest::newRow("status item"
+    ) << manifestWith(u"\"commands\""_s, u"\"statusItems\": [{\"component\": \"item\"}], \"commands\""_s)
+      << u"status items"_s;
+    QTest::newRow("settings page") << manifestWith(u"\"commands\""_s, u"\"settingsPage\": \"a page\", \"commands\""_s)
+                                   << u"settingsPage"_s;
 }
 
 void TestPlugins::refusesManifests()
@@ -788,6 +805,58 @@ void TestPlugins::keepsSettings()
     plugins.run(u"hello.greet"_s);
     QCOMPARE(kode.service()->property("lastGreeting").toString(), u"Hi, Kode"_s);
     QCOMPARE(plugins.setting(u"nobody"_s, u"greeting"_s), QVariant{});
+}
+
+void TestPlugins::placesPagesAndItems()
+{
+    Kode kode;
+    kode::Plugins &plugins{kode.plugins()};
+    // From the manifest, the plugin not loaded: its pages, not its items.
+    QVERIFY(!plugins.isActive(u"hello"_s));
+    QCOMPARE(plugins.panelPages().size(), 1);
+    const QVariantMap page{plugins.panelPages().constFirst().toMap()};
+    QCOMPARE(page.value(u"key"_s).toString(), u"hello/HelloPanel"_s);
+    QCOMPARE(page.value(u"title"_s).toString(), u"Hello"_s);
+    QCOMPARE(page.value(u"icon"_s).toString(), u"hand.wave"_s);
+    QCOMPARE(page.value(u"at"_s).toString(), u"bottom"_s);
+    QCOMPARE(plugins.sidebarPages().constFirst().toMap().value(u"key"_s).toString(), u"hello/HelloSidebar"_s);
+    QVERIFY(plugins.statusItems().isEmpty());
+    QCOMPARE(plugins.settingsPageOf(u"hello"_s), u"hello/HelloSettings"_s);
+    QVERIFY(!plugins.isActive(u"hello"_s));
+
+    // Made when shown: the plugin activated then, its items shown from then on.
+    QSignalSpy pages{&plugins, &kode::Plugins::panelPagesChanged};
+    QSignalSpy items{&plugins, &kode::Plugins::statusItemsChanged};
+    QQmlComponent *const panel{plugins.placeComponent(u"hello/HelloPanel"_s)};
+    QVERIFY(panel != nullptr);
+    QVERIFY(plugins.isActive(u"hello"_s));
+    QCOMPARE(pages.count(), 0);
+    QCOMPARE(items.count(), 1);
+    QCOMPARE(plugins.statusItems().constFirst().toMap().value(u"key"_s).toString(), u"hello/HelloStatus"_s);
+    QVERIFY(kode.service()->property("made").toStringList().isEmpty());
+    for (const QString &key :
+         {u"hello/HelloPanel"_s, u"hello/HelloSidebar"_s, u"hello/HelloStatus"_s, u"hello/HelloSettings"_s}) {
+        QQmlComponent *const component{plugins.placeComponent(key)};
+        QVERIFY2(component != nullptr, qPrintable(key));
+        const std::unique_ptr<QObject> made{component->createWithInitialProperties({{u"folder"_s, QUrl{u"file:///x"_s}}}
+        )};
+        QVERIFY2(made != nullptr, qPrintable(component->errorString()));
+        QCOMPARE(made->property("text").toString(), key.section(u'/', 1) + u" file:///x"_s);
+    }
+    QCOMPARE(
+        kode.service()->property("made").toStringList(),
+        (QStringList{u"HelloPanel"_s, u"HelloSidebar"_s, u"HelloStatus"_s, u"HelloSettings"_s})
+    );
+    // Only the manifest's places.
+    QCOMPARE(plugins.placeComponent(u"hello/Service"_s), nullptr);
+    QCOMPARE(plugins.placeComponent(u"hello/Nothing"_s), nullptr);
+    QCOMPARE(plugins.placeComponent(u"nobody/HelloPanel"_s), nullptr);
+
+    // Turned off: none.
+    plugins.setEnabled(u"hello"_s, false);
+    QVERIFY(plugins.panelPages().isEmpty());
+    QVERIFY(plugins.statusItems().isEmpty());
+    QVERIFY(plugins.settingsPageOf(u"hello"_s).isEmpty());
 }
 
 void TestPlugins::keepsSecretSettingsInTheKeychain()

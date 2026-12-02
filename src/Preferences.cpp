@@ -36,7 +36,9 @@ const QString transparentEditorKey{QStringLiteral("window/transparentEditor")};
 const QString showHiddenFilesKey{QStringLiteral("sidebar/showHiddenFiles")};
 const QString syncWithEditorKey{QStringLiteral("sidebar/syncWithEditor")};
 const QString sidebarSizeKey{QStringLiteral("sidebar/size")};
+// Before each page had its place: the one panel's.
 const QString panelAtBottomKey{QStringLiteral("panel/atBottom")};
+const QString panelPlacesKey{QStringLiteral("panel/places")};
 const QString panelWidthKey{QStringLiteral("panel/width")};
 const QString panelHeightKey{QStringLiteral("panel/height")};
 constexpr qint32 smallestPanel{120};
@@ -258,14 +260,23 @@ void Preferences::setSidebarSize(qint32 size)
     store(sidebarSizeKey, std::clamp(size, 0, largestSidebarSize));
 }
 
-bool Preferences::panelAtBottom()
+QVariantMap Preferences::panelPlaces()
 {
-    return QSettings().value(panelAtBottomKey, false).toBool();
+    const QSettings settings;
+    if (settings.contains(panelPlacesKey)) {
+        return settings.value(panelPlacesKey).toMap();
+    }
+    if (settings.value(panelAtBottomKey, false).toBool()) {
+        return {{QStringLiteral("kode/fixes"), QStringLiteral("bottom")}};
+    }
+    return {};
 }
 
-void Preferences::setPanelAtBottom(bool bottom)
+void Preferences::setPanelPlace(const QString &key, bool bottom)
 {
-    store(panelAtBottomKey, bottom);
+    QVariantMap places{panelPlaces()};
+    places.insert(key, bottom ? QStringLiteral("bottom") : QStringLiteral("right"));
+    store(panelPlacesKey, places);
 }
 
 qint32 Preferences::panelWidth()

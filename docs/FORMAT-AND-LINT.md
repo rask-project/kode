@@ -263,7 +263,7 @@ qmllint, bash-language-server shellcheck, rust-analyzer `cargo check`.
 Edit > Apply Fixes… (⌥⇧↩), and "Apply Fixes…" at the top of the status
 bar's list when any finding has a fix. A page of the window's panel
 (at the right or at the bottom, moved by dragging its header, resizable,
-shown by its button, the status bar's page buttons or ⌥⌘0; first a sheet,
+shown by the panel button, the status bar's page buttons, ⌥⌘0 or ⇧⌘Y (the side it is on); first a sheet,
 which covered the code a finding pointed at):
 
 ```

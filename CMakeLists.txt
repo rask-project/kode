@@ -101,6 +101,7 @@ qt_add_qml_module(kode
         ConnectToServer.qml
         ApplyFixes.qml
         Panel.qml
+        PanelEdge.qml
         WindowStatusBar.qml
         DiagnosticTip.qml
         DividerHandle.qml

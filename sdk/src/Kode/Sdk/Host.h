@@ -17,6 +17,7 @@ namespace kode::sdk
 {
 
 class Command;
+class Notification;
 class Process;
 class ProcessRun;
 class Workspace;
@@ -63,6 +64,11 @@ public:
     // The host Kode made, or null (a plugin's own test).
     [[nodiscard]] static Host *instance() noexcept;
     [[nodiscard]] Workspace &workspace() const noexcept { return *m_workspace; }
+    // The notification the status bars show: the last one posted that is active; null: none.
+    [[nodiscard]] Notification *notification() const;
+    // A Notification's: changed (shown on top while active), or gone.
+    void post(Notification &notification);
+    void withdraw(Notification &notification);
 
     // Open documents, most recently shown first.
     [[nodiscard]] virtual QList<quint64> documents() const = 0;
@@ -115,9 +121,12 @@ signals:
     void documentSaved(quint64 id);
     void activeDocumentChanged();
     void activeFolderChanged();
+    void notificationChanged();
 
 private:
     std::unique_ptr<Workspace> m_workspace;
+    // Active ones, the last posted at the end.
+    QList<Notification *> m_notifications;
 };
 
 } // namespace kode::sdk

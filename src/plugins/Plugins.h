@@ -100,6 +100,11 @@ class Plugins : public QAbstractListModel
     Q_PROPERTY(QString installingId READ installingId NOTIFY installingChanged)
     // The extensions plugins' viewers show: a folder with one is a package, shown as a file (an .icon).
     Q_PROPERTY(QStringList viewedExtensions READ viewedExtensions NOTIFY viewersChanged)
+    // The places the plugins add to each window (docs/PLUGINS.md, section 6): each
+    // {key: "plugin/Component", title, icon, at} — pages from the manifests, items of the active plugins only.
+    Q_PROPERTY(QVariantList panelPages READ panelPages NOTIFY panelPagesChanged)
+    Q_PROPERTY(QVariantList sidebarPages READ sidebarPages NOTIFY sidebarPagesChanged)
+    Q_PROPERTY(QVariantList statusItems READ statusItems NOTIFY statusItemsChanged)
     // The index's plugins not installed, for this Kode: each {pluginId, name, version, description, symbol,
     // repository}.
     Q_PROPERTY(QVariantList available READ available NOTIFY indexChanged)
@@ -154,6 +159,9 @@ public:
     [[nodiscard]] bool installing() const noexcept { return m_archive != nullptr; }
     [[nodiscard]] QString installingId() const { return m_installingId; }
     [[nodiscard]] QVariantList available() const;
+    [[nodiscard]] QVariantList panelPages() const { return m_panelPages; }
+    [[nodiscard]] QVariantList sidebarPages() const { return m_sidebarPages; }
+    [[nodiscard]] QVariantList statusItems() const { return m_statusItems; }
     [[nodiscard]] bool readingIndex() const noexcept { return m_indexReply != nullptr || m_signatureReply != nullptr; }
     [[nodiscard]] QString indexError() const { return m_indexError; }
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
@@ -185,6 +193,11 @@ public:
     [[nodiscard]] QStringList viewedExtensions() const;
     // A viewer's component (Document.viewer), the plugin activated; null: it cannot load.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *viewerComponent(const QString &viewer);
+    // A place's component ("plugin/Component", from panelPages, sidebarPages,
+    // statusItems or settingsPageOf()), the plugin activated; null: none, or it cannot load.
+    Q_INVOKABLE [[nodiscard]] QQmlComponent *placeComponent(const QString &key);
+    // The key of a plugin's component for its page in Settings; empty: none.
+    Q_INVOKABLE [[nodiscard]] QString settingsPageOf(const QString &id) const;
     // The toolbar a plugin gives documents of `syntax` (the plugin activated); null: none.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *toolbarFor(const QString &syntax);
     // How a plugin shows `document`'s lines, it being of `syntax` (a binding asks
@@ -215,6 +228,10 @@ signals:
     void settingChanged(const QString &plugin, const QString &key);
     void installingChanged();
     void indexChanged();
+    // Each only when it changed: making a page activates its plugin, which must not change the pages.
+    void panelPagesChanged();
+    void sidebarPagesChanged();
+    void statusItemsChanged();
     void viewersChanged();
     // `name` installed; `restart`: it replaced one loaded (or being made), which stays until Kode opens again.
     void installed(const QString &name, bool restart);
@@ -259,6 +276,9 @@ private:
     // The folders removed while their plugins were loaded (remove()), now.
     void removePending();
     [[nodiscard]] const plugins::Listed *listed(const QString &id) const;
+    // The usable plugins' places of `list`; `active`: only those of active plugins.
+    [[nodiscard]] QVariantList places(QList<plugins::Place> plugins::Manifest::*list, bool active) const;
+    void updatePlaces();
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;
     [[nodiscard]] QString owner(const QString &command) const;
@@ -283,6 +303,9 @@ private:
     std::unique_ptr<sdk::HttpReply, DeleteLater> m_indexReply;
     std::unique_ptr<sdk::HttpReply, DeleteLater> m_signatureReply;
     QList<plugins::Listed> m_index;
+    QVariantList m_panelPages;
+    QVariantList m_sidebarPages;
+    QVariantList m_statusItems;
     QUrl m_indexUrl;
     QByteArray m_indexKey;
     QByteArray m_indexJson;

@@ -37,7 +37,9 @@ Guidance for AI agents working in this repository.
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
   (`Alert`, `TextPrompt` for ssh's prompts, `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
-  `RecentDocuments`, `DefaultApplication`, `CommandLineTool`) and
+  `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `ContextMenus`:
+  `systemItems` off in `Main.qml`, the context menus without macOS's AutoFill,
+  Services and Writing Tools) and
   `Rask.Updater` (Sparkle: "Check for Updates…" in the app menu, started
   by `Main.qml`; the feed and key in `Info.plist` from
   `KODE_UPDATE_FEED_URL`/`KODE_UPDATE_PUBLIC_KEY`, off in Debug). Changes to those go to the `rask` repository first, then
@@ -63,7 +65,9 @@ Guidance for AI agents working in this repository.
 - `EditorWindow.qml` — a window without a title (its splits at least 240
   wide: the sidebar gives way first): the `Sidebar` with the
   window's `folder` (hidden without one; the sidebar button after the
-  window buttons, ⌃⌘S), its splits reach the top
+  window buttons, ⌃⌘S; View > Sidebar Pages, ⌘1…⌘9, and Panel Pages,
+  ⌥⌘1…⌥⌘9, as Xcode's navigators and inspectors: a page's shortcut shows
+  it, or hides the sidebar or its panel when it is the one shown), its splits reach the top
   (the bars of the splits there fill the title bar, the top-left one after
   the window buttons), Ctrl+Tab for the active split's switcher, its splits (`Splits` + `PaneLayout`), the menus
   (actions go to the active split), the editor's right-click menu (the
@@ -116,7 +120,9 @@ Guidance for AI agents working in this repository.
   Delete, confirmed, Cut/Copy/Paste — the Edit menu's, acting on the tree
   while it has the focus —, Copy Path ⌥⌘C, Reveal in Finder ⌥⌘R; shortcuts
   only while the tree has the focus); text, icon
-  and row sizes from `Preferences.sidebarSize`;
+  and row sizes from `Preferences.sidebarSize`; the plugins' pages
+  (`Plugins.sidebarPages`) in place of the tree, a `SegmentedControl` (Files
+  first) under the title bar while there are any (`page`);
 - `src/FileTree.{h,cpp}` — `FileTree`: a `QSortFilterProxyModel` over a
   `QFileSystemModel` (a `remote::RemoteTree` for an ssh:// folder: `remote`,
   its operations made on the host after showing) (folders read in its thread, changes on disk
@@ -163,33 +169,41 @@ Guidance for AI agents working in this repository.
   of the window's content (`behind`) as ⌘K's; its lists as tall as their
   rows up to `roomHeight`, then scrolled (`OverlayScrollBar`); buttons at
   the bottom right, Cancel then the default one.
-- `Panel.qml` — the window's panel (the place for tools, plugins later), as
-  Xcode's inspectors at the right (under the title bar) or its debug area
-  at the bottom (under the splits, not the sidebar): one page at a time
-  (`page`; `titles` for its header, `pages`/`icons` for the status bar);
-  moved by dragging its header (the window stays put over it:
-  `TitleBarButtons`) to the other place, the destination outlined
-  meanwhile (`EditorWindow`'s `workArea.dropTarget`); it slides in and out
-  (shown, hidden, moved: `workArea.reveal`, `movePanel()`); its edge
-  resizes it; where it is and its width and height are the user's, for
-  every window and launch (`Preferences.panelAtBottom`, `panelWidth`,
-  `panelHeight`, written when a drag ends), whether it shows is saved with
-  the folder's session. Shown and hidden by View > Show Panel (⌥⌘0) and, at the
-  right, the button at the title bar's right (`panelButton`; the top-right
-  split's bar ends before it: `trailingInset`), at the bottom its pages'
-  buttons in the status bar instead (the title bar's button gone). Its page, `ApplyFixes.qml` (Apply Fixes…,
-  Analyze Project; at the bottom its controls beside the list:
-  `horizontal`), is made while it shows and gone when it hides; what must
-  outlive it stays outside: Apply Fixes' `Fixes` is the window's, the
-  analysis `Linters`', until its Clear.
+- `Panel.qml` — one of the window's two panels (the place for tools and
+  the plugins' pages), as Xcode's inspectors at the right (the whole
+  height, into the title bar) and its debug area at the bottom (under the
+  splits, not the sidebar nor the right panel); each shows one of the pages
+  placed on its side (`pages`, `pageKey`): Apply Fixes ("kode/fixes"), then
+  the plugins' `Plugins.panelPages`. A page's side is the user's
+  (`Preferences.panelPlaces`, by key: a right click on its segment or title,
+  "Move to Bottom/Right Panel", `EditorWindow.movePanelPage()`, for every
+  window) else the manifest's `at`; `EditorWindow` filters `rightPages`/
+  `bottomPages` and keeps the page each shows (`rightPageKey`,
+  `bottomPageKey`; a page moved away: the side's first). At the right its
+  pages are a `SegmentedControl` in the title bar before the panel button
+  (icons alone, while it shows; a pop-up button when they do not fit); at
+  the bottom the status bar has them. Each slides in and out
+  (`workArea.rightReveal`/`bottomReveal`); its edge resizes it
+  (`PanelEdge.qml`); the right one's width and the bottom one's height are
+  the user's (`Preferences.panelWidth`, `panelHeight`, written when a drag
+  ends); whether each shows and its page are saved with the folder's
+  session. Shown and hidden by View > Show Right Panel (⌥⌘0, the button at
+  the title bar's right, `panelButton`; the top-right split's bar ends
+  before it: `trailingInset`) and Show Bottom Panel (⇧⌘Y, the status bar's
+  page buttons); View > Panel Pages, ⌥⌘1…, a page on its side. Its page,
+  `ApplyFixes.qml` (Apply Fixes…, Analyze Project; at the bottom its
+  controls beside the list: `horizontal`), is made while it shows and gone
+  when it hides; what must outlive it stays outside: Apply Fixes' `Fixes`
+  is the window's, the analysis `Linters`', until its Clear.
 - `WindowStatusBar.qml` — the window's status bar, under the splits and
   the panel (the sidebar goes to the bottom): at its right the language
   server of the document in view and what it is busy with (a spinner, a
   help tag; a remote folder's host instead while it is not online), its
-  width bounded; with the panel at the bottom, the panel's pages from the
-  left up to it (`SegmentedControl` with icons, icons alone
-  when narrow); a page's button shows it, or hides the panel when it is the
-  one shown.
+  width bounded; before it the active plugins' `statusItems` and their
+  `Notification` (`PluginHost.notification`); the bottom panel's pages
+  from the left up to them (a right click: Move to Right Panel) (`SegmentedControl` with icons, icons alone
+  when narrow); a page's button shows it, or hides the bottom panel when it is
+  the one shown.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its
@@ -474,7 +488,8 @@ Guidance for AI agents working in this repository.
   streamed by lines; SDK 1.3), `Process` (a program where a folder is, run
   by Kode through `Host::startProcess()`, a `ProcessRun`), `JsonRpc` (over a
   `Process`' stdio, Content-Length or lines), `Secrets` (the Keychain,
-  `Secrets.mm`; `Plugin.secret()`) — SDK 1.5. Plugins see only these: nothing of the
+  `Secrets.mm`; `Plugin.secret()`), `Notification` (a message in the status
+  bars: the last active one, `Host::post()`/`withdraw()`) — SDK 1.5. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -502,6 +517,9 @@ Guidance for AI agents working in this repository.
   commands from the manifests whose `when` holds, Kode's shortcuts taken
   away: `reserveShortcuts()`; `toolbarFor()` and `presenterFor()`, the
   manifests' toolbars and presenters by syntax, a presenter per document;
+  `panelPages`, `sidebarPages`, `statusItems` (the window's places, each
+  signal only when its list changed: making a page activates its plugin) and
+  `placeComponent()` (only a manifest's places), `settingsPageOf()`;
   `suggesterFor()`, a manifest's suggester (`"*"`: any syntax), made once,
   an adapter per document; `settings`, the manifests' settings, for
   a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron),

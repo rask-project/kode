@@ -1,5 +1,6 @@
 #include "Host.h"
 
+#include "Notification.h"
 #include "Workspace.h"
 
 #include <QPointer>
@@ -35,6 +36,32 @@ Host::~Host()
 Host *Host::instance() noexcept
 {
     return current().data();
+}
+
+Notification *Host::notification() const
+{
+    return m_notifications.isEmpty() ? nullptr : m_notifications.constLast();
+}
+
+void Host::post(Notification &notification)
+{
+    const Notification *const shown{this->notification()};
+    m_notifications.removeOne(&notification);
+    if (notification.isActive()) {
+        m_notifications.append(&notification);
+    }
+    if (shown != this->notification() || shown == &notification) {
+        emit notificationChanged();
+    }
+}
+
+void Host::withdraw(Notification &notification)
+{
+    const bool shown{this->notification() == &notification};
+    m_notifications.removeOne(&notification);
+    if (shown) {
+        emit notificationChanged();
+    }
 }
 
 } // namespace kode::sdk

@@ -87,7 +87,7 @@ permalink: /features/
           <li><strong>clang-tidy</strong> with the project's compilation database, <strong>qmllint</strong> with each module's options from the build (as <code>all_qmllint</code>), <strong>ruff</strong>, <strong>shellcheck</strong> and <strong>eslint</strong> (the project's own first); your own command for any other language.</li>
           <li><strong>Apply Fixes</strong> (<kbd>⌥⇧↩</kbd>), in the window's panel: a file's or the project's fixes grouped by check, each chosen or not, applied in one undo step. clang-tidy's are formatted with the project's <code>.clang-format</code>, as <code>clang-tidy -fix</code> does.</li>
           <li><strong>Files linted as they open and save:</strong> their problems in the editor beside the language server's, fixed with <kbd>⌥↩</kbd>.</li>
-          <li><strong>The panel</strong> sits at the window's right or at the bottom — drag its header — and keeps its place and size; <kbd>⌥⌘0</kbd> shows and hides it.</li>
+          <li><strong>Two panels</strong>, at the window's right and at the bottom, each with its own pages: right-click a page to move it to the other side. Each keeps its size; <kbd>⌥⌘0</kbd> and <kbd>⇧⌘Y</kbd> show and hide them.</li>
           <li><strong>On remote folders,</strong> the linters found on the host, run there.</li>
         </ul>
         {% include shot.html name="apply-fixes.png" w=1600 h=927 alt="Analyze Project: clang-tidy's and ruff's findings by check in Apply Fixes, at the bottom of the window, modernize-use-nodiscard opened on its three fixes" %}
@@ -284,7 +284,8 @@ permalink: /features/
           <div class="form-row"><span><kbd>⌥↩</kbd> <kbd>⌃Space</kbd></span><span>Quick fix / completions</span></div>
           <div class="form-row"><span><kbd>⌃⇧I</kbd></span><span>Format document or selection</span></div>
           <div class="form-row"><span><kbd>⇧⌘B</kbd> <kbd>⌥⇧↩</kbd></span><span>Analyze project / apply fixes</span></div>
-          <div class="form-row"><span><kbd>⌥⌘0</kbd></span><span>Show or hide the panel</span></div>
+          <div class="form-row"><span><kbd>⌥⌘0</kbd> / <kbd>⇧⌘Y</kbd></span><span>Show or hide the right / bottom panel</span></div>
+          <div class="form-row"><span><kbd>⌘1</kbd>… / <kbd>⌥⌘1</kbd>…</span><span>A sidebar / panel page</span></div>
           <div class="form-row"><span><kbd>⌥⌘S</kbd></span><span>Save all</span></div>
           <div class="form-row"><span><kbd>⌃D</kbd> <kbd>⌥↑</kbd> <kbd>⌥↓</kbd></span><span>Add a caret</span></div>
           <div class="form-row"><span><kbd>⌘U</kbd> <kbd>⇧⌘U</kbd></span><span>Select block / step back</span></div>

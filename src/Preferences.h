@@ -50,8 +50,9 @@ class Preferences : public QObject
     Q_PROPERTY(bool syncWithEditor READ syncWithEditor WRITE setSyncWithEditor NOTIFY changed)
     // The sidebar's text and icons: 0 small, 1 medium, 2 large (as the system's sidebar icon size).
     Q_PROPERTY(qint32 sidebarSize READ sidebarSize WRITE setSidebarSize NOTIFY changed)
-    // The window's panel: at the bottom (else at the right), its width there and its height at the bottom.
-    Q_PROPERTY(bool panelAtBottom READ panelAtBottom WRITE setPanelAtBottom NOTIFY changed)
+    // The panels' pages the user moved: their key ("kode/fixes", "plugin/Component") to "right" or "bottom";
+    // the right panel's width and the bottom one's height.
+    Q_PROPERTY(QVariantMap panelPlaces READ panelPlaces NOTIFY changed)
     Q_PROPERTY(qint32 panelWidth READ panelWidth WRITE setPanelWidth NOTIFY changed)
     Q_PROPERTY(qint32 panelHeight READ panelHeight WRITE setPanelHeight NOTIFY changed)
     // The installed monospaced font families, sorted.
@@ -115,8 +116,8 @@ public:
     void setSyncWithEditor(bool sync);
     [[nodiscard]] static qint32 sidebarSize();
     void setSidebarSize(qint32 size);
-    [[nodiscard]] static bool panelAtBottom();
-    void setPanelAtBottom(bool bottom);
+    [[nodiscard]] static QVariantMap panelPlaces();
+    Q_INVOKABLE void setPanelPlace(const QString &key, bool bottom);
     [[nodiscard]] static qint32 panelWidth();
     void setPanelWidth(qint32 width);
     [[nodiscard]] static qint32 panelHeight();

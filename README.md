@@ -226,7 +226,8 @@ so does the theme's version.
 | <kbd>F2</kbd> / <kbd>⌘</kbd>-click, <kbd>F4</kbd>             | Go to definition, switch header/source             |
 | <kbd>⌥↩</kbd> / <kbd>⌃Space</kbd>                             | Quick fix / completions                            |
 | <kbd>⌃⇧I</kbd> / <kbd>⇧⌘B</kbd> / <kbd>⌥⇧↩</kbd>              | Format / analyze project / apply fixes             |
-| <kbd>⌥⌘0</kbd>                                                | Show or hide the panel                             |
+| <kbd>⌥⌘0</kbd> / <kbd>⇧⌘Y</kbd>                               | Show or hide the right / bottom panel              |
+| <kbd>⌘1</kbd>… / <kbd>⌥⌘1</kbd>…                              | A sidebar / panel page                             |
 | <kbd>⌥⌘S</kbd>                                                | Save all                                           |
 | <kbd>⌃D</kbd>, <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>                  | Add a caret                                        |
 | <kbd>⌘U</kbd> / <kbd>⇧⌘U</kbd>                                | Select block / step back                           |

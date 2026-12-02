@@ -55,13 +55,18 @@ void TestPreferences::instancesShareTheSettings()
 void TestPreferences::keepsThePanelsPlaceAndSize()
 {
     kode::Preferences first;
-    QVERIFY(!first.panelAtBottom());
+    QVERIFY(first.panelPlaces().isEmpty());
     QCOMPARE(first.panelWidth(), 340);
-    first.setPanelAtBottom(true);
+    // The one panel at the bottom, before pages had places: Apply Fixes there.
+    QSettings{}.setValue(QStringLiteral("panel/atBottom"), true);
+    QCOMPARE(first.panelPlaces().value(QStringLiteral("kode/fixes")).toString(), QStringLiteral("bottom"));
+    first.setPanelPlace(QStringLiteral("hello/HelloPanel"), true);
+    first.setPanelPlace(QStringLiteral("kode/fixes"), false);
     first.setPanelHeight(300);
     first.setPanelWidth(10);
     const kode::Preferences second;
-    QVERIFY(second.panelAtBottom());
+    QCOMPARE(second.panelPlaces().value(QStringLiteral("hello/HelloPanel")).toString(), QStringLiteral("bottom"));
+    QCOMPARE(second.panelPlaces().value(QStringLiteral("kode/fixes")).toString(), QStringLiteral("right"));
     QCOMPARE(second.panelHeight(), 300);
     QCOMPARE(second.panelWidth(), 120);
 }

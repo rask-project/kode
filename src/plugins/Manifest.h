@@ -54,6 +54,17 @@ struct Viewer {
     QString component;
 };
 
+// A component of the module in a place of the window (docs/PLUGINS.md, section
+// 6): a page of the panel or the sidebar (a title and an SF Symbol), an item
+// of the status bar.
+struct Place {
+    QString component;
+    QString title;
+    QString icon;
+    // A panel page's side until the user moves it: "right" or "bottom".
+    QString at;
+};
+
 struct Manifest {
     QString id;
     QString name;
@@ -76,6 +87,11 @@ struct Manifest {
     QList<Viewer> viewers;
     // Text files a component shows instead of their text, the text a toggle away (SVG): same fields.
     QList<Viewer> previews;
+    QList<Place> panelPages;
+    QList<Place> sidebarPages;
+    QList<Place> statusItems;
+    // A component under its settings in Settings > Plugins; empty: none.
+    QString settingsPage;
     qint32 sdkMajor{0};
     qint32 sdkMinor{0};
 };

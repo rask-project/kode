@@ -29,6 +29,7 @@ private slots:
     void talksJsonRpc();
     void talksToAProgramFromQml();
     void keepsSecrets();
+    void showsTheLatestNotification();
 
 private:
     QTemporaryDir m_files;

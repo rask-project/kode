@@ -171,6 +171,9 @@ Plugins::Plugins(PluginHost &host, QQmlEngine *engine) : m_host{&host}, m_engine
     connect(&host, &PluginHost::activeFolderChanged, this, [this]() { activateForFolder(m_host->activeFolder()); });
     connect(this, &Plugins::countChanged, this, &Plugins::viewersChanged);
     connect(this, &Plugins::dataChanged, this, &Plugins::viewersChanged);
+    connect(this, &Plugins::countChanged, this, &Plugins::updatePlaces);
+    connect(this, &Plugins::dataChanged, this, &Plugins::updatePlaces);
+    connect(this, &Plugins::modelReset, this, &Plugins::updatePlaces);
 }
 
 Plugins::~Plugins() = default;
@@ -661,6 +664,68 @@ QQmlComponent *Plugins::viewerComponent(const QString &viewer)
 {
     Entry *const entry{find(viewer.section(u'/', 0, 0))};
     return entry != nullptr ? component(*entry, viewer.section(u'/', 1)) : nullptr;
+}
+
+QVariantList Plugins::places(QList<plugins::Place> plugins::Manifest::*list, bool active) const
+{
+    QVariantList places;
+    if (safeMode()) {
+        return places;
+    }
+    for (const Entry &entry : m_plugins) {
+        if (!entry.usable() || (active && !entry.has(Entry::Active))) {
+            continue;
+        }
+        for (const plugins::Place &place : entry.manifest.*list) {
+            places.append(QVariantMap{
+                {u"key"_s, entry.manifest.id + u'/' + place.component},
+                {u"title"_s, place.title},
+                {u"icon"_s, place.icon},
+                {u"at"_s, place.at},
+            });
+        }
+    }
+    return places;
+}
+
+void Plugins::updatePlaces()
+{
+    const auto update{[this](QVariantList &kept, QVariantList made, void (Plugins::*changed)()) {
+        if (kept != made) {
+            kept = std::move(made);
+            emit(this->*changed)();
+        }
+    }};
+    update(m_panelPages, places(&plugins::Manifest::panelPages, false), &Plugins::panelPagesChanged);
+    update(m_sidebarPages, places(&plugins::Manifest::sidebarPages, false), &Plugins::sidebarPagesChanged);
+    update(m_statusItems, places(&plugins::Manifest::statusItems, true), &Plugins::statusItemsChanged);
+}
+
+QQmlComponent *Plugins::placeComponent(const QString &key)
+{
+    Entry *const entry{find(key.section(u'/', 0, 0))};
+    const QString name{key.section(u'/', 1)};
+    if (entry == nullptr || !entry->usable() || name.isEmpty()) {
+        return nullptr;
+    }
+    const plugins::Manifest &manifest{entry->manifest};
+    const auto declared{[&name](const QList<plugins::Place> &list) {
+        return std::ranges::contains(list, name, &plugins::Place::component);
+    }};
+    const bool known{
+        declared(manifest.panelPages) || declared(manifest.sidebarPages) || declared(manifest.statusItems) ||
+        manifest.settingsPage == name
+    };
+    return known ? component(*entry, name) : nullptr;
+}
+
+QString Plugins::settingsPageOf(const QString &id) const
+{
+    const Entry *const entry{find(id)};
+    if (entry == nullptr || !entry->usable() || safeMode() || entry->manifest.settingsPage.isEmpty()) {
+        return {};
+    }
+    return id + u'/' + entry->manifest.settingsPage;
 }
 
 QQmlComponent *Plugins::toolbarFor(const QString &syntax)

@@ -9,6 +9,7 @@
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Http.h>
 #include <Kode/Sdk/JsonRpc.h>
+#include <Kode/Sdk/Notification.h>
 #include <Kode/Sdk/Process.h>
 #include <Kode/Sdk/Secrets.h>
 #include <Kode/Sdk/Workspace.h>
@@ -516,6 +517,30 @@ void TestSdk::keepsSecrets()
     QVERIFY(kode::sdk::Secrets::store(plugin, u"token"_s, {}));
     QCOMPARE(kode::sdk::Secrets::read(plugin, u"token"_s).value_or(u"left"_s), QString{});
     QVERIFY(kode::sdk::Secrets::remove(plugin, u"token"_s));
+}
+
+void TestSdk::showsTheLatestNotification()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    QSignalSpy changed{&host, &kode::sdk::Host::notificationChanged};
+    QCOMPARE(host.notification(), nullptr);
+    auto first{std::make_unique<kode::sdk::Notification>()};
+    first->setText(u"Fetching"_s);
+    QCOMPARE(host.notification(), first.get());
+    kode::sdk::Notification second;
+    second.setText(u"Building"_s);
+    QCOMPARE(host.notification(), &second);
+    second.setActive(false);
+    QCOMPARE(host.notification(), first.get());
+    // Changed while shown: told again.
+    const qsizetype before{changed.count()};
+    first->setProgress(0.5);
+    QCOMPARE(changed.count(), before + 1);
+    first.reset();
+    QCOMPARE(host.notification(), nullptr);
+    second.setActive(true);
+    QCOMPARE(host.notification(), &second);
 }
 
 QTEST_MAIN(TestSdk)

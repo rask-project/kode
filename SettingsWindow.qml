@@ -1541,7 +1541,7 @@ Window {
                         required property var settings
                         required property string update
                         required property bool removed
-                        readonly property bool configurable: pluginRow.on && pluginRow.error === "" && pluginRow.settings.length > 0 && !pluginRow.removed
+                        readonly property bool configurable: pluginRow.on && pluginRow.error === "" && (pluginRow.settings.length > 0 || Plugins.settingsPageOf(pluginRow.pluginId) !== "") && !pluginRow.removed
 
                         label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
                         detail: Plugins.installingId === pluginRow.pluginId ? qsTr("Updating to %1…").arg(pluginRow.update) : pluginRow.removed ? qsTr("Removed: it goes the next time Kode opens") : pluginRow.error !== "" ? pluginRow.error : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
@@ -1696,9 +1696,9 @@ Window {
                 }
             }
 
-            // A plugin's page (back to the list: the title bar's back button).
+            // A plugin's page (back to the list: the title bar's back button): its manifest's settings, then its own component.
             FormGroup {
-                visible: pluginsPage.shown !== ""
+                visible: pluginsPage.shown !== "" && Plugins.settingsOf(pluginsPage.shown).length > 0
 
                 Repeater {
                     model: pluginsPage.shown !== "" ? Plugins.settingsOf(pluginsPage.shown) : []
@@ -1737,6 +1737,12 @@ Window {
                         }
                     }
                 }
+            }
+
+            Loader {
+                Layout.fillWidth: true
+                active: pluginsPage.shown !== ""
+                sourceComponent: pluginsPage.shown !== "" ? Plugins.placeComponent(Plugins.settingsPageOf(pluginsPage.shown)) : null
             }
         }
 

@@ -7,6 +7,8 @@ PluginService {
 
     property int greeted: 0
     property string lastGreeting
+    // The places' components made so far.
+    property list<string> made
     readonly property string pluginId: Plugin.id
 
     Greeter {

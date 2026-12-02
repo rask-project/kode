@@ -19,9 +19,16 @@ import Kode
 // file or opens or closes a folder, as its arrow does. As Neovim's file
 // trees, the root can go up a folder or move to a folder in the tree. A
 // right click offers what a file tree needs (new, rename in place,
-// duplicate, trash, cut/copy/paste, copy path, reveal in Finder).
+// duplicate, trash, cut/copy/paste, copy path, reveal in Finder). The
+// plugins' pages (Plugins.sidebarPages) beside the tree, as Xcode's
+// navigators: a row of icons under the title bar while there are any, each
+// page made by its plugin when chosen, given the `folder`.
 Item {
     id: sidebar
+
+    // 0: the folder's tree; then the plugins' pages.
+    property int page: 0
+    readonly property var pluginPages: Plugins.sidebarPages
 
     property url folder
     // The file of the document in view, marked in the tree.
@@ -437,12 +444,53 @@ Item {
         }
     }
 
+    // The tree, then the plugins' pages: shown while there are any; icons alone when narrow.
+    Item {
+        id: pageRow
+
+        anchors.top: titleBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: visible ? 30 : 0
+        visible: sidebar.folder.toString() !== "" && sidebar.pluginPages.length > 0
+
+        SegmentedControl {
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - 16)
+            implicitHeight: 20
+            font.pixelSize: 11
+            segments: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
+            icons: ["folder"].concat(sidebar.pluginPages.map(page => page.icon))
+            currentIndex: sidebar.page
+            onActivated: index => sidebar.page = index
+        }
+    }
+
+    // A plugin's page, in place of the tree.
+    Loader {
+        id: pluginPage
+
+        anchors.top: pageRow.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        clip: true
+        active: pageRow.visible && sidebar.page > 0
+        sourceComponent: pageRow.visible && sidebar.page > 0 ? Plugins.placeComponent(sidebar.pluginPages[sidebar.page - 1]?.key ?? "") : null
+    }
+    Binding {
+        target: pluginPage.item
+        property: "folder"
+        value: sidebar.folder
+        when: pluginPage.item !== null
+    }
+
     // The folder's name, then (as Qt Creator's) up a folder, the filter and sync with the editor.
     Item {
         id: header
 
-        visible: sidebar.folder.toString() !== ""
-        anchors.top: titleBar.bottom
+        visible: sidebar.folder.toString() !== "" && !pluginPage.active
+        anchors.top: pageRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         height: visible ? 32 : 0
@@ -525,7 +573,7 @@ Item {
     TreeView {
         id: tree
 
-        visible: sidebar.folder.toString() !== ""
+        visible: sidebar.folder.toString() !== "" && !pluginPage.active
         anchors.top: header.bottom
         anchors.left: parent.left
         anchors.right: parent.right

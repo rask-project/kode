@@ -33,7 +33,10 @@ Item {
             folder: folder,
             sidebarVisible: folder !== "" && (state.sidebar ?? true),
             sidebarWidth: state && state.sidebarWidth > 0 ? state.sidebarWidth : 240,
-            panelVisible: state?.panel ?? false
+            panelVisible: state?.panel ?? false,
+            bottomPanelVisible: state?.bottomPanel ?? false,
+            rightPageKey: state?.panelPage ?? "",
+            bottomPageKey: state?.bottomPanelPage ?? ""
         }) as EditorWindow;
         app.windows.push(window);
         if (state && state.width > 0) {
@@ -356,6 +359,12 @@ Item {
     }
 
     // What plugins see as active, and what they open.
+    // The context menus hold Kode's items only: no AutoFill, Services or Writing Tools from macOS.
+    Binding {
+        target: ContextMenus
+        property: "systemItems"
+        value: false
+    }
     Binding {
         target: PluginHost
         property: "activeDocument"
