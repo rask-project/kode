@@ -6,6 +6,37 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.5</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.5</link>
+      <sparkle:version>1.5.0.105</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.5</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 02 Dec 2026 02:29:24 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Plugins cost less: typing in Markdown lays out only the lines that change,
+and images, SVGs and icons take less memory. The SDK is 1.4.
+
+## Plugins
+
+Markdown and Images 0.2.0, their next releases, are built on it:
+
+- **Markdown**: an edit lays out only the lines whose look changed, no
+  longer every line in view; a large document is parsed away from typing.
+- **Images**: an image shrunk to fit keeps a texture of its size on screen,
+  not of all its pixels (a 24 MP photo: 197 MB instead of 317 MB); undo
+  keeps up to 128 MB of steps per image, the last one always; an SVG is
+  drawn once and moved while scrolling; an icon's appearances are drawn two
+  at a time.
+- Without plugins, typing costs nothing more than before them.
+
+## SDK 1.4
+
+- `Presenter.linesChanged(first, last)`: only those lines are counted and
+  laid out again (`changed()` still means all of them).
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.5/Kode-1.5.0-beta.5-arm64.zip" length="46144376" type="application/octet-stream" sparkle:edSignature="ebDkqzaZtxZ7i8F6WmRiE1dK4/Ve8BTVJ41T79SpJWXGgpsknLK25sffZuB90Z3adIq5E6K3oh2xBnqwsCOJAw=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.4</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.4</link>
       <sparkle:version>1.5.0.104</sparkle:version>
