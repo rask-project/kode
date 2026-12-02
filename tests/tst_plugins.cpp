@@ -234,18 +234,17 @@ void TestPlugins::readsAManifest()
     QVERIFY2(context.has_value(), qPrintable(context.error()));
     QCOMPARE(context->commands.constFirst().menu, u"editor/context"_s);
 
-    // A sidebar page shown in repositories only, with a shortcut of its own.
+    // A sidebar page shown in repositories only.
     const auto page{kode::plugins::readManifest(
         manifestWith(
             u"\"contributes\": {"_s,
-            u"\"contributes\": {\"sidebarPages\": [{\"component\": \"Page\", \"title\": \"Page\", \"icon\": \"star\", \"folderContains\": [\".git\"], \"shortcut\": \"Meta+Shift+G\"}], "_s
+            u"\"contributes\": {\"sidebarPages\": [{\"component\": \"Page\", \"title\": \"Page\", \"icon\": \"star\", \"folderContains\": [\".git\"]}], "_s
         ),
         1,
         0
     )};
     QVERIFY2(page.has_value(), qPrintable(page.error()));
     QCOMPARE(page->sidebarPages.constFirst().folderContains, QStringList{u".git"_s});
-    QCOMPARE(page->sidebarPages.constFirst().shortcut, u"Meta+Shift+G"_s);
 }
 
 void TestPlugins::refusesManifests_data()

@@ -186,7 +186,7 @@ the gutter's left for every line, as JetBrains' Annotate:
 
 ### The Git page (sidebar, as VS Code's Source Control)
 
-Everything git is managed from one sidebar page, **Git** (⌃⇧G, beside
+Everything git is managed from one sidebar page, **Git** (⌘2, beside
 Files), for the window's folder: one scrolled column of sections, each
 collapsible by its title (its count there, its state kept per folder), its
 actions as buttons on its title and on a row's hover, and in their
@@ -530,8 +530,7 @@ read-only, each side numbered by its own lines, scrolled together, ⌥F5
 between changes; the page only in a repository (`folderContains`).
 Compare with HEAD and with Index in the editor's right-click menu (the
 document as edited against git's). The page's count on its button (the
-files changed, untracked too: `Plugin.setBadge()`), ⌃⇧G (the page's
-`shortcut`). The changed words inside a changed line (tokens of the line
+files changed, untracked too: `Plugin.setBadge()`). The changed words inside a changed line (tokens of the line
 removed and the one added beside it, their common subsequence; lines
 sharing no word tinted whole). Compare With… (the editor's right-click
 menu: a branch, tag or commit asked in a sheet, HEAD~1 first, the last

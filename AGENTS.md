@@ -137,8 +137,7 @@ Guidance for AI agents working in this repository.
   a page's `folderContains` found in the folder or above it, as git finds
   a repository) in place of the tree, a `SegmentedControl` (Files
   first; a plugin's count on its page: `Plugins.badge()`) under the title
-  bar while there are any (`page`; a page's own `shortcut`, git's ⌃⇧G,
-  as ⌘1…: `EditorWindow`'s `Instantiator`);
+  bar while there are any (`page`);
 - `src/FileTree.{h,cpp}` — `FileTree`: a `QSortFilterProxyModel` over a
   `QFileSystemModel` (a `remote::RemoteTree` for an ssh:// folder: `remote`,
   its operations made on the host after showing) (folders read in its thread, changes on disk

@@ -285,8 +285,6 @@ private:
     [[nodiscard]] const plugins::Listed *listed(const QString &id) const;
     // The usable plugins' places of `list`; `active`: only those of active plugins.
     [[nodiscard]] QVariantList places(QList<plugins::Place> plugins::Manifest::*list, bool active) const;
-    // `shortcut` portable, empty when Kode has it.
-    [[nodiscard]] QString reservedOr(const QString &shortcut) const;
     void updatePlaces();
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;

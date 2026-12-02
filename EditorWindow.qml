@@ -1806,20 +1806,6 @@ ApplicationWindow {
         onClicked: root.panelVisible = !root.rightShown
     }
 
-    // A sidebar page's own shortcut (git's ⌃⇧G), beside ⌘1…: as the page's menu item.
-    Instantiator {
-        model: sidebar.pluginPages
-
-        delegate: Shortcut {
-            required property var modelData
-            required property int index
-
-            objectName: "kode.pluginCommand"
-            sequence: modelData.shortcut ?? ""
-            enabled: sequence !== "" && root.folder.toString() !== ""
-            onActivated: root.toggleSidebarPage(index + 1)
-        }
-    }
     // Ctrl+Tab, Ctrl+Shift+Tab: the active split's switcher (Meta is Control on macOS).
     Shortcut {
         sequences: ["Meta+Tab"]

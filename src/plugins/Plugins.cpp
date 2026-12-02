@@ -666,12 +666,6 @@ QQmlComponent *Plugins::viewerComponent(const QString &viewer)
     return entry != nullptr ? component(*entry, viewer.section(u'/', 1)) : nullptr;
 }
 
-QString Plugins::reservedOr(const QString &shortcut) const
-{
-    const QString portable{QKeySequence{shortcut}.toString(QKeySequence::PortableText)};
-    return m_reserved.contains(portable) ? QString{} : portable;
-}
-
 QVariantList Plugins::places(QList<plugins::Place> plugins::Manifest::*list, bool active) const
 {
     QVariantList places;
@@ -689,7 +683,6 @@ QVariantList Plugins::places(QList<plugins::Place> plugins::Manifest::*list, boo
                 {u"icon"_s, place.icon},
                 {u"at"_s, place.at},
                 {u"folderContains"_s, place.folderContains},
-                {u"shortcut"_s, reservedOr(place.shortcut)},
             });
         }
     }
@@ -1009,7 +1002,6 @@ void Plugins::reserveShortcuts(QObject *window)
     reserved.removeDuplicates();
     m_reserved = std::move(reserved);
     rebuildCommands();
-    updatePlaces();
     if (!m_plugins.empty()) {
         emit dataChanged(index(0), index(count() - 1), {ConflictsRole});
     }
