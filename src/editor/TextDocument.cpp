@@ -367,9 +367,18 @@ void TextDocument::replace(qsizetype position, qsizetype count, const QString &t
     replaceEach({Range{.position = position, .count = count}}, text, mergeable, before);
 }
 
+QString TextDocument::lineNumberText(qsizetype line) const
+{
+    if (m_lineNumbers.isEmpty()) {
+        return QString::number(line + 1);
+    }
+    const qint32 number{line < m_lineNumbers.size() ? m_lineNumbers.at(line) : 0};
+    return number > 0 ? QString::number(number) : QString{};
+}
+
 void TextDocument::replaceEach(const QList<Range> &ranges, const QString &text, bool mergeable, Caret before)
 {
-    if (ranges.isEmpty()) {
+    if (ranges.isEmpty() || readOnly()) {
         return;
     }
     Step step{.before = before, .cursorAfter = ranges.constLast().position + text.size()};
@@ -387,7 +396,7 @@ void TextDocument::replaceEach(const QList<Range> &ranges, const QString &text, 
 
 void TextDocument::replaceEach(const QList<Change> &changes, Caret before)
 {
-    if (changes.isEmpty()) {
+    if (changes.isEmpty() || readOnly()) {
         return;
     }
     Step step{.before = before, .cursorAfter = before.cursor};

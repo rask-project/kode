@@ -99,6 +99,8 @@ qt_add_executable(tst_document
     tst_document.cpp
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
+    ../src/format/TextDiff.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -227,6 +229,7 @@ qt_add_executable(tst_splits
     ../src/DocumentHistory.cpp
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -291,6 +294,7 @@ qt_add_executable(tst_lsp
     tst_lsp.cpp
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -328,6 +332,7 @@ qt_add_executable(tst_remote
     ../src/FileTypes.mm
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/FileTree.h
     ../src/FileTree.cpp
     ../src/FileSearch.h
@@ -360,6 +365,7 @@ qt_add_executable(tst_format
     tst_format.cpp
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -378,6 +384,7 @@ qt_add_executable(tst_lint
     tst_lint.cpp
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -415,6 +422,7 @@ qt_add_executable(tst_sdk
     ../src/FileTypes.mm
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -458,6 +466,7 @@ qt_add_executable(tst_plugins
     ../src/FileTypes.mm
     ../src/Document.h
     ../src/Document.cpp
+    ../src/Comparison.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}

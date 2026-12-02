@@ -20,6 +20,7 @@ private slots:
     void refusesEditsThatDoNotFit();
     void tellsTheActiveDocumentAndFolder();
     void opensThroughKode();
+    void comparesThroughKode();
     void readsAndWritesFilesHere();
     void reachesTheSdkFromQml();
     void streamsAnHttpAnswer();

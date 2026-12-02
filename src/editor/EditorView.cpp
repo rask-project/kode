@@ -1289,6 +1289,9 @@ QString EditorView::selectedText() const
 
 void EditorView::replace(qsizetype position, qsizetype count, const QString &text, bool mergeable)
 {
+    if (m_document->readOnly()) {
+        return;
+    }
     // An edit only the main caret makes (Return, Tab, a drop…): the others go.
     m_others.clear();
     m_flags |= Editing;
@@ -1319,6 +1322,9 @@ void EditorView::editedTo(TextDocument::Caret caret)
 
 template <typename RangeOf> void EditorView::replaceEach(RangeOf rangeOf, const QString &text, bool mergeable)
 {
+    if (m_document->readOnly()) {
+        return;
+    }
     const TextDocument::Range primary{rangeOf(TextDocument::Caret{.cursor = m_cursor, .anchor = m_anchor})};
     QList<TextDocument::Range> ranges;
     ranges.reserve(m_others.size() + 1);
@@ -1384,7 +1390,7 @@ void EditorView::insert(const QString &text)
 
 void EditorView::applyChanges(const QList<TextDocument::Change> &changes, qsizetype main)
 {
-    if (main < 0 || main >= changes.size()) {
+    if (main < 0 || main >= changes.size() || m_document->readOnly()) {
         return;
     }
     m_others.clear();
@@ -2466,7 +2472,7 @@ std::unique_ptr<QTextLayout> EditorView::layoutText(
 
 std::unique_ptr<QTextLayout> EditorView::layoutNumber(qsizetype line) const
 {
-    return layoutText(QString::number(line + 1), -1);
+    return layoutText(m_document->lineNumberText(line), -1);
 }
 
 qsizetype EditorView::positionAt(const QPointF &point) const
@@ -4170,6 +4176,10 @@ void EditorView::unfoldAll()
 
 void EditorView::applyFold(folding::Fold fold)
 {
+    // A read-only text faces another line for line (a comparison): never folded.
+    if (m_document->readOnly()) {
+        return;
+    }
     m_folds.fold(fold);
     const auto hidden{[&fold, this](qsizetype position) {
         const qsizetype line{buffer().lineAt(position)};
@@ -4239,7 +4249,7 @@ void EditorView::layoutFoldMarks()
     m_foldMarks.clear();
     m_placeholders.clear();
     const bool active{highlighter().isActive()};
-    if (!active && m_folds.isEmpty()) {
+    if ((!active && m_folds.isEmpty()) || m_document->readOnly()) {
         return;
     }
     if (m_foldableGlyph == nullptr) {

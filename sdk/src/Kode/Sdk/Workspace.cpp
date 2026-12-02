@@ -120,4 +120,9 @@ void Workspace::open(const QUrl &file, qint32 line, qint32 column)
     d->host->open(file, line, column);
 }
 
+void Workspace::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+{
+    d->host->compare(file, before, after, titles);
+}
+
 } // namespace kode::sdk

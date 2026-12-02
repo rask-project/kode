@@ -37,6 +37,8 @@ Item {
     readonly property EditorView editor: textEditor.editor
     // A plugin's viewer shows the document (an image, an SVG's preview); null: its text, or nothing.
     readonly property PluginViewer viewer: viewerLoader.item ? pluginViewer : null
+    // The document is a comparison (DiffView), not text.
+    readonly property bool comparing: (pane.document?.comparison ?? null) !== null
     // A document a plugin previews (an SVG) shows its text instead (View > Show Source).
     property bool showingSource: false
     readonly property bool previewable: (pane.document?.preview ?? "") !== ""
@@ -72,8 +74,16 @@ Item {
         focusEditor();
     }
 
+    // A comparison's next or previous change (Navigate > Next/Previous Change).
+    function goToChange(forward: bool) {
+        if (diffLoader.item)
+            (diffLoader.item as DiffView).goToChange(forward);
+    }
+
     function focusEditor() {
-        if (viewerLoader.item)
+        if (diffLoader.item)
+            (diffLoader.item as DiffView).focusEditor();
+        else if (viewerLoader.item)
             (viewerLoader.item as Item).forceActiveFocus();
         else
             textEditor.editor.forceActiveFocus();
@@ -652,7 +662,7 @@ Item {
             pane.quickFix();
         }
 
-        visible: pane.document !== null && viewerLoader.kind === ""
+        visible: pane.document !== null && viewerLoader.kind === "" && !pane.comparing
         // A large file still being read: nothing to edit yet.
         enabled: !(pane.document?.loading ?? false)
         anchors.top: searchBar.bottom
@@ -698,7 +708,7 @@ Item {
     Loader {
         id: viewerLoader
 
-        readonly property string kind: !pane.document ? "" : pane.document.viewer !== "" ? pane.document.viewer : pane.showingSource || pane.document.loading ? "" : pane.document.preview
+        readonly property string kind: !pane.document || pane.comparing ? "" : pane.document.viewer !== "" ? pane.document.viewer : pane.showingSource || pane.document.loading ? "" : pane.document.preview
 
         anchors.top: bar.bottom
         anchors.left: parent.left
@@ -726,6 +736,31 @@ Item {
         when: viewerLoader.item !== null
     }
 
+    // A comparison's two sides (a file against git's index or HEAD).
+    Loader {
+        id: diffLoader
+
+        anchors.top: bar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        active: pane.comparing
+        sourceComponent: DiffView {
+            comparison: pane.document.comparison
+            backgroundColor: textEditor.backgroundColor
+        }
+        onLoaded: {
+            if (pane.active)
+                pane.focusEditor();
+        }
+
+        TapHandler {
+            enabled: diffLoader.active
+            gesturePolicy: TapHandler.DragThreshold
+            onTapped: pane.activated()
+        }
+    }
+
     Label {
         anchors.centerIn: viewerLoader
         visible: viewerLoader.kind !== "" && viewerLoader.status !== Loader.Ready && viewerLoader.status !== Loader.Loading
@@ -747,7 +782,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 26
-        active: pane.document !== null && !pane.document.loading && viewerLoader.kind === ""
+        active: pane.document !== null && !pane.document.loading && viewerLoader.kind === "" && !pane.comparing
 
         sourceComponent: StatusBar {
             editor: textEditor.editor

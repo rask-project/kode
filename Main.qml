@@ -389,6 +389,12 @@ Item {
             });
         }
 
+        function onShowRequested(document: Document) {
+            const window = app.lastActiveWindow;
+            if (window)
+                window.showDocument(document, null);
+        }
+
         target: PluginHost
     }
 

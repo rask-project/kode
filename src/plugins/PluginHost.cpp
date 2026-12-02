@@ -203,6 +203,10 @@ void PluginHost::sync()
     QSet<const Document *> open;
     for (const QVariant &value : m_open->documents()) {
         auto *const document{value.value<Document *>()};
+        // A comparison is Kode's: no text for plugins.
+        if (document->comparison() != nullptr) {
+            continue;
+        }
         open.insert(document);
         if (!m_ids.contains(document)) {
             const quint64 id{m_next++};
@@ -450,6 +454,13 @@ void PluginHost::setLabelColumn(quint64 id, bool shown)
 void PluginHost::open(const QUrl &file, qint32 line, qint32 column)
 {
     emit openRequested(file, line, column);
+}
+
+void PluginHost::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+{
+    if (Document *const document{m_open->compare(file, before, after, titles)}; document != nullptr) {
+        emit showRequested(document);
+    }
 }
 
 void PluginHost::readFile(const QUrl &file, const QObject *context, BytesRead done)

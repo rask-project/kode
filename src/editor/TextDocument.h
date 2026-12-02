@@ -179,6 +179,14 @@ public:
     // The lines edited since the text was set or saved, sorted and apart
     // (undoing back counts as editing).
     [[nodiscard]] const QList<Lines> &editedLines() const noexcept { return m_edited; }
+    // No edits but setText() (a comparison's sides).
+    [[nodiscard]] bool readOnly() const noexcept { return (m_flags & ReadOnly) != 0U; }
+    void setReadOnly(bool readOnly) noexcept { m_flags = readOnly ? (m_flags | ReadOnly) : (m_flags & ~ReadOnly); }
+    // The number shown beside each line (0: none) instead of its own, from the
+    // first; set before the text (views lay numbers out with the lines).
+    void setLineNumbers(QList<qint32> numbers) { m_lineNumbers = std::move(numbers); }
+    // The text beside `line` in the gutter.
+    [[nodiscard]] QString lineNumberText(qsizetype line) const;
     // Each returns the caret to show, or nothing when there is nothing to do.
     std::optional<Caret> undo();
     std::optional<Caret> redo();
@@ -235,6 +243,7 @@ private:
     static constexpr quint64 IndentWithTabs{1U << 1U};
     static constexpr quint64 DefaultIndentWithTabs{1U << 2U};
     static constexpr quint64 ServerFormats{1U << 3U};
+    static constexpr quint64 ReadOnly{1U << 4U};
 
     // Applies `step`'s edits and records it, merging typing into the last one.
     void commit(Step step, bool mergeable);
@@ -255,6 +264,7 @@ private:
     QList<Diagnostic> m_served;
     QList<Diagnostic> m_linted;
     QList<QList<SemanticToken>> m_semantic;
+    QList<qint32> m_lineNumbers;
     Decorations m_decorations;
     QString m_theme;
     QString m_languageServer;

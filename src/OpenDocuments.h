@@ -57,6 +57,10 @@ public:
         m_viewerFor = std::move(viewerFor);
         m_previewFor = std::move(previewFor);
     }
+    // The comparison of `file`'s `before` and `after` (`titles`: each side's;
+    // docs/GIT.md, "Diffs"): one per file and titles, its texts replaced when
+    // asked again.
+    kode::Document *compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
     // Opens each of `files` still there, silently (a restored session).
     Q_INVOKABLE void restore(const QStringList &files);
     // The open document of `file`, or null.

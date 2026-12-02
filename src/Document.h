@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Comparison.h"
 #include "TextCodec.h"
 #include "TextDocument.h"
 #include "remote/Connection.h"
@@ -51,6 +52,8 @@ class Document : public QObject
     Q_PROPERTY(QString viewer READ viewer NOTIFY fileUrlChanged)
     // A plugin's component shows its text instead, the text a toggle away (an SVG's); empty: none.
     Q_PROPERTY(QString preview READ preview NOTIFY fileUrlChanged)
+    // Two texts of a file side by side (DiffView.qml), read-only; null for others.
+    Q_PROPERTY(kode::Comparison *comparison READ comparison NOTIFY fileUrlChanged)
 public:
     explicit Document(QObject *parent = nullptr);
     ~Document() override;
@@ -72,6 +75,7 @@ public:
     [[nodiscard]] QString viewer() const { return m_viewer; }
     [[nodiscard]] QString preview() const { return m_preview; }
     void setPreview(const QString &preview) { m_preview = preview; }
+    [[nodiscard]] Comparison *comparison() const noexcept { return m_comparison.get(); }
 
     // Each returns false and emits errorOccurred() when it fails (a large or
     // remote file: later, and loadFailed() too if nothing was read before).
@@ -96,6 +100,10 @@ public:
     void setViewModified(const QObject *view, bool modified);
     [[nodiscard]] bool viewModified(const QObject *view) const { return m_modifiedViews.contains(view); }
     void viewSaved(const QObject *view, const QString &error);
+    // A comparison of `file`'s `before` and `after` (`titles`: each side's),
+    // known by `key`: no text of its own, never modified.
+    void
+    compare(const QUrl &key, const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
     // The file was renamed or moved to `fileUrl` (from Kode's sidebar): the text stays.
     void followMove(const QUrl &fileUrl);
 
@@ -157,6 +165,7 @@ private:
     void checkFile();
 
     TextDocument m_text;
+    std::unique_ptr<Comparison> m_comparison;
     QUrl m_fileUrl;
     QString m_viewer;
     QString m_preview;

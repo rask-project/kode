@@ -53,6 +53,12 @@ public:
     [[nodiscard]] DocumentRef *documentWithId(quint64 id) const;
     // Opens `file` in the active window, at line and column (0-based) when given.
     Q_INVOKABLE void open(const QUrl &file, qint32 line = -1, qint32 column = -1);
+    // SDK 1.6: `before` and `after`, two texts of `file`, side by side in a
+    // split of the active window, read-only (Kode's DiffView): removed lines
+    // on the left, added ones on the right; `titles` names each side ("Index",
+    // "Working Tree"). Asked again with the same file and titles, the texts
+    // are replaced.
+    Q_INVOKABLE void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
 
 signals:
     void documentsChanged();

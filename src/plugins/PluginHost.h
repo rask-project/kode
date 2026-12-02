@@ -82,6 +82,7 @@ public:
     [[nodiscard]] bool labelColumn(quint64 id) const override;
     void setLabelColumn(quint64 id, bool shown) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;
+    void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
 
     void readFile(const QUrl &file, const QObject *context, BytesRead done) override;
     void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) override;
@@ -106,6 +107,8 @@ public:
 signals:
     // A plugin asks for `file` (line and column 0-based, -1: the file only).
     void openRequested(const QUrl &file, qint32 line, qint32 column);
+    // A comparison to show in the active window.
+    void showRequested(kode::Document *document);
 
 private:
     static constexpr quint64 FollowingEdits{1U};

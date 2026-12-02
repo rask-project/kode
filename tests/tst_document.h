@@ -32,6 +32,8 @@ private slots:
     void namesALargeFileWhileReadingIt();
     void refusesToSaveWhileReading();
     void reportsALargeFileItCannotRead();
+    void alignsAComparison();
+    void keepsAReadOnlyTextAsItIs();
 
 private:
     [[nodiscard]] QString path(const QString &name) const;

@@ -522,8 +522,13 @@ Staged, Changes, Untracked; collapsed by their title), stage, unstage
 to the Trash: `Files.trash()`, SDK 1.6) by file and by group, paths on
 stdin (`--pathspec-from-file`, literal), Commit… (the message in a native
 sheet; nothing staged: asked, Commit All), Amend (the last message filled in), Sign Off; a click opens
-the file. Checked by hand here. ⬜ `DiffView` (a click opens the diff),
-Compare With, the page's count on its icon, ⌃⇧G; changes made outside
+the file's diff in `DiffView` (`Workspace.compare()`: staged, HEAD against
+the index; not staged, the index against the work tree; untracked and
+conflicted files open as they are; Open File on hover), side by side,
+read-only, each side numbered by its own lines, scrolled together, ⌥F5
+between changes; the page only in a repository (`folderContains`).
+Checked by hand here. ⬜ The inline view and the changed words inside
+lines, Compare With, the page's count on its icon, ⌃⇧G; changes made outside
 Kode show when it comes back to the front (no watching yet: `Files.watch()`).
 
 ### G5 — Branches and remotes

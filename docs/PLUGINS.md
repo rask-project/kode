@@ -236,7 +236,7 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | Service | What | Over |
 |---|---|---|
 | `Plugin` | its id, version, folder, `service`; `settings` (its own group of QSettings, the manifest's keys with their defaults); `activated()` | — |
-| `Workspace` | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `reveal(url)` (the sidebar); `buildFolder` set by a plugin (section 6) | `OpenDocuments`, `EditorWindow` |
+| `Workspace` | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `compare(url, before, after, titles)` (✅ SDK 1.6: two texts of a file side by side in a split, read-only: Kode's `DiffView`), `reveal(url)` (the sidebar); `buildFolder` set by a plugin (section 6) | `OpenDocuments`, `EditorWindow` |
 | `DocumentRef` | url, name, syntax, modified, version (a counter of edits), `text()` (a copy: for a preview, after `changed()` settles), `lines(first, last)`, `textAround(position, before, after)` (bounded: for completion), `applyEdits([{range, text}], version)` (one undo step, refused when the version moved), `save()` | `Document`, `TextDocument` |
 | `ViewRef` | a split's view (a toolbar's `view`): its document, caret and selection, `presenting`; `select()`, `edit(edits, selection)` (one undo step), `focus()` | `EditorView` (`PluginView`) |
 | `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, images (local files, under the line's text or in its place), a heading's level, a line's block (code, rule, table row, centered, collapsed: no room unless the caret is on it); the caret's lines shown as typed. `linesChanged(first, last)` (SDK 1.4): only those lines counted and laid out again; `changed()`: all of them | `EditorView` (`LinePresenter`) |
@@ -758,8 +758,10 @@ edits, an edited line's label, the annotation on the caret's line only, the
 column widening the gutter; from a plugin through `PluginHost`). ✅ Git's
 G1 (`kode-git`: blame, its tip, the branch item). ✅ `Files::decorate()`
 (`FileDecorations`), `Diff::lines()`, a mark's tip (`setMarks(marks, tip)`,
-`LineMark::RemovedBelow`), Next/Previous Change. ⬜ The rest of G0
-(prompts, editor actions), diagnostics by source, `DiffView`.
+`LineMark::RemovedBelow`), Next/Previous Change, `DiffView`
+(`Workspace.compare()`: side by side, read-only; inline and the changed
+words inside lines to come). ⬜ The rest of G0 (prompts, editor actions),
+diagnostics by source.
 
 ### P8 — Building; CMake
 

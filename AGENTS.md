@@ -84,7 +84,14 @@ Guidance for AI agents working in this repository.
   `Popup.Native`), close document and the split buttons (`topInset`/
   `leadingInset` when it sits in the title bar; the window stays put while
   the pointer is on a button), then `SearchBar`, `GoToLine`, `TextEditor` and
-  `StatusBar`. Shows one `Document` (`document`); other splits may show the
+  `StatusBar`; a comparison (`comparing`) shows `DiffView.qml` instead: two
+  read-only `TextEditor`s side by side over `Comparison` (`src/Comparison`:
+  the sides aligned with blank lines on a worker, `format::lineDiff()`,
+  each numbered by its own lines, removed and added lines tinted; scrolled
+  together; Navigate > Next/Previous Change, `goToChange()`), a `Document`
+  of its own (`OpenDocuments::compare()`, a `kode-compare:` URL, viewed:
+  no language server, linter or plugin sees it; opened by a plugin's
+  `Workspace.compare()`, `PluginHost::showRequested`). Shows one `Document` (`document`); other splits may show the
   same one, each with its own caret and scroll. Its `DocumentHistory` feeds
   Back and Forward (through places, not only documents: where it edited,
   where a click on another line or a jump (⌘click, F2, ⌘L) left from, the
@@ -506,7 +513,8 @@ Guidance for AI agents working in this repository.
   `Decorations`; colors as strings, the SDK has no QtGui; a mark's tip
   component), `Files::decorate()` (`FileDecoration`: the tree's letters),
   `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash
-  here, `fs/trash` on a host) — SDK 1.6. Plugins see only these: nothing of the
+  here, `fs/trash` on a host), `Workspace.compare()` (two texts of a file in
+  Kode's `DiffView`) — SDK 1.6. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -637,7 +645,10 @@ Guidance for AI agents working in this repository.
     next one, and the lines edited since the text was set or saved
     (`editedLines()`, ranges moved by each edit). Its semantic tokens, by
     line (moved on their line by an edit, gone where it touches them,
-    lines split or joined followed; cleared by new text). Its diagnostics (from a
+    lines split or joined followed; cleared by new text). `readOnly` (a
+    comparison's sides: no edit but `setText()`, never folded) and
+    `setLineNumbers()` (the gutter's numbers, 0: none; a comparison's own
+    lines). Its diagnostics (from a
     language server: positions moved by each edit, cleared by new text;
     `errorCount`/`warningCount` for the status bar).
   - `EditorView` (`QQuickItem`) — a view of a `TextDocument` (`document`;

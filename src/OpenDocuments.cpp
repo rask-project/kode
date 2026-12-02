@@ -174,6 +174,22 @@ Document *OpenDocuments::find(const QUrl &file) const
     return found != m_documents.end() ? found->get() : nullptr;
 }
 
+Document *
+OpenDocuments::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+{
+    // Its own URL: never the file's document, never read or watched as a file.
+    QUrl key{file};
+    key.setScheme(QStringLiteral("kode-compare"));
+    key.setQuery(titles.join(u'|'), QUrl::DecodedMode);
+    if (Document *const open{find(key)}; open != nullptr) {
+        open->compare(key, file, before, after, titles);
+        return open;
+    }
+    Pointer document{std::make_unique<Document>().release()};
+    document->compare(key, file, before, after, titles);
+    return adopt(std::move(document));
+}
+
 Document *OpenDocuments::open(const QUrl &file)
 {
     const QUrl local{withoutSlash(localFile(file))};

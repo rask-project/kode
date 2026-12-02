@@ -1375,17 +1375,17 @@ ApplicationWindow {
             MenuItem {
                 action: Action {
                     text: qsTr("Next Change")
-                    enabled: root.editor !== null
+                    enabled: root.editor !== null || (root.activeView?.comparing ?? false)
                     shortcut: "Alt+F5"
-                    onTriggered: root.editor.goToChange(true)
+                    onTriggered: root.activeView.comparing ? root.activeView.goToChange(true) : root.editor.goToChange(true)
                 }
             }
             MenuItem {
                 action: Action {
                     text: qsTr("Previous Change")
-                    enabled: root.editor !== null
+                    enabled: root.editor !== null || (root.activeView?.comparing ?? false)
                     shortcut: "Alt+Shift+F5"
-                    onTriggered: root.editor.goToChange(false)
+                    onTriggered: root.activeView.comparing ? root.activeView.goToChange(false) : root.editor.goToChange(false)
                 }
             }
             MenuSeparator {}

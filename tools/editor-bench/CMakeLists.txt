@@ -48,6 +48,9 @@ qt_add_executable(kode_work_bench
     work.cpp
     ../../src/Document.h
     ../../src/Document.cpp
+    ../../src/Comparison.h
+    ../../src/Comparison.cpp
+    ../../src/format/TextDiff.cpp
     ../../src/TextCodec.h
     ../../src/TextCodec.cpp
     ../../src/editor/EditorAccessible.h

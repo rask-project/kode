@@ -1,5 +1,6 @@
 #include "tst_document.h"
 
+#include "Comparison.h"
 #include "Document.h"
 #include "EditorView.h"
 #include "TextCodec.h"
@@ -352,6 +353,61 @@ QUrl TestDocument::writeLargeFile(const QString &name) const
     const QByteArray line{"int value = 42; // the answer\r\n"};
     writeFile(path(name), line.repeated(largeSize / line.size()));
     return QUrl::fromLocalFile(path(name));
+}
+
+void TestDocument::alignsAComparison()
+{
+    using namespace Qt::StringLiterals;
+    // A line changed, one added after it, one removed further down.
+    const kode::Comparison::Sides sides{kode::Comparison::align(u"a\nb\nc\nd\ne\n"_s, u"a\nB\nx\nc\ne\n"_s)};
+    QCOMPARE(sides.before, u"a\nb\n\nc\nd\ne"_s);
+    QCOMPARE(sides.after, u"a\nB\nx\nc\n\ne"_s);
+    // Each side's own numbers; 0 where it has no line.
+    QCOMPARE(sides.beforeNumbers, (QList<qint32>{1, 2, 0, 3, 4, 5}));
+    QCOMPARE(sides.afterNumbers, (QList<qint32>{1, 2, 3, 4, 0, 5}));
+    QCOMPARE(sides.changes, (QList<qint32>{1, 4}));
+    QCOMPARE(sides.beforeBands.size(), 3);
+    QCOMPARE(sides.beforeBands.at(0).first, 1);
+    QCOMPARE(sides.beforeBands.at(0).count, 1);
+    QCOMPARE(sides.beforeBands.at(1).first, 2);
+    QCOMPARE(sides.beforeBands.at(2).first, 4);
+    QCOMPARE(sides.afterBands.size(), 2);
+    QCOMPARE(sides.afterBands.at(0).count, 2);
+    QCOMPARE(sides.afterBands.at(1).first, 4);
+
+    // A new file: all added, the left blank.
+    const kode::Comparison::Sides added{kode::Comparison::align({}, u"x\ny\n"_s)};
+    QCOMPARE(added.before, u"\n"_s);
+    QCOMPARE(added.afterNumbers, (QList<qint32>{1, 2}));
+    QCOMPARE(added.beforeNumbers, (QList<qint32>{0, 0}));
+
+    kode::Comparison comparison;
+    QSignalSpy changed{&comparison, &kode::Comparison::changed};
+    comparison.setTexts(u"x.cpp"_s, u"a\nb\nc\nd\ne\n"_s, u"a\nB\nx\nc\ne\n"_s, {u"HEAD"_s, u"Index"_s});
+    QTRY_VERIFY(comparison.ready());
+    QCOMPARE(comparison.before()->lineNumberText(2), QString{});
+    QCOMPARE(comparison.before()->lineNumberText(3), u"3"_s);
+    QCOMPARE(comparison.before()->syntax(), u"C++"_s);
+    QCOMPARE(comparison.changeFrom(0, true), 1);
+    QCOMPARE(comparison.changeFrom(1, true), 4);
+    QCOMPARE(comparison.changeFrom(4, true), 1);
+    QCOMPARE(comparison.changeFrom(1, false), 4);
+    QCOMPARE(comparison.changeFrom(5, false), 4);
+}
+
+void TestDocument::keepsAReadOnlyTextAsItIs()
+{
+    using namespace Qt::StringLiterals;
+    kode::TextDocument text;
+    text.setReadOnly(true);
+    text.setText(u"kept"_s);
+    kode::EditorView view;
+    view.setDocument(&text);
+    view.insert(u"typed"_s);
+    text.replace(0, 1, u"x"_s, false, {});
+    QCOMPARE(text.text(), u"kept"_s);
+    QVERIFY(!text.canUndo());
+    QCOMPARE(text.lineNumberText(0), u"1"_s);
 }
 
 QTEST_MAIN(TestDocument)

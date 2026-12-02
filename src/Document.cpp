@@ -78,6 +78,10 @@ void Document::watchRemote(const QUrl &fileUrl)
 
 QString Document::fileName() const
 {
+    if (m_comparison != nullptr && m_comparison->titles().size() == 2) {
+        return tr("%1 (%2 ↔ %3)")
+            .arg(m_fileUrl.fileName(), m_comparison->titles().constFirst(), m_comparison->titles().constLast());
+    }
     if (!m_fileUrl.isEmpty()) {
         return m_fileUrl.fileName();
     }
@@ -539,6 +543,21 @@ void Document::view(const QUrl &fileUrl, const QString &viewer)
 {
     m_viewer = viewer;
     setFileUrl(fileUrl);
+}
+
+void Document::compare(
+    const QUrl &key,
+    const QUrl &file,
+    const QString &before,
+    const QString &after,
+    const QStringList &titles
+)
+{
+    if (m_comparison == nullptr) {
+        m_comparison = std::make_unique<Comparison>();
+    }
+    m_comparison->setTexts(file.fileName(), before, after, titles);
+    view(key, QStringLiteral("kode/compare"));
 }
 
 void Document::setViewModified(const QObject *view, bool modified)

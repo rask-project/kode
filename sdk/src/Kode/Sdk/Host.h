@@ -100,6 +100,8 @@ public:
     virtual void setLabelColumn(quint64 id, bool shown) = 0;
     // In the active window (a new one without); line and column 0-based, -1: the file only.
     virtual void open(const QUrl &file, qint32 line, qint32 column) = 0;
+    // `before` and `after` of `file` side by side in the active window (`titles`: each side's).
+    virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
 
     // Files here or on a host; `done` runs on the GUI thread, unless `context` went first.
     virtual void readFile(const QUrl &file, const QObject *context, BytesRead done) = 0;

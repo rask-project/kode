@@ -376,6 +376,30 @@ void TestSdk::opensThroughKode()
     QCOMPARE(requested.at(0).at(2).toInt(), 2);
 }
 
+void TestSdk::comparesThroughKode()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    const QSignalSpy shown{&host, &kode::PluginHost::showRequested};
+    const QUrl file{createFile(m_files, u"compared.txt"_s, "b\n")};
+    Workspace::shared()->compare(file, u"a\n"_s, u"b\n"_s, {u"Index"_s, u"Working Tree"_s});
+    QCOMPARE(shown.count(), 1);
+    auto *const comparison{shown.at(0).at(0).value<kode::Document *>()};
+    QVERIFY(comparison != nullptr && comparison->comparison() != nullptr);
+    QCOMPARE(comparison->fileName(), u"compared.txt (Index ↔ Working Tree)"_s);
+    QTRY_VERIFY(comparison->comparison()->ready());
+    QCOMPARE(comparison->comparison()->changeCount(), 1);
+    // Kode's: not the file's document, not a plugin's.
+    QCOMPARE(documents.find(file), nullptr);
+    QVERIFY(Workspace::shared()->documents().isEmpty());
+
+    // The same file and sides again: the same document, its texts replaced.
+    Workspace::shared()->compare(file, u"b\n"_s, u"b\n"_s, {u"Index"_s, u"Working Tree"_s});
+    QCOMPARE(shown.at(1).at(0).value<kode::Document *>(), comparison);
+    QTRY_COMPARE(comparison->comparison()->changeCount(), 0);
+    QCOMPARE(documents.count(), 1);
+}
+
 void TestSdk::readsAndWritesFilesHere()
 {
     kode::OpenDocuments documents;
