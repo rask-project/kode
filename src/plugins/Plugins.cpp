@@ -963,6 +963,10 @@ void Plugins::reserveShortcuts(QObject *window)
     }
     QStringList reserved;
     for (const QObject *const object : window->findChildren<QObject *>()) {
+        // The plugins' own items, made already when the window was.
+        if (object->objectName() == "kode.pluginCommand"_L1) {
+            continue;
+        }
         for (const char *const name : {"shortcut", "sequence"}) {
             if (const QString shortcut{portable(object->property(name))}; !shortcut.isEmpty()) {
                 reserved.append(shortcut);

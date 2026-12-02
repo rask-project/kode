@@ -12,6 +12,8 @@ set(editor_sources
     ../src/editor/EditorAccessible.cpp
     ../src/editor/EditorView.h
     ../src/editor/EditorView.cpp
+    ../src/editor/Decorations.h
+    ../src/editor/Decorations.cpp
     ../src/editor/Folding.h
     ../src/editor/Folding.cpp
     ../src/editor/Indentation.h

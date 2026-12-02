@@ -1,5 +1,6 @@
 #include "PluginProcess.h"
 
+#include "lsp/LanguageServers.h"
 #include "remote/Hosts.h"
 #include "remote/RemoteProcess.h"
 
@@ -179,6 +180,81 @@ private:
     std::unique_ptr<remote::RemoteProcess, DeleteLater> m_remote;
 };
 
+// A local program waiting for the login shell's PATH: what it is given meanwhile kept for it.
+class WaitingRun final : public sdk::ProcessRun
+{
+public:
+    WaitingRun(sdk::Process &process, const lsp::LanguageServers &servers) : m_target{&process}
+    {
+        m_read = QObject::connect(
+            &servers,
+            &lsp::LanguageServers::shellPathRead,
+            &process,
+            [this, &servers] { start(servers.searchPath()); },
+            Qt::SingleShotConnection
+        );
+    }
+
+    ~WaitingRun() override { QObject::disconnect(m_read); }
+    WaitingRun(const WaitingRun &) = delete;
+    WaitingRun &operator=(const WaitingRun &) = delete;
+    WaitingRun(WaitingRun &&) = delete;
+    WaitingRun &operator=(WaitingRun &&) = delete;
+
+    void write(QByteArrayView bytes) override
+    {
+        if (m_run != nullptr) {
+            m_run->write(bytes);
+            return;
+        }
+        m_input.append(bytes);
+    }
+    void closeWrite() override
+    {
+        if (m_run != nullptr) {
+            m_run->closeWrite();
+            return;
+        }
+        m_flags |= Closed;
+    }
+    void terminate() override
+    {
+        QObject::disconnect(m_read);
+        if (m_run != nullptr) {
+            m_run->terminate();
+            return;
+        }
+        if (m_target != nullptr) {
+            m_target->runFinished(-1, tr("It was stopped."));
+        }
+    }
+
+private:
+    void start(const QStringList &searchPath)
+    {
+        if (m_target == nullptr) {
+            return;
+        }
+        m_run = startPluginProcess(*m_target, searchPath);
+        if (m_run == nullptr) {
+            return;
+        }
+        if (!m_input.isEmpty()) {
+            m_run->write(std::exchange(m_input, {}));
+        }
+        if ((m_flags & Closed) != 0U) {
+            m_run->closeWrite();
+        }
+    }
+
+    QPointer<sdk::Process> m_target;
+    std::unique_ptr<sdk::ProcessRun> m_run;
+    QMetaObject::Connection m_read;
+    QByteArray m_input;
+    static constexpr quint64 Closed{1U};
+    quint64 m_flags{0U};
+};
+
 } // namespace
 
 std::unique_ptr<sdk::ProcessRun> startPluginProcess(sdk::Process &process, const QStringList &searchPath)
@@ -203,6 +279,14 @@ std::unique_ptr<sdk::ProcessRun> startPluginProcess(sdk::Process &process, const
         return nullptr;
     }
     return std::make_unique<LocalRun>(process, program, searchPath);
+}
+
+std::unique_ptr<sdk::ProcessRun> startPluginProcess(sdk::Process &process, const lsp::LanguageServers &servers)
+{
+    if (servers.shellPathKnown() || process.folder().scheme() == u"ssh"_s) {
+        return startPluginProcess(process, servers.searchPath());
+    }
+    return std::make_unique<WaitingRun>(process, servers);
 }
 
 } // namespace kode

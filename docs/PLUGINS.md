@@ -17,7 +17,7 @@ What drives the design: what each planned plugin needs from Kode.
 |---|---|---|---|
 | Markdown | `kode-markdown` | Markdown formatted as it is written, in the editor itself (only the caret's line shows its syntax), and a formatting bar (bold, italic, lists, quotes, tables, code, math…) | a **presenter** (how each line looks) and a **toolbar** under a split's bar, for a syntax; the view's selection and edits in one undo step |
 | Images | `kode-images` | images in a split instead of the system's app (zoom, crop, resize, adjust, markup, export), SVGs drawn beside their text, Icon Composer icons | a **viewer** for file types, a **preview** for SVG; a file's bytes (here or on a host); saving through Kode |
-| Git | `kode-plugin-git` | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view** |
+| Git | `kode-git` | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view** |
 | CMake | `kode-plugin-cmake` | configure, build, run, presets and targets; errors in the documents | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder |
 | Agents (ACP) | `kode-plugin-agents` | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…) | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
 | Sufflør | `kode-sufflor` | suggestions after the caret as one types (ghost text) from a local model: llama.cpp's server first (fill-in-the-middle, `/infill`), Ollama, Codestral and OpenAI-compatible APIs later | a **suggester** in the editor; HTTP (local first; TLS with P6); the API key in the Keychain; settings |
@@ -241,7 +241,7 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | `ViewRef` | a split's view (a toolbar's `view`): its document, caret and selection, `presenting`; `select()`, `edit(edits, selection)` (one undo step), `focus()` | `EditorView` (`PluginView`) |
 | `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, images (local files, under the line's text or in its place), a heading's level, a line's block (code, rule, table row, centered, collapsed: no room unless the caret is on it); the caret's lines shown as typed. `linesChanged(first, last)` (SDK 1.4): only those lines counted and laid out again; `changed()`: all of them | `EditorView` (`LinePresenter`) |
 | `Files` | `read`, `write` (with the version read), `stat`, `list`, `watch`/`unwatch`, `create`, `rename`, `trash` — by URL, here or on a host; a file open in Kode is read as edited (unsaved) when asked so | `QFile`/`QSaveFile`, `remote::files`, `Fs`/`Watch` |
-| `Process` | ✅ SDK 1.5: `folder`, `program`, `arguments`, `environment` (this Mac's only), `start()`: on the folder's machine — here (file://, none: the home folder) the program found in `LanguageServers::searchPath()`, on a host (ssh://) on its login shell's PATH; stdout as bytes or lines (`readyRead()`, `readAll()`/`readLine()`, QML `text()`/`line()`), stderr's last 64 KB (a host's: its end, at exit), `write()`/`writeText()`, `closeWrite()`, `terminate()`, `started()`, `finished()` with `exitCode` and `error`; destroyed, it stops the program (TERM, KILL after 3 s) | `QProcess`, `RemoteProcess` (`src/plugins/PluginProcess`) |
+| `Process` | ✅ SDK 1.5: `folder`, `program`, `arguments`, `environment` (this Mac's only), `start()`: on the folder's machine — here (file://, none: the home folder) the program found in `LanguageServers::searchPath()` (started before the login shell's PATH is read, it waits for it: its input kept), on a host (ssh://) on its login shell's PATH; stdout as bytes or lines (`readyRead()`, `readAll()`/`readLine()`, QML `text()`/`line()`), stderr's last 64 KB (a host's: its end, at exit), `write()`/`writeText()`, `closeWrite()`, `terminate()`, `started()`, `finished()` with `exitCode` and `error`; destroyed, it stops the program (TERM, KILL after 3 s) | `QProcess`, `RemoteProcess` (`src/plugins/PluginProcess`) |
 | `JsonRpc` | ✅ SDK 1.5: a `Process`' stdio as JSON-RPC 2.0, `framing` by Content-Length (LSP) or by lines (ACP); `request()` answered by callback (C++: `std::expected`, a context), `notify()`, `notified()`, the other side's `requested()` answered by `respond()`/`respondError()`; those waiting fail when the program ends | the SDK's own framing |
 | `Http` | requests with headers and a body, the response streamed (bytes, lines, server-sent events), cancel; the system's proxies and certificates. ✅ SDK 1.3: `Http::send()`/`Http.request()`, `HttpReply` (status, headers, `readAll()`/`readLine()`, `abort()`); plain HTTP to local hosts only (macOS's App Transport Security) | NSURLSession (`sdk/src/Kode/Sdk/Http.mm`) |
 | `Secrets` | ✅ SDK 1.5: `Secrets::read/store/remove(plugin, key)`, QML `Plugin.secret(key)`/`Plugin.setSecret(key, value)`: the login Keychain, a generic password per plugin ("Kode plugin <id>") and key; a manifest's setting of type `secret` is kept there too (one an older Kode kept in QSettings moved on first read) | Security.framework (`sdk/src/Kode/Sdk/Secrets.mm`) |
@@ -508,6 +508,7 @@ files by status. `decorations`: each open document's lines against
 `statusItems`: the branch (a menu to switch), ahead/behind. `previews`: a
 document against HEAD in `DiffView`. Blame, stash and conflicts after.
 (`ROADMAP.md` keeps git out of the core; this is where it lives.)
+The full plan, blame first: `docs/GIT.md`.
 
 ### CMake
 
@@ -734,7 +735,8 @@ a POST's body and headers with an error status, a refused connection, an
 abort, a reply destroyed while running — against a local server). ✅
 `Process`, `JsonRpc`, `Secrets` (SDK 1.5; tests: a program's folder,
 environment, lines, stderr and exit code; stdin; a missing program; one
-stopped; on a stand-in host through the agent; JSON-RPC both framings
+stopped; on a stand-in host through the agent; one started before the
+login shell's PATH is read, waiting for it with its input kept; JSON-RPC both framings
 against `cat` — a request, an error, a notification, one failed when the
 program ends —, from QML; secrets stored, replaced, removed; a secret
 setting in the Keychain, an old one moved there).
@@ -743,12 +745,20 @@ setting in the Keychain, an old one moved there).
 
 `decorations` in `EditorView`, `fileDecorations` in `FileTree`,
 `diagnostics` by source in `TextDocument`, `Diff` and `DiffView`. The Git
-plugin (section 11).
+plugin (section 11), in the stages of `docs/GIT.md`.
 Tests: decorations moved by edits and drawn only in view; a plugin's
 diagnostics beside the server's and the linter's, each replacing its own;
 the tree's decorations by path.
 **Done when:** on a git project (here and on a host) the changes show in
 the sidebar, the gutter and the tree, and a commit can be made.
+**Status:** ✅ SDK 1.6's lines (`DocumentRef.setMarks()`, `setLabels()`
+with a tip component, `setBands()`, `labelColumn`; `LineMark`, `LineLabel`,
+`LabelRun`, `LineBand`): the editor's `Decorations` (tests: moved by
+edits, an edited line's label, the annotation on the caret's line only, the
+column widening the gutter; from a plugin through `PluginHost`). ✅ Git's
+G1 (`kode-git`: blame, its tip, the branch item). ⬜ The rest of G0
+(`FileDecorations`, `Diff.lines()`, prompts, editor actions), diagnostics by
+source, `DiffView`.
 
 ### P8 — Building; CMake
 
@@ -787,5 +797,3 @@ change is accepted, on a local folder and on a host's.
   not needed by any plugin above, which run processes there instead.
 - Plugins depending on others (Markdown's view for other plugins), or the
   SDK keeps growing what they share.
-- Konsoll and Metronom taking the same plugin system (`rask`) or Kode's
-  staying its own.

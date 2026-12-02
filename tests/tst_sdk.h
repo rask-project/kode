@@ -13,6 +13,7 @@ private slots:
     void followsTheOpenDocuments();
     void readsADocumentsText();
     void appliesEditsInOneUndoStep();
+    void decoratesADocumentsLines();
     void followsEditsOnceAPluginIsActive();
     void refusesEditsThatDoNotFit();
     void tellsTheActiveDocumentAndFolder();
@@ -24,6 +25,7 @@ private slots:
     void failsAndCancelsHttp();
     void runsAProcessHere();
     void writesToAProcess();
+    void waitsForTheShellsPath();
     void failsAndStopsAProcess();
     void talksJsonRpc_data();
     void talksJsonRpc();

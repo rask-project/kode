@@ -20,6 +20,7 @@ namespace kode
 {
 
 class OpenDocuments;
+class TextDocument;
 class Plugins;
 
 // What plugins reach of Kode (docs/PLUGINS.md, section 4): the SDK's host,
@@ -69,6 +70,17 @@ public:
     [[nodiscard]] qint64 lineStart(quint64 id, qint64 line) const override;
     bool applyEdits(quint64 id, const QList<sdk::Edit> &edits) override;
     bool save(quint64 id) override;
+    void setMarks(quint64 id, const QList<sdk::LineMark> &marks) override;
+    void setLabels(
+        quint64 id,
+        const QList<sdk::LineLabel> &labels,
+        const QList<sdk::LabelRun> &runs,
+        qint64 editedLabel,
+        QObject *tip
+    ) override;
+    void setBands(quint64 id, const QList<sdk::LineBand> &bands) override;
+    [[nodiscard]] bool labelColumn(quint64 id) const override;
+    void setLabelColumn(quint64 id, bool shown) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;
 
     void readFile(const QUrl &file, const QObject *context, BytesRead done) override;
@@ -94,6 +106,7 @@ private:
     void follow(Document *document, quint64 id);
     void followEdits(Document *document, quint64 id);
     [[nodiscard]] Document *document(quint64 id) const { return m_documents.value(id).data(); }
+    [[nodiscard]] TextDocument *textOf(quint64 id) const;
 
     QPointer<OpenDocuments> m_open;
     std::unique_ptr<Plugins> m_plugins;

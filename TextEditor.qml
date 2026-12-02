@@ -26,6 +26,17 @@ Flickable {
     // Gone before a native menu shows: it would stay above it.
     function hideTip() {
         diagnosticTip.hide();
+        labelTip.hide();
+    }
+
+    // The pointer over a plugin's label (git's blame): its tip.
+    function hoverLabel(position: point) {
+        const label = editorView.labelAt(position.x, position.y);
+        if (label.line === undefined) {
+            labelTip.leave();
+            return;
+        }
+        labelTip.enter(label.line, label.key, editorView.mapToGlobal(label.x, label.y + label.height));
     }
 
     function ensureVisible(rect) {
@@ -113,6 +124,7 @@ Flickable {
             event.accepted = false;
             // As Qt Creator's: typing (or a shortcut) takes the tip away.
             diagnosticTip.hide();
+            labelTip.hide();
             if (!completionModel.active)
                 return;
             switch (event.key) {
@@ -143,6 +155,21 @@ Flickable {
         }
 
         onCaretMoved: root.ensureVisible(editorView.cursorRectangle)
+        onLabelActivated: {
+            const label = editorView.labelAt(labelHover.point.position.x, labelHover.point.position.y);
+            if (label.line !== undefined)
+                labelTip.showNow(label.line, label.key, editorView.mapToGlobal(label.x, label.y + label.height));
+        }
+
+        HoverHandler {
+            id: labelHover
+
+            onPointChanged: root.hoverLabel(point.position)
+            onHoveredChanged: {
+                if (!hovered)
+                    labelTip.leave();
+            }
+        }
         onScrollRequested: contentY => root.contentY = Math.max(0, Math.min(contentY, root.contentHeight - root.height))
     }
 
@@ -185,6 +212,12 @@ Flickable {
                     diagnosticTip.leave();
             }
         }
+    }
+
+    LabelTip {
+        id: labelTip
+
+        view: editorView
     }
 
     DiagnosticTip {

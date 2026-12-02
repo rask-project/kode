@@ -34,6 +34,7 @@
 using namespace Qt::StringLiterals;
 using kode::sdk::DocumentRef;
 using kode::sdk::Edit;
+using kode::sdk::LineMark;
 using kode::sdk::Workspace;
 
 namespace
@@ -174,6 +175,57 @@ void TestSdk::appliesEditsInOneUndoStep()
 
     document->textDocument()->undo();
     QCOMPARE(ref->text(), u"one two three"_s);
+}
+
+void TestSdk::decoratesADocumentsLines()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    kode::Document *const document{documents.open(createFile(m_files, u"blamed.txt"_s, "a\nb\nc\nd"))};
+    DocumentRef *const ref{Workspace::shared()->document(document->fileUrl())};
+    const kode::TextDocument &text{*document->textDocument()};
+    const kode::Decorations &decorations{text.decorations()};
+    QSignalSpy changed{&text, &kode::TextDocument::decorationsChanged};
+
+    ref->setMarks(
+        {{.line = 1, .count = 2, .kind = LineMark::Changed}, {.line = 3, .count = 1, .kind = LineMark::RemovedAbove}}
+    );
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(decorations.mark(0), 0U);
+    QCOMPARE(decorations.mark(1), kode::Decorations::Changed);
+    QCOMPARE(decorations.mark(2), kode::Decorations::Changed);
+    QCOMPARE(decorations.mark(3), kode::Decorations::RemovedAbove);
+
+    // Runs of labels; a run naming no label is left out.
+    QObject tip;
+    ref->setLabels(
+        {{.key = u"c1"_s, .annotation = u"Ann • one"_s, .column = u"Ann"_s, .color = u"#ff0000"_s},
+         {.key = u"you"_s, .annotation = u"You • Uncommitted changes"_s, .column = {}, .color = {}}},
+        {{.line = 0, .count = 2, .label = 0}, {.line = 2, .count = 2, .label = 7}},
+        1,
+        &tip
+    );
+    QCOMPARE(decorations.label(1)->key, u"c1"_s);
+    QCOMPARE(decorations.label(1)->color, QColor{Qt::red});
+    QVERIFY(decorations.label(2) == nullptr);
+    QCOMPARE(decorations.tip(), &tip);
+
+    // The column, by the document's ref.
+    const QSignalSpy column{ref, &DocumentRef::labelColumnChanged};
+    QVERIFY(!ref->labelColumn());
+    ref->setLabelColumn(true);
+    QVERIFY(ref->labelColumn());
+    QVERIFY(decorations.columnShown());
+    QCOMPARE(column.count(), 1);
+
+    ref->setBands({{.line = 2, .count = 1, .color = u"#3300ff00"_s}});
+    QCOMPARE(decorations.bands().size(), 1);
+    QCOMPARE(decorations.bands().front().color.alpha(), 0x33);
+
+    // Each kind replaced as a whole.
+    ref->setMarks({});
+    QCOMPARE(decorations.mark(1), 0U);
+    QVERIFY(decorations.label(0) != nullptr);
 }
 
 void TestSdk::followsEditsOnceAPluginIsActive()
@@ -381,6 +433,26 @@ void TestSdk::writesToAProcess()
     QVERIFY(finished.wait());
     QCOMPARE(process.exitCode(), 0);
     QCOMPARE(process.readAll(), "one\ntwo"_ba);
+}
+
+void TestSdk::waitsForTheShellsPath()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    // Started as Kode opens, with the user's folders only: found once the shell's PATH is.
+    documents.languageServers()->setSearchFolders({m_files.path()});
+    QVERIFY(!documents.languageServers()->shellPathKnown());
+    kode::sdk::Process process;
+    process.setProgram(u"cat"_s);
+    QSignalSpy finished{&process, &kode::sdk::Process::finished};
+    process.start();
+    QVERIFY(process.isRunning());
+    process.write("before it starts");
+    process.closeWrite();
+    QVERIFY(finished.wait(10'000));
+    QCOMPARE(process.error(), QString{});
+    QCOMPARE(process.exitCode(), 0);
+    QCOMPARE(process.readAll(), "before it starts"_ba);
 }
 
 void TestSdk::failsAndStopsAProcess()

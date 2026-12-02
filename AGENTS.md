@@ -222,6 +222,10 @@ Guidance for AI agents working in this repository.
   (500 ms), in a window of its own that takes the pointer but not the focus:
   it stays while the pointer is on the problem or on it (300 ms to cross the
   gap), its text selectable, a Copy button.
+- `LabelTip.qml` — a plugin's tip over one of a document's labels (git's
+  blame), as `DiagnosticTip`: on hover (500 ms) or a click in the label
+  column, its content the view's `labelTip()` component made with the
+  label's `line` and `key`, gone when it hides.
 - `DocumentSwitcher.qml` — the Ctrl+Tab popup, as in Qt Creator: every open
   document, those the split showed first by recent use; Tab moves on while Control is held, releasing
   it shows the one selected, Escape cancels.
@@ -489,7 +493,10 @@ Guidance for AI agents working in this repository.
   by Kode through `Host::startProcess()`, a `ProcessRun`), `JsonRpc` (over a
   `Process`' stdio, Content-Length or lines), `Secrets` (the Keychain,
   `Secrets.mm`; `Plugin.secret()`), `Notification` (a message in the status
-  bars: the last active one, `Host::post()`/`withdraw()`) — SDK 1.5. Plugins see only these: nothing of the
+  bars: the last active one, `Host::post()`/`withdraw()`) — SDK 1.5;
+  `DocumentRef.setMarks()`/`setLabels()`/`setBands()`/`labelColumn`
+  (`LineMark`, `LineLabel`, `LabelRun`, `LineBand`: the editor's
+  `Decorations`; colors as strings, the SDK has no QtGui) — SDK 1.6. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -524,7 +531,8 @@ Guidance for AI agents working in this repository.
   an adapter per document; `settings`, the manifests' settings, for
   a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron),
   `PluginProcess` (a plugin's `Process`: a `QProcess` here, the program
-  found in `LanguageServers::searchPath()`; a `RemoteProcess` on an ssh://
+  found in `LanguageServers::searchPath()` — started before the login
+  shell's PATH is read, a `WaitingRun` keeps its input until then; a `RemoteProcess` on an ssh://
   folder's host), `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
   `LinePresenter`; `PluginSuggester`, its `Suggester` as the editor's
   `InlineSuggester`, its tickets told apart by a serial; `PluginView`, the
@@ -747,6 +755,16 @@ Guidance for AI agents working in this repository.
     Quick Fix's menu there; a key hides it). A diagnostic keeps its `source`,
     `code`, `link` and clangd's inline fixes (`TextDocument::Fix`, moved by
     edits; `codeActionsInline`).
+  - `Decorations` — a plugin's lines (SDK 1.6), the document's
+    (`TextDocument::decorations()`, `decorationsChanged()`; moved by
+    edits, cleared by new text): marks per line (added, changed, removed
+    above: the gutter's left edge), labels (a list and each line's index;
+    an edited line gets the `editedLabel`; the label column, shown on
+    request, widens the gutter: a color bar and the text on a run's first
+    row; the caret line's annotation after its text, one caret and no
+    selection), bands (a line range's background). `EditorView` draws them
+    for the rows in view only (`layoutLineDecorations()`); `labelAt()`,
+    `labelTip()` and `labelActivated()` for `LabelTip.qml`.
   - Indent guides (`showIndentGuides`, as Neovim's indent-blankline): a
     1 px line per indentation level of each row in view (a blank line takes
     its neighbours' lesser indentation), the one of the indented block at
@@ -856,7 +874,8 @@ Guidance for AI agents working in this repository.
   and `pages.yml` (the site).
 - `docs/` — `ROADMAP.md`, `FORMAT-AND-LINT.md` (formatting and linting:
   the plan, its stages marked as done), `PLUGINS.md` (plugins: the SDK,
-  what they access and contribute, packaging, the stages), `RELEASE.md` (releasing; the bundle; Developer
+  what they access and contribute, packaging, the stages), `GIT.md` (the
+  Git plugin: what editors do, blame first, the stages), `RELEASE.md` (releasing; the bundle; Developer
   ID), `releases/` (each release's notes), `editor-bench.md`, `SCREENSHOTS.md` (how each
   image in `docs/images/` is taken; retake them when the UI they show
   changes).

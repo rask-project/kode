@@ -86,6 +86,18 @@ public:
     // `edits` by position, apart: one undo step; false (nothing made) otherwise.
     virtual bool applyEdits(quint64 id, const QList<Edit> &edits) = 0;
     virtual bool save(quint64 id) = 0;
+    // A document's decorations (DocumentRef's, SDK 1.6).
+    virtual void setMarks(quint64 id, const QList<LineMark> &marks) = 0;
+    virtual void setLabels(
+        quint64 id,
+        const QList<LineLabel> &labels,
+        const QList<LabelRun> &runs,
+        qint64 editedLabel,
+        QObject *tip
+    ) = 0;
+    virtual void setBands(quint64 id, const QList<LineBand> &bands) = 0;
+    [[nodiscard]] virtual bool labelColumn(quint64 id) const = 0;
+    virtual void setLabelColumn(quint64 id, bool shown) = 0;
     // In the active window (a new one without); line and column 0-based, -1: the file only.
     virtual void open(const QUrl &file, qint32 line, qint32 column) = 0;
 

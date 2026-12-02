@@ -1292,3 +1292,152 @@ void TestEditorView::presentedLinesChangeAlone()
     QCOMPARE(editor.contentHeight(), plain);
     QVERIFY(heading > plain);
 }
+
+void TestEditorView::decorationsFollowEdits()
+{
+    kode::TextDocument document;
+    document.setText(QStringLiteral("a\nb\nc\nd\ne"));
+    kode::Decorations &decorations{document.decorations()};
+    decorations.setLabels(
+        {{.key = QStringLiteral("one"), .annotation = QStringLiteral("Ann • one"), .column = QStringLiteral("Ann")},
+         {.key = QStringLiteral("edited"), .annotation = QStringLiteral("You • Uncommitted changes")}},
+        {0, 0, 0, 0, 0},
+        1,
+        nullptr
+    );
+    decorations.setMarks({0U, quint8{kode::Decorations::Changed}, 0U, quint8{kode::Decorations::Added}, 0U});
+    decorations.setBands({{.first = 3, .count = 2, .color = QColor{Qt::yellow}}});
+
+    // A line typed after "b": b edited, x new, the rest one line down.
+    document.replace(3, 0, QStringLiteral("\nx"), false, {});
+    QCOMPARE(decorations.label(0)->key, QStringLiteral("one"));
+    QCOMPARE(decorations.label(1)->key, QStringLiteral("edited"));
+    QCOMPARE(decorations.label(2)->key, QStringLiteral("edited"));
+    QCOMPARE(decorations.label(3)->key, QStringLiteral("one"));
+    QCOMPARE(decorations.mark(1), kode::Decorations::Changed);
+    QCOMPARE(decorations.mark(2), 0U);
+    QCOMPARE(decorations.mark(4), kode::Decorations::Added);
+    QCOMPARE(decorations.bands().size(), 1);
+    QCOMPARE(decorations.bands().front().first, 4);
+    QCOMPARE(decorations.bands().front().count, 2);
+
+    // "c" and its line removed: d joins line 3, edited.
+    document.replace(document.buffer().lineStart(3), 2, {}, false, {});
+    QCOMPARE(document.text(), QStringLiteral("a\nb\nx\nd\ne"));
+    QCOMPARE(decorations.label(3)->key, QStringLiteral("edited"));
+    QCOMPARE(decorations.label(4)->key, QStringLiteral("one"));
+    QCOMPARE(decorations.bands().front().first, 3);
+    QCOMPARE(decorations.bands().front().count, 2);
+
+    // New text: nothing applies.
+    QSignalSpy changed{&document, &kode::TextDocument::decorationsChanged};
+    document.setText(QStringLiteral("other"));
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(decorations.label(0) == nullptr);
+    QCOMPARE(decorations.mark(0), 0U);
+    QVERIFY(decorations.bands().isEmpty());
+}
+
+namespace
+{
+
+// The label at a row of `line` of `editor`, scanned across the view; empty: none.
+QVariantMap labelOnLine(const kode::EditorView &editor, qreal y)
+{
+    for (qreal x{0.0}; x < editor.width(); x += 2.0) {
+        if (const QVariantMap label{editor.labelAt(x, y)}; !label.isEmpty()) {
+            return label;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+void TestEditorView::labelShowsAfterTheCaretsLineOnly()
+{
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({600.0, 300.0});
+    window.resize(600, 300);
+    window.show();
+    editor.setText(QStringLiteral("one\ntwo\nthree"));
+    kode::TextDocument &document{*editor.document()};
+    document.decorations().setLabels(
+        {{.key = QStringLiteral("c1"), .annotation = QStringLiteral("Ann, 2 days ago • First"), .column = {}}},
+        {0, 0, 0},
+        -1,
+        nullptr
+    );
+    emit document.decorationsChanged();
+    editor.setCursorPosition(document.buffer().lineStart(2));
+    QTRY_VERIFY(editor.cursorRectangle().isValid());
+    const qreal third{editor.cursorRectangle().center().y()};
+    editor.setCursorPosition(0);
+    QTRY_VERIFY(editor.cursorRectangle().center().y() < third);
+    const qreal first{editor.cursorRectangle().center().y()};
+
+    // After the caret's line, not the others.
+    QTRY_VERIFY(!labelOnLine(editor, first).isEmpty());
+    const QVariantMap label{labelOnLine(editor, first)};
+    QCOMPARE(label.value(QStringLiteral("line")).toInt(), 0);
+    QCOMPARE(label.value(QStringLiteral("key")).toString(), QStringLiteral("c1"));
+    QVERIFY(labelOnLine(editor, third).isEmpty());
+
+    // It follows the caret.
+    editor.setCursorPosition(document.buffer().lineStart(2));
+    QTRY_VERIFY(!labelOnLine(editor, third).isEmpty());
+    QVERIFY(labelOnLine(editor, first).isEmpty());
+
+    // Not with a selection.
+    editor.select(0, 5);
+    QTRY_VERIFY(labelOnLine(editor, third).isEmpty());
+    QVERIFY(labelOnLine(editor, first).isEmpty());
+}
+
+void TestEditorView::labelColumnWidensTheGutter()
+{
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({600.0, 300.0});
+    window.resize(600, 300);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    editor.setText(QStringLiteral("one\ntwo\nthree"));
+    const qreal plain{editor.gutterWidth()};
+    kode::TextDocument &document{*editor.document()};
+    document.decorations().setLabels(
+        {{.key = QStringLiteral("c1"), .annotation = {}, .column = QStringLiteral("Ann 2024-01-02")},
+         {.key = QStringLiteral("c2"), .annotation = {}, .column = QStringLiteral("Bob")}},
+        {0, 1, 1},
+        -1,
+        nullptr
+    );
+    document.decorations().setColumnShown(true);
+    QSignalSpy sized{&editor, &kode::EditorView::contentSizeChanged};
+    emit document.decorationsChanged();
+    QVERIFY(!sized.isEmpty());
+    QVERIFY(editor.gutterWidth() > plain + 14.0);
+
+    // A label in the column, by its row.
+    QTRY_VERIFY(editor.cursorRectangle().isValid());
+    const qreal first{editor.cursorRectangle().y()};
+    editor.setCursorPosition(document.buffer().lineStart(1));
+    QTRY_VERIFY(editor.cursorRectangle().y() > first);
+    QTRY_VERIFY(!editor.labelAt(4.0, editor.cursorRectangle().center().y()).isEmpty());
+    const QVariantMap label{editor.labelAt(4.0, editor.cursorRectangle().center().y())};
+    QCOMPARE(label.value(QStringLiteral("line")).toInt(), 1);
+    QCOMPARE(label.value(QStringLiteral("key")).toString(), QStringLiteral("c2"));
+    QSignalSpy activated{&editor, &kode::EditorView::labelActivated};
+    QTest::mouseClick(&window, Qt::LeftButton, {}, QPoint{4, qRound(editor.cursorRectangle().center().y())});
+    QTRY_COMPARE(activated.count(), 1);
+    QCOMPARE(activated.front().front().toInt(), 1);
+
+    // Hidden again.
+    document.decorations().setColumnShown(false);
+    emit document.decorationsChanged();
+    QCOMPARE(editor.gutterWidth(), plain);
+    QVERIFY(editor.labelAt(4.0, editor.cursorRectangle().center().y()).isEmpty());
+}

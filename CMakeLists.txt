@@ -104,6 +104,7 @@ qt_add_qml_module(kode
         PanelEdge.qml
         WindowStatusBar.qml
         DiagnosticTip.qml
+        LabelTip.qml
         DividerHandle.qml
         DocumentSwitcher.qml
         FindFile.qml
@@ -171,6 +172,8 @@ qt_add_qml_module(kode
         src/editor/Commenting.cpp
         src/editor/EditorView.h
         src/editor/EditorView.cpp
+        src/editor/Decorations.h
+        src/editor/Decorations.cpp
         src/editor/Folding.h
         src/editor/Folding.cpp
         src/editor/Indentation.h
@@ -271,7 +274,7 @@ target_compile_options(kode PRIVATE -fno-exceptions)
 
 # Flag padded class layouts in Debug (the member ordering rule in AGENTS.md),
 # on our sources only: Qt's generated code and rask's trip it.
-set_property(SOURCE main.cpp src/Document.cpp src/DocumentHistory.cpp src/FileIcons.cpp src/FileKinds.cpp src/FileOperations.cpp src/FileSearch.cpp src/FileTree.cpp src/Preferences.cpp src/Session.cpp src/Syntaxes.cpp src/OpenDocuments.cpp src/plugins/Manifest.cpp src/plugins/PluginArchive.cpp src/plugins/PluginIndex.cpp src/plugins/PluginProcess.cpp src/plugins/PluginHost.cpp src/plugins/Plugins.cpp src/plugins/PluginViews.cpp src/Splits.cpp src/TextCodec.cpp src/editor/TextBuffer.cpp src/editor/TextDocument.cpp src/editor/EditorView.cpp src/editor/Commenting.cpp src/editor/Folding.cpp src/editor/EditorAccessible.cpp
+set_property(SOURCE main.cpp src/Document.cpp src/DocumentHistory.cpp src/FileIcons.cpp src/FileKinds.cpp src/FileOperations.cpp src/FileSearch.cpp src/FileTree.cpp src/Preferences.cpp src/Session.cpp src/Syntaxes.cpp src/OpenDocuments.cpp src/plugins/Manifest.cpp src/plugins/PluginArchive.cpp src/plugins/PluginIndex.cpp src/plugins/PluginProcess.cpp src/plugins/PluginHost.cpp src/plugins/Plugins.cpp src/plugins/PluginViews.cpp src/Splits.cpp src/TextCodec.cpp src/editor/TextBuffer.cpp src/editor/TextDocument.cpp src/editor/EditorView.cpp src/editor/Commenting.cpp src/editor/Folding.cpp src/editor/Decorations.cpp src/editor/EditorAccessible.cpp
     src/editor/SyntaxHighlighter.cpp src/editor/Matching.cpp src/editor/Minimap.cpp src/editor/TextSearch.cpp src/lsp/Completion.cpp src/lsp/Fixes.cpp src/lsp/LanguageServer.cpp src/lsp/LanguageServers.cpp src/lsp/HostInstall.cpp src/lsp/Protocol.cpp src/lsp/SemanticTokens.cpp src/editor/Indentation.cpp src/editor/WrapIndex.cpp
     src/format/Formatter.cpp src/format/Formatters.cpp src/format/TextDiff.cpp src/lint/LintOutput.cpp src/lint/LintProject.cpp src/lint/Linters.cpp src/lint/LintersHost.cpp
     remote/protocol/Frame.cpp src/remote/Connection.cpp src/remote/Files.cpp src/remote/Host.cpp src/remote/Hosts.cpp src/remote/RemoteFolder.cpp src/remote/RemoteProcess.cpp src/remote/RemoteTree.cpp src/remote/Ssh.cpp src/remote/SshKey.cpp

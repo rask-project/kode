@@ -94,6 +94,8 @@ public:
     void setClangdThreads(qint32 threads);
     [[nodiscard]] QVariantList servers() const { return m_found; }
     [[nodiscard]] QStringList shellPath() const;
+    // The login shell's PATH has been read (shellPathRead()): read as Kode opens.
+    [[nodiscard]] bool shellPathKnown() const noexcept { return !m_shellPath.isEmpty(); }
     // Where servers (and formatters) are looked for, in order: searchFolders, then the shell's PATH.
     [[nodiscard]] QStringList searchPath() const;
     [[nodiscard]] QVariantList customServers() const { return m_customServers; }
@@ -158,6 +160,7 @@ public:
 
 signals:
     void settingsChanged();
+    void shellPathRead();
     void serversChanged();
     void hostServersChanged();
     // Each {file, line, column (-1, 0: no place), label}.

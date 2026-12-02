@@ -23,6 +23,7 @@
 #include <QMatrix4x4>
 #include <QMimeData>
 #include <QPromise>
+#include <QQmlComponent>
 #include <QQuickWindow>
 #include <QSGClipNode>
 #include <QSGFlatColorMaterial>
@@ -58,6 +59,10 @@ constexpr qreal topPadding{6.0};
 constexpr qreal caretWidth{2.0};
 // Lines laid out above and below the view, so short scrolls need no layout.
 constexpr qsizetype overscan{4};
+// The gutter's column of labels: a color bar, then the text, apart by a gap; a change's mark.
+constexpr qreal labelBar{3.0};
+constexpr qreal labelGap{6.0};
+constexpr qreal markWidth{3.0};
 // No wrapping: lines are laid out this wide.
 constexpr qreal noWrapWidth{1.0e7};
 // Highlighting: how long a layout may wait for it (shown plain past that),
@@ -125,6 +130,10 @@ class EditorNode : public QSGNode
 {
 public:
     QSGRectangleNode *currentLine{nullptr};
+    // The document's bands, across the view.
+    QSGTransformNode *lines{nullptr};
+    QSGGeometryNode *bands{nullptr};
+    QSGGeometryNode *gutterTints{nullptr};
     QSGClipNode *textClip{nullptr};
     QSGTransformNode *content{nullptr};
     QSGNode *marksLayer{nullptr};
@@ -146,6 +155,8 @@ public:
     QHash<quint64, Shown> rows;
     QHash<quint64, Shown> numbers;
     QHash<qsizetype, Shown> foldMarks;
+    QHash<quint64, Shown> labels;
+    QHash<quint64, Shown> annotation;
     QHash<qsizetype, Shown> placeholders;
     QList<QSGRectangleNode *> placeholderBacks;
     QSGNode *imagesLayer{nullptr};
@@ -351,6 +362,24 @@ std::unique_ptr<QSGGeometryNode> makeColoredNode()
     return node;
 }
 
+// Two triangles per rectangle, each in its color.
+template <typename Tints> void fillTints(QSGGeometryNode *node, const Tints &tints)
+{
+    QSGGeometry *const geometry{node->geometry()};
+    geometry->allocate(static_cast<int>(tints.size() * 6));
+    const std::span vertices{geometry->vertexDataAsColoredPoint2D(), static_cast<std::size_t>(tints.size() * 6)};
+    std::size_t vertex{0};
+    for (const auto &tint : tints) {
+        const QRectF &rect{tint.rect};
+        for (const QPointF corner :
+             {rect.topLeft(), rect.topRight(), rect.bottomRight(), rect.topLeft(), rect.bottomRight(), rect.bottomLeft()
+             }) {
+            vertices[vertex++] = coloredPoint(corner, tint.color);
+        }
+    }
+    node->markDirty(QSGNode::DirtyGeometry);
+}
+
 // Two triangles per rectangle.
 void setRectangles(QSGGeometryNode *node, const QList<QRectF> &rects, const QColor &color)
 {
@@ -496,6 +525,11 @@ void EditorView::attach(TextDocument *document)
     connect(document, &TextDocument::diagnosticsChanged, this, &QQuickItem::polish);
     // Rows whose tokens changed are laid out again; the rest stay.
     connect(document, &TextDocument::semanticTokensChanged, this, &QQuickItem::polish);
+    // The gutter's column may come or go.
+    connect(document, &TextDocument::decorationsChanged, this, [this] {
+        emit contentSizeChanged();
+        polish();
+    });
     // A document deleted under the view (its file closed): back to its own.
     if (document != m_ownDocument.get()) {
         connect(document, &QObject::destroyed, this, [this] { setDocument(nullptr); });
@@ -982,7 +1016,16 @@ void EditorView::setContentY(qreal contentY)
 qreal EditorView::gutterWidth() const
 {
     const auto digits{std::max(3, static_cast<qint32>(std::log10(static_cast<qreal>(buffer().lineCount()))) + 1)};
-    return (static_cast<qreal>(digits) * m_charWidth) + (2.0 * padding) + foldColumnWidth();
+    return (static_cast<qreal>(digits) * m_charWidth) + (2.0 * padding) + foldColumnWidth() + labelColumnWidth();
+}
+
+qreal EditorView::labelColumnWidth() const
+{
+    const Decorations &decorations{m_document->decorations()};
+    if (!decorations.columnShown()) {
+        return 0.0;
+    }
+    return labelGap + labelBar + labelGap + (static_cast<qreal>(decorations.columnLength()) * m_charWidth);
 }
 
 qreal EditorView::foldColumnWidth() const
@@ -3826,6 +3869,7 @@ void EditorView::updatePolish()
     layoutLink();
     layoutMarks();
     layoutFoldMarks();
+    layoutLineDecorations();
     if (m_widestLine > widestBefore || totalRows() != rowsBefore) {
         emit contentSizeChanged();
     }
@@ -3854,6 +3898,14 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         auto caret{std::unique_ptr<QSGRectangleNode>{window->createRectangleNode()}};
         auto caretLayer{std::make_unique<QSGNode>()};
         auto gutter{std::make_unique<QSGTransformNode>()};
+        auto lines{std::make_unique<QSGTransformNode>()};
+        auto bands{makeColoredNode()};
+        auto gutterTints{makeColoredNode()};
+        created->lines = lines.get();
+        created->bands = bands.get();
+        created->gutterTints = gutterTints.get();
+        lines->appendChildNode(bands.release());
+        gutter->appendChildNode(gutterTints.release());
         created->currentLine = currentLine.get();
         created->textClip = clip.get();
         created->content = content.get();
@@ -3887,11 +3939,12 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         content->appendChildNode(caret.release());
         clip->appendChildNode(content.release());
         created->appendChildNode(currentLine.release());
+        created->appendChildNode(lines.release());
         created->appendChildNode(clip.release());
         created->appendChildNode(gutter.release());
         node = created.release();
         // A new window (the view moved to another one) starts without nodes.
-        m_flags |= InvisiblesChanged | GuidesChanged | DiagnosticsChanged | ShapesChanged;
+        m_flags |= InvisiblesChanged | GuidesChanged | DiagnosticsChanged | ShapesChanged | TintsChanged;
     }
 
     // Scrolling moves the two transforms; the nodes inside move only when
@@ -3901,6 +3954,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
     setClipRect(node->textClip, {gutter, 0.0, std::max(0.0, width() - gutter), height()});
     setTranslation(node->content, {textLeft() - m_contentX, baseY});
     setTranslation(node->gutter, {0.0, baseY});
+    setTranslation(node->lines, {0.0, baseY});
 
     const QColor text{textColor()};
     QHash<quint64, Shown> rows;
@@ -3961,7 +4015,13 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
     removeText(node->gutter, node->numbers);
     node->numbers = std::move(numbers);
     placeFoldMarks(window, node);
+    placeLabels(window, node);
 
+    if ((m_flags & TintsChanged) != 0U) {
+        fillTints(node->gutterTints, m_gutterTints);
+        fillTints(node->bands, m_bandTints);
+        m_flags &= ~TintsChanged;
+    }
     if ((m_flags & InvisiblesChanged) != 0U) {
         setRectangles(node->invisibles, m_invisibleRects, lineNumberColor());
         m_flags &= ~InvisiblesChanged;
@@ -4224,6 +4284,162 @@ void EditorView::placeFoldMarks(QQuickWindow *window, EditorNode *node)
     removeText(node->textLayer, node->placeholders);
     node->placeholders = std::move(placeholders);
     syncRectangles(window, node->marksLayer, node->placeholderBacks, backgrounds, wordColor());
+}
+
+EditorView::LabelText EditorView::takeLabelText(std::vector<LabelText> &previous, qsizetype line, const QString &text)
+{
+    const auto found{std::ranges::find_if(previous, [line, &text](const LabelText &label) {
+        return label.line == line && label.text == text && label.layout != nullptr;
+    })};
+    if (found != previous.end()) {
+        return std::move(*found);
+    }
+    return {.text = text, .layout = layoutText(text, -1), .at = {}, .id = m_nextRowId++, .line = line};
+}
+
+void EditorView::layoutLineDecorations()
+{
+    // The document's marks and label bars in the gutter, its bands across
+    // the view and its labels' text, on the rows laid out.
+    const Decorations &decorations{m_document->decorations()};
+    QList<Shape> gutterTints;
+    QList<Shape> bandTints;
+    std::vector<LabelText> previous{std::move(m_labelTexts)};
+    m_labelTexts.clear();
+    previous.push_back(std::move(m_annotation));
+    m_annotation = {};
+    const qreal markLeft{gutterWidth() - (padding / 2.0) + (((padding / 2.0) - markWidth) / 2.0)};
+    const bool column{decorations.columnShown()};
+    const qsizetype cursorLine{buffer().lineAt(m_cursor)};
+    const Decorations::Label *above{nullptr};
+    for (const Row &row : m_rows) {
+        if (row.rows == 0) {
+            continue;
+        }
+        const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
+        appendMarkTints(row, decorations.mark(row.line), markLeft, gutterTints);
+        for (const Decorations::Band &band : decorations.bands() | std::views::filter([&row](const auto &band) {
+                                                 return row.line >= band.first && row.line < band.first + band.count;
+                                             })) {
+            bandTints.append({.rect = {0.0, row.top, width(), height}, .color = band.color.rgba()});
+        }
+        const Decorations::Label *const label{decorations.label(row.line)};
+        if (column && label != nullptr) {
+            gutterTints.append({.rect = {labelGap, row.top, labelBar, height}, .color = label->color.rgba()});
+            // A run's text on its first line in view.
+            if (label != above || &row == &m_rows.front()) {
+                LabelText text{takeLabelText(previous, row.line, label->column)};
+                text.at = {labelGap + labelBar + labelGap, row.top};
+                m_labelTexts.push_back(std::move(text));
+            }
+        }
+        above = label;
+        if (row.line == cursorLine && label != nullptr) {
+            layoutAnnotation(row, *label, previous);
+        }
+    }
+    if (gutterTints != m_gutterTints || bandTints != m_bandTints) {
+        m_gutterTints = std::move(gutterTints);
+        m_bandTints = std::move(bandTints);
+        m_flags |= TintsChanged;
+    }
+}
+
+void EditorView::appendMarkTints(const Row &row, quint32 mark, qreal left, QList<Shape> &tints) const
+{
+    const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
+    if ((mark & (Decorations::Added | Decorations::Changed)) != 0U) {
+        const QRgb color{(mark & Decorations::Added) != 0U ? m_colors.added : m_colors.changed};
+        tints.append({.rect = {left, row.top, markWidth, height}, .color = color});
+    }
+    if ((mark & Decorations::RemovedAbove) != 0U) {
+        tints.append(
+            {.rect = {left - markWidth, row.top - (markWidth / 2.0), markWidth * 3.0, markWidth},
+             .color = m_colors.error}
+        );
+    }
+}
+
+void EditorView::layoutAnnotation(const Row &row, const Decorations::Label &label, std::vector<LabelText> &previous)
+{
+    // After the caret's line, unless something else is there or the caret is not a plain one.
+    if (label.annotation.isEmpty() || hasSelection() || !m_others.isEmpty() || !m_preedit.isEmpty() || row.ghost >= 0 ||
+        m_folds.foldedUnder(row.line)) {
+        return;
+    }
+    LabelText annotation{takeLabelText(previous, row.line, label.annotation)};
+    const QTextLine last{row.layout->lineAt(row.layout->lineCount() - 1)};
+    annotation.at = {last.naturalTextWidth() + (4.0 * m_charWidth), row.top + visualTop(last)};
+    m_annotation = std::move(annotation);
+}
+
+void EditorView::placeLabels(QQuickWindow *window, EditorNode *node)
+{
+    const QColor color{lineNumberColor()};
+    QHash<quint64, Shown> labels;
+    for (const LabelText &label : m_labelTexts) {
+        placeText(window, node->gutter, node->labels, labels, label.id, label.layout.get(), color, label.at);
+    }
+    removeText(node->gutter, node->labels);
+    node->labels = std::move(labels);
+    QHash<quint64, Shown> annotation;
+    if (m_annotation.layout != nullptr) {
+        placeText(
+            window,
+            node->textLayer,
+            node->annotation,
+            annotation,
+            m_annotation.id,
+            m_annotation.layout.get(),
+            color,
+            m_annotation.at
+        );
+    }
+    removeText(node->textLayer, node->annotation);
+    node->annotation = std::move(annotation);
+}
+
+QVariantMap EditorView::labelAt(qreal x, qreal y) const
+{
+    const Decorations &decorations{m_document->decorations()};
+    const auto area{[&decorations](qsizetype line, const QRectF &rect) {
+        const Decorations::Label *const label{decorations.label(line)};
+        return QVariantMap{
+            {QStringLiteral("line"), line},
+            {QStringLiteral("key"), label != nullptr ? label->key : QString{}},
+            {QStringLiteral("x"), rect.x()},
+            {QStringLiteral("y"), rect.y()},
+            {QStringLiteral("width"), rect.width()},
+            {QStringLiteral("height"), rect.height()},
+        };
+    }};
+    if (m_annotation.layout != nullptr) {
+        const QRectF rect{
+            textLeft() - m_contentX + m_annotation.at.x(),
+            m_baseTop - m_contentY + m_annotation.at.y(),
+            m_annotation.layout->lineAt(0).naturalTextWidth(),
+            m_lineHeight
+        };
+        if (rect.contains(x, y)) {
+            return area(m_annotation.line, rect);
+        }
+    }
+    if (x < 0.0 || x >= labelColumnWidth()) {
+        return {};
+    }
+    for (const Row &row : m_rows) {
+        const qreal top{m_baseTop - m_contentY + row.top};
+        const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
+        if (y >= top && y < top + height && decorations.label(row.line) != nullptr) {
+            return area(row.line, {0.0, top, labelColumnWidth(), height});
+        }
+    }
+    return {};
+}
+
+QQmlComponent *EditorView::labelTip() const
+{
+    return qobject_cast<QQmlComponent *>(m_document->decorations().tip());
 }
 
 // --- input -------------------------------------------------------------------
@@ -4505,6 +4721,13 @@ void EditorView::mousePressEvent(QMouseEvent *event)
     forceActiveFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::RightButton) {
         pressForContextMenu(event->position());
+        event->accept();
+        return;
+    }
+    if (event->position().x() < labelColumnWidth()) {
+        if (const QVariantMap label{labelAt(event->position().x(), event->position().y())}; !label.isEmpty()) {
+            emit labelActivated(label.value(QStringLiteral("line")).toInt());
+        }
         event->accept();
         return;
     }

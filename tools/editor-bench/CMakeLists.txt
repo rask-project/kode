@@ -33,6 +33,8 @@ qt_add_qml_module(kode_editor_bench
         ../../src/editor/TextSearch.cpp
         ../../src/editor/SyntaxHighlighter.h
         ../../src/editor/SyntaxHighlighter.cpp
+        ../../src/editor/Decorations.h
+        ../../src/editor/Decorations.cpp
         ../../src/editor/TextDocument.h
         ../../src/editor/TextDocument.cpp
 )
@@ -70,6 +72,8 @@ qt_add_executable(kode_work_bench
     ../../src/editor/SyntaxHighlighter.cpp
     ../../src/editor/TextBuffer.h
     ../../src/editor/TextBuffer.cpp
+    ../../src/editor/Decorations.h
+    ../../src/editor/Decorations.cpp
     ../../src/editor/TextDocument.h
     ../../src/editor/TextDocument.cpp
     ../../remote/protocol/Frame.cpp

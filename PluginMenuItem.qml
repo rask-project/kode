@@ -11,12 +11,15 @@ MenuItem {
     // Once in its menu: Qt syncs a native item added after the menu was
     // built only when its action changes (as Open Recent's).
     function added() {
+        // The shortcut first: Qt syncs the native item on the text's change, not on the shortcut's.
+        item.action.shortcut = Qt.binding(() => item.model.shortcut);
         item.action.text = Qt.binding(() => item.model.title);
         item.action.icon.name = Qt.binding(() => item.model.icon);
-        item.action.shortcut = Qt.binding(() => item.model.shortcut);
     }
 
     action: Action {
+        // Not one of Kode's shortcuts: Plugins.reserveShortcuts() passes it by.
+        objectName: "kode.pluginCommand"
         onTriggered: Plugins.run(item.model.command)
     }
 }

@@ -1,0 +1,88 @@
+#include "Decorations.h"
+
+#include <algorithm>
+
+namespace kode
+{
+
+namespace
+{
+
+// Lines line..line + removed of `list` became line..line + inserted, those inserted `value`.
+template <typename T> void replaceLines(QList<T> &list, qsizetype line, qsizetype removed, qsizetype inserted, T value)
+{
+    if (line + 1 > list.size()) {
+        return;
+    }
+    list.remove(line + 1, std::min(removed, list.size() - line - 1));
+    list.insert(line + 1, inserted, value);
+}
+
+} // namespace
+
+void Decorations::setMarks(QList<quint8> marks)
+{
+    m_marks = std::move(marks);
+}
+
+void Decorations::setLabels(QList<Label> labels, QList<qint32> lineLabels, qint32 editedLabel, QObject *tip)
+{
+    const auto longest{std::ranges::max_element(labels, {}, [](const Label &label) { return label.column.size(); })};
+    m_columnLength = longest == labels.end() ? 0 : longest->column.size();
+    m_labels = std::move(labels);
+    m_lineLabels = std::move(lineLabels);
+    m_editedLabel = editedLabel;
+    m_tip = tip;
+}
+
+void Decorations::setBands(QList<Band> bands)
+{
+    m_bands = std::move(bands);
+}
+
+void Decorations::clear()
+{
+    m_labels.clear();
+    m_lineLabels.clear();
+    m_bands.clear();
+    m_marks.clear();
+    m_columnLength = 0;
+}
+
+void Decorations::linesReplaced(qsizetype line, qsizetype removedLines, qsizetype insertedLines)
+{
+    replaceLines<quint8>(m_marks, line, removedLines, insertedLines, 0U);
+    if (line < m_lineLabels.size()) {
+        m_lineLabels[line] = m_editedLabel;
+        replaceLines<qint32>(m_lineLabels, line, removedLines, insertedLines, m_editedLabel);
+    }
+    const qsizetype delta{insertedLines - removedLines};
+    const auto moved{[line, removedLines, insertedLines, delta](qsizetype at) {
+        if (at <= line) {
+            return at;
+        }
+        return at > line + removedLines ? at + delta : line + insertedLines;
+    }};
+    for (Band &band : m_bands) {
+        const qsizetype first{moved(band.first)};
+        band.count = std::max<qsizetype>(0, moved(band.first + band.count - 1) - first + 1);
+        band.first = first;
+    }
+    m_bands.removeIf([](const Band &band) { return band.count == 0; });
+}
+
+quint32 Decorations::mark(qsizetype line) const noexcept
+{
+    return line >= 0 && line < m_marks.size() ? m_marks.at(line) : 0U;
+}
+
+const Decorations::Label *Decorations::label(qsizetype line) const noexcept
+{
+    if (line < 0 || line >= m_lineLabels.size()) {
+        return nullptr;
+    }
+    const qint32 index{m_lineLabels.at(line)};
+    return index >= 0 && index < m_labels.size() ? &m_labels.at(index) : nullptr;
+}
+
+} // namespace kode

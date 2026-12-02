@@ -150,6 +150,40 @@ bool DocumentRef::save()
     return d->host->save(d->id);
 }
 
+void DocumentRef::setMarks(const QList<LineMark> &marks)
+{
+    d->host->setMarks(d->id, marks);
+}
+
+void DocumentRef::setLabels(
+    const QList<LineLabel> &labels,
+    const QList<LabelRun> &runs,
+    qint64 editedLabel,
+    QObject *tip
+)
+{
+    d->host->setLabels(d->id, labels, runs, editedLabel, tip);
+}
+
+void DocumentRef::setBands(const QList<LineBand> &bands)
+{
+    d->host->setBands(d->id, bands);
+}
+
+bool DocumentRef::labelColumn() const
+{
+    return d->host->labelColumn(d->id);
+}
+
+void DocumentRef::setLabelColumn(bool shown)
+{
+    if (shown == labelColumn()) {
+        return;
+    }
+    d->host->setLabelColumn(d->id, shown);
+    emit labelColumnChanged();
+}
+
 void DocumentRef::noteEdited()
 {
     ++d->version;

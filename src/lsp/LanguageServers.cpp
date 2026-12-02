@@ -646,6 +646,7 @@ void LanguageServers::readShellPath()
     folders.removeAll(QString{});
     m_shellPath = folders.join(u':');
     restart();
+    emit shellPathRead();
 }
 
 QStringList LanguageServers::searchPath() const

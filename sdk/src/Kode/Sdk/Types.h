@@ -27,4 +27,43 @@ struct FileEntry {
     quint64 flags{0};
 };
 
+// SDK 1.6: what a plugin shows on a document's lines (git's changes and
+// blame), each kind set as a whole and moved by edits until set again.
+
+// Lines line..line + count - 1 changed against a base (git's index).
+struct LineMark {
+    static constexpr quint64 Added{1U};
+    static constexpr quint64 Changed{2U};
+    // Lines were removed just above `line` (count ignored).
+    static constexpr quint64 RemovedAbove{4U};
+
+    qint64 line{0};
+    qint64 count{1};
+    quint64 kind{Changed};
+};
+
+// What lines share (a commit): the text shown after the caret's line, the
+// gutter column's text and color bar ("#rrggbb", "#aarrggbb"; empty:
+// none), and the plugin's key for it.
+struct LineLabel {
+    QString key;
+    QString annotation;
+    QString column;
+    QString color;
+};
+
+// Lines line..line + count - 1 show `labels[label]`.
+struct LabelRun {
+    qint64 line{0};
+    qint64 count{1};
+    qint64 label{0};
+};
+
+// Lines line..line + count - 1 tinted ("#aarrggbb").
+struct LineBand {
+    qint64 line{0};
+    qint64 count{1};
+    QString color;
+};
+
 } // namespace kode::sdk

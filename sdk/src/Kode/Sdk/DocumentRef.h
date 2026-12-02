@@ -38,6 +38,8 @@ class KODE_SDK_EXPORT DocumentRef : public QObject
     Q_PROPERTY(qint64 version READ version NOTIFY changed)
     Q_PROPERTY(qint64 length READ length NOTIFY changed)
     Q_PROPERTY(qint64 lineCount READ lineCount NOTIFY changed)
+    // Its labels in a column of the gutter, besides after the caret's line (SDK 1.6).
+    Q_PROPERTY(bool labelColumn READ labelColumn WRITE setLabelColumn NOTIFY labelColumnChanged)
 public:
     DocumentRef(Host &host, quint64 id, QObject *parent);
     ~DocumentRef() override;
@@ -72,6 +74,16 @@ public:
     Q_INVOKABLE bool applyEdits(const QVariantList &edits, qint64 version);
     Q_INVOKABLE bool save();
 
+    // SDK 1.6: its lines' marks, labels and bands, each replacing the last
+    // (empty: none) and moved by edits until then. An edited line gets
+    // `labels[editedLabel]` (-1: none); `tip` (a Component, made with
+    // `line` and `key`) shows over a label.
+    void setMarks(const QList<LineMark> &marks);
+    void setLabels(const QList<LineLabel> &labels, const QList<LabelRun> &runs, qint64 editedLabel, QObject *tip);
+    void setBands(const QList<LineBand> &bands);
+    [[nodiscard]] bool labelColumn() const;
+    void setLabelColumn(bool shown);
+
     // The Workspace's, from the host.
     void noteEdited();
     void noteStateChanged();
@@ -81,6 +93,7 @@ signals:
     void stateChanged();
     void saved();
     void closed();
+    void labelColumnChanged();
 
 private:
     std::unique_ptr<DocumentRefPrivate> d;

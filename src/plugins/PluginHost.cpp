@@ -21,6 +21,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 namespace kode
@@ -344,6 +345,104 @@ bool PluginHost::save(quint64 id)
     return document != nullptr && !document->fileUrl().isEmpty() && document->save();
 }
 
+TextDocument *PluginHost::textOf(quint64 id) const
+{
+    Document *const document{this->document(id)};
+    return document != nullptr ? document->textDocument() : nullptr;
+}
+
+void PluginHost::setMarks(quint64 id, const QList<sdk::LineMark> &marks)
+{
+    TextDocument *const text{textOf(id)};
+    if (text == nullptr) {
+        return;
+    }
+    QList<quint8> lines;
+    for (const sdk::LineMark &mark : marks) {
+        const qint64 count{(mark.kind & sdk::LineMark::RemovedAbove) != 0U ? 1 : mark.count};
+        if (mark.line < 0 || count <= 0) {
+            continue;
+        }
+        if (lines.size() < mark.line + count) {
+            lines.resize(mark.line + count, 0U);
+        }
+        for (quint8 &line : std::span{lines}.subspan(mark.line, count)) {
+            line |= static_cast<quint8>(mark.kind);
+        }
+    }
+    text->decorations().setMarks(std::move(lines));
+    emit text->decorationsChanged();
+}
+
+void PluginHost::setLabels(
+    quint64 id,
+    const QList<sdk::LineLabel> &labels,
+    const QList<sdk::LabelRun> &runs,
+    qint64 editedLabel,
+    QObject *tip
+)
+{
+    TextDocument *const text{textOf(id)};
+    if (text == nullptr) {
+        return;
+    }
+    QList<Decorations::Label> made;
+    made.reserve(labels.size());
+    std::ranges::transform(labels, std::back_inserter(made), [](const sdk::LineLabel &label) {
+        return Decorations::Label{
+            .key = label.key,
+            .annotation = label.annotation,
+            .column = label.column,
+            .color = QColor::fromString(label.color)
+        };
+    });
+    QList<qint32> lines;
+    for (const sdk::LabelRun &run : runs) {
+        if (run.line < 0 || run.count <= 0 || run.label < 0 || run.label >= labels.size()) {
+            continue;
+        }
+        if (lines.size() < run.line + run.count) {
+            lines.resize(run.line + run.count, -1);
+        }
+        std::ranges::fill(std::span{lines}.subspan(run.line, run.count), static_cast<qint32>(run.label));
+    }
+    const bool edited{editedLabel >= 0 && editedLabel < labels.size()};
+    text->decorations()
+        .setLabels(std::move(made), std::move(lines), edited ? static_cast<qint32>(editedLabel) : -1, tip);
+    emit text->decorationsChanged();
+}
+
+void PluginHost::setBands(quint64 id, const QList<sdk::LineBand> &bands)
+{
+    TextDocument *const text{textOf(id)};
+    if (text == nullptr) {
+        return;
+    }
+    QList<Decorations::Band> made;
+    made.reserve(bands.size());
+    std::ranges::transform(bands, std::back_inserter(made), [](const sdk::LineBand &band) {
+        return Decorations::Band{.first = band.line, .count = band.count, .color = QColor::fromString(band.color)};
+    });
+    text->decorations().setBands(std::move(made));
+    emit text->decorationsChanged();
+}
+
+bool PluginHost::labelColumn(quint64 id) const
+{
+    const TextDocument *const text{textOf(id)};
+    return text != nullptr && text->decorations().columnWanted();
+}
+
+void PluginHost::setLabelColumn(quint64 id, bool shown)
+{
+    TextDocument *const text{textOf(id)};
+    if (text == nullptr) {
+        return;
+    }
+    text->decorations().setColumnShown(shown);
+    emit text->decorationsChanged();
+}
+
 void PluginHost::open(const QUrl &file, qint32 line, qint32 column)
 {
     emit openRequested(file, line, column);
@@ -489,8 +588,10 @@ void PluginHost::registerCommand(sdk::Command &command)
 
 std::unique_ptr<sdk::ProcessRun> PluginHost::startProcess(sdk::Process &process)
 {
-    const QStringList searchPath{m_open != nullptr ? m_open->languageServers()->searchPath() : QStringList{}};
-    return startPluginProcess(process, searchPath);
+    if (m_open == nullptr) {
+        return startPluginProcess(process, QStringList{});
+    }
+    return startPluginProcess(process, *m_open->languageServers());
 }
 
 } // namespace kode

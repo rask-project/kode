@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Decorations.h"
 #include "TextBuffer.h"
 
 #include <QList>
@@ -152,6 +153,9 @@ public:
     [[nodiscard]] QString languageServerActivity() const { return m_languageServerActivity; }
     [[nodiscard]] bool languageServerFormats() const noexcept { return (m_flags & ServerFormats) != 0U; }
     void setLanguageServer(const QString &name, const QString &activity, bool formats = false);
+    // A plugin's marks, labels and bands; whoever changes them emits decorationsChanged().
+    [[nodiscard]] const Decorations &decorations() const noexcept { return m_decorations; }
+    [[nodiscard]] Decorations &decorations() noexcept { return m_decorations; }
     [[nodiscard]] Place place() const noexcept { return m_place; }
     void setPlace(const Place &place) noexcept { m_place = place; }
 
@@ -208,6 +212,8 @@ signals:
     // New diagnostics (not those an edit moved).
     void diagnosticsChanged();
     void semanticTokensChanged();
+    // Set anew (not moved by an edit).
+    void decorationsChanged();
     void languageServerChanged();
 
 private:
@@ -249,6 +255,7 @@ private:
     QList<Diagnostic> m_served;
     QList<Diagnostic> m_linted;
     QList<QList<SemanticToken>> m_semantic;
+    Decorations m_decorations;
     QString m_theme;
     QString m_languageServer;
     QString m_languageServerActivity;

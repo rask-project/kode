@@ -259,6 +259,10 @@ void TextDocument::setBuffer(TextBuffer buffer, bool keepPlace)
         m_semantic.clear();
         emit semanticTokensChanged();
     }
+    if (m_decorations.hasMarks() || m_decorations.hasLabels() || m_decorations.hasBands()) {
+        m_decorations.clear();
+        emit decorationsChanged();
+    }
     m_undo.clear();
     m_undoIndex = 0;
     m_cleanIndex = 0;
@@ -442,6 +446,7 @@ void TextDocument::apply(qsizetype position, const QString &from, const QString 
     m_highlighter->linesReplaced(line, newlines(from), newlines(to));
     noteEdited(line, newlines(from), newlines(to));
     moveSemanticTokens(line, position - m_buffer.lineStart(line), from, to);
+    m_decorations.linesReplaced(line, newlines(from), newlines(to));
     // A diagnostic's ends move with the text after them; inside the edit, to its end.
     const qsizetype removed{from.size()};
     const qsizetype inserted{to.size()};

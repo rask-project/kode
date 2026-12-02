@@ -785,6 +785,10 @@ void TestPlugins::givesWayToKodesShortcuts()
     kodes.setShortcut(QKeySequence{u"Ctrl+Alt+Shift+H"_s});
     QObject standard{&window};
     standard.setProperty("shortcut", static_cast<qint32>(QKeySequence::Copy));
+    // A plugin's own item, in the window before it reserves: not Kode's.
+    QAction plugins{&window};
+    plugins.setObjectName(u"kode.pluginCommand"_s);
+    plugins.setShortcut(QKeySequence{u"Ctrl+Alt+Shift+J"_s});
     kode.plugins().reserveShortcuts(&window);
 
     const kode::PluginCommands *const tools{kode.plugins().commandsIn(u"Tools"_s)};
