@@ -104,6 +104,8 @@ class Plugins : public QAbstractListModel
     // {key: "plugin/Component", title, icon, at} — pages from the manifests, items of the active plugins only.
     Q_PROPERTY(QVariantList panelPages READ panelPages NOTIFY panelPagesChanged)
     Q_PROPERTY(QVariantList sidebarPages READ sidebarPages NOTIFY sidebarPagesChanged)
+    // Bumped as a place's badge changes: badge() again.
+    Q_PROPERTY(qint64 badgeRevision READ badgeRevision NOTIFY badgesChanged)
     Q_PROPERTY(QVariantList statusItems READ statusItems NOTIFY statusItemsChanged)
     // The index's plugins not installed, for this Kode: each {pluginId, name, version, description, symbol,
     // repository}.
@@ -161,6 +163,10 @@ public:
     [[nodiscard]] QVariantList available() const;
     [[nodiscard]] QVariantList panelPages() const { return m_panelPages; }
     [[nodiscard]] QVariantList sidebarPages() const { return m_sidebarPages; }
+    [[nodiscard]] qint64 badgeRevision() const noexcept { return m_badgeRevision; }
+    // A place's badge ("plugin/Component") on `folder`'s windows; empty: none.
+    Q_INVOKABLE [[nodiscard]] QString badge(const QString &place, const QUrl &folder) const;
+    void setBadge(const QString &place, const QUrl &folder, const QString &text);
     [[nodiscard]] QVariantList statusItems() const { return m_statusItems; }
     [[nodiscard]] bool readingIndex() const noexcept { return m_indexReply != nullptr || m_signatureReply != nullptr; }
     [[nodiscard]] QString indexError() const { return m_indexError; }
@@ -231,6 +237,7 @@ signals:
     // Each only when it changed: making a page activates its plugin, which must not change the pages.
     void panelPagesChanged();
     void sidebarPagesChanged();
+    void badgesChanged();
     void statusItemsChanged();
     void viewersChanged();
     // `name` installed; `restart`: it replaced one loaded (or being made), which stays until Kode opens again.
@@ -278,6 +285,8 @@ private:
     [[nodiscard]] const plugins::Listed *listed(const QString &id) const;
     // The usable plugins' places of `list`; `active`: only those of active plugins.
     [[nodiscard]] QVariantList places(QList<plugins::Place> plugins::Manifest::*list, bool active) const;
+    // `shortcut` portable, empty when Kode has it.
+    [[nodiscard]] QString reservedOr(const QString &shortcut) const;
     void updatePlaces();
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;
@@ -305,6 +314,9 @@ private:
     QList<plugins::Listed> m_index;
     QVariantList m_panelPages;
     QVariantList m_sidebarPages;
+    // Each place's badges by folder (a plugin's count).
+    QHash<QString, QHash<QUrl, QString>> m_badges;
+    qint64 m_badgeRevision{0};
     QVariantList m_statusItems;
     QUrl m_indexUrl;
     QByteArray m_indexKey;

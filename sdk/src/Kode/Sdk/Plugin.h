@@ -50,6 +50,9 @@ public:
     Q_INVOKABLE [[nodiscard]] QString secret(const QString &key) const;
     // Stored (an empty value removes it); false: the Keychain refused it.
     Q_INVOKABLE bool setSecret(const QString &key, const QString &value);
+    // SDK 1.6: a short text on one of its pages' buttons (`page`: the
+    // component's name; a count) for the windows on `folder`; empty: none.
+    Q_INVOKABLE void setBadge(const QString &page, const QUrl &folder, const QString &text);
 
 signals:
     void settingChanged(const QString &key);

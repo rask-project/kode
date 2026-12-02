@@ -65,6 +65,8 @@ struct Place {
     QString at;
     // Shown only for a folder holding one of these, or under one that does (".git"); empty: always.
     QStringList folderContains;
+    // A sidebar page's own shortcut, beside ⌘1…⌘9 (git's ⌃⇧G); one of Kode's is ignored.
+    QString shortcut;
 };
 
 struct Manifest {

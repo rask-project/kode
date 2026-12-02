@@ -174,7 +174,11 @@ std::expected<QList<Place>, QString> readPlaces(const QJsonArray &array, const Q
             .icon = object.value(u"icon"_s).toString(),
             .at = object.value(u"at"_s).toString(u"right"_s),
             .folderContains = strings(object.value(u"folderContains"_s)),
+            .shortcut = object.value(u"shortcut"_s).toString(),
         };
+        if (!place.shortcut.isEmpty() && QKeySequence{place.shortcut}.isEmpty()) {
+            return std::unexpected{tr("The shortcut of its %1 is not understood.").arg(kind)};
+        }
         if (place.at != u"right"_s && place.at != u"bottom"_s) {
             return std::unexpected{tr("Each of its %1 is at the right or at the bottom.").arg(kind)};
         }

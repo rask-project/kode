@@ -529,9 +529,10 @@ conflicted files open as they are; Open File on hover), side by side,
 read-only, each side numbered by its own lines, scrolled together, ⌥F5
 between changes; the page only in a repository (`folderContains`).
 Compare with HEAD and with Index in the editor's right-click menu (the
-document as edited against git's). Checked by hand here. ⬜ The inline
-view and the changed words inside lines, Compare With a branch or commit,
-the page's count on its icon, ⌃⇧G. Changes made outside Kode (the
+document as edited against git's). The page's count on its button (the
+files changed, untracked too: `Plugin.setBadge()`), ⌃⇧G (the page's
+`shortcut`). Checked by hand here. ⬜ The inline view and the changed
+words inside lines, Compare With a branch or commit. Changes made outside Kode (the
 terminal's add, commit, checkout) show at once: each repository shown is
 watched (`FileWatch`, SDK 1.6: its git folder and `logs/HEAD`; reads run
 with `--no-optional-locks`, so they never write the index themselves);

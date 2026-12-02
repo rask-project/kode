@@ -233,6 +233,19 @@ void TestPlugins::readsAManifest()
     )};
     QVERIFY2(context.has_value(), qPrintable(context.error()));
     QCOMPARE(context->commands.constFirst().menu, u"editor/context"_s);
+
+    // A sidebar page shown in repositories only, with a shortcut of its own.
+    const auto page{kode::plugins::readManifest(
+        manifestWith(
+            u"\"contributes\": {"_s,
+            u"\"contributes\": {\"sidebarPages\": [{\"component\": \"Page\", \"title\": \"Page\", \"icon\": \"star\", \"folderContains\": [\".git\"], \"shortcut\": \"Meta+Shift+G\"}], "_s
+        ),
+        1,
+        0
+    )};
+    QVERIFY2(page.has_value(), qPrintable(page.error()));
+    QCOMPARE(page->sidebarPages.constFirst().folderContains, QStringList{u".git"_s});
+    QCOMPARE(page->sidebarPages.constFirst().shortcut, u"Meta+Shift+G"_s);
 }
 
 void TestPlugins::refusesManifests_data()
@@ -871,6 +884,24 @@ void TestPlugins::placesPagesAndItems()
     QVERIFY(plugins.panelPages().isEmpty());
     QVERIFY(plugins.statusItems().isEmpty());
     QVERIFY(plugins.settingsPageOf(u"hello"_s).isEmpty());
+}
+
+void TestPlugins::keepsBadgesByFolder()
+{
+    const Kode kode;
+    kode::Plugins &plugins{kode.plugins()};
+    QSignalSpy changed{&plugins, &kode::Plugins::badgesChanged};
+    const QUrl folder{u"file:///work/app"_s};
+    plugins.setBadge(u"hello/HelloSidebar"_s, QUrl{u"file:///work/app/"_s}, u"3"_s);
+    QCOMPARE(plugins.badge(u"hello/HelloSidebar"_s, folder), u"3"_s);
+    QCOMPARE(plugins.badge(u"hello/HelloSidebar"_s, QUrl{u"file:///work/other"_s}), QString{});
+    QCOMPARE(changed.count(), 1);
+    // The same again: nothing told.
+    plugins.setBadge(u"hello/HelloSidebar"_s, folder, u"3"_s);
+    QCOMPARE(changed.count(), 1);
+    plugins.setBadge(u"hello/HelloSidebar"_s, folder, {});
+    QCOMPARE(plugins.badge(u"hello/HelloSidebar"_s, folder), QString{});
+    QCOMPARE(changed.count(), 2);
 }
 
 void TestPlugins::showsPagesForTheirFolders()

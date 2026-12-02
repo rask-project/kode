@@ -666,6 +666,12 @@ QQmlComponent *Plugins::viewerComponent(const QString &viewer)
     return entry != nullptr ? component(*entry, viewer.section(u'/', 1)) : nullptr;
 }
 
+QString Plugins::reservedOr(const QString &shortcut) const
+{
+    const QString portable{QKeySequence{shortcut}.toString(QKeySequence::PortableText)};
+    return m_reserved.contains(portable) ? QString{} : portable;
+}
+
 QVariantList Plugins::places(QList<plugins::Place> plugins::Manifest::*list, bool active) const
 {
     QVariantList places;
@@ -683,10 +689,31 @@ QVariantList Plugins::places(QList<plugins::Place> plugins::Manifest::*list, boo
                 {u"icon"_s, place.icon},
                 {u"at"_s, place.at},
                 {u"folderContains"_s, place.folderContains},
+                {u"shortcut"_s, reservedOr(place.shortcut)},
             });
         }
     }
     return places;
+}
+
+QString Plugins::badge(const QString &place, const QUrl &folder) const
+{
+    return m_badges.value(place).value(folder.adjusted(QUrl::StripTrailingSlash));
+}
+
+void Plugins::setBadge(const QString &place, const QUrl &folder, const QString &text)
+{
+    const QUrl key{folder.adjusted(QUrl::StripTrailingSlash)};
+    if (badge(place, key) == text) {
+        return;
+    }
+    if (text.isEmpty()) {
+        m_badges[place].remove(key);
+    } else {
+        m_badges[place].insert(key, text);
+    }
+    ++m_badgeRevision;
+    emit badgesChanged();
 }
 
 void Plugins::updatePlaces()
@@ -982,6 +1009,7 @@ void Plugins::reserveShortcuts(QObject *window)
     reserved.removeDuplicates();
     m_reserved = std::move(reserved);
     rebuildCommands();
+    updatePlaces();
     if (!m_plugins.empty()) {
         emit dataChanged(index(0), index(count() - 1), {ConflictsRole});
     }

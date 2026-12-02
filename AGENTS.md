@@ -135,7 +135,9 @@ Guidance for AI agents working in this repository.
   (`Plugins.sidebarPages`, those the folder shows: `src/plugins/FolderPlaces`,
   a page's `folderContains` found in the folder or above it, as git finds
   a repository) in place of the tree, a `SegmentedControl` (Files
-  first) under the title bar while there are any (`page`);
+  first; a plugin's count on its page: `Plugins.badge()`) under the title
+  bar while there are any (`page`; a page's own `shortcut`, git's ⌃⇧G,
+  as ⌘1…: `EditorWindow`'s `Instantiator`);
 - `src/FileTree.{h,cpp}` — `FileTree`: a `QSortFilterProxyModel` over a
   `QFileSystemModel` (a `remote::RemoteTree` for an ssh:// folder: `remote`,
   its operations made on the host after showing) (folders read in its thread, changes on disk
@@ -514,7 +516,8 @@ Guidance for AI agents working in this repository.
   component), `Files::decorate()` (`FileDecoration`: the tree's letters),
   `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash
   here, `fs/trash` on a host), `Workspace.compare()` (two texts of a file in
-  Kode's `DiffView`), `FileWatch` (changes to files and folders:
+  Kode's `DiffView`), `Plugin.setBadge()` (a count on a sidebar page's
+  button, by folder: `Plugins::badge()`), `FileWatch` (changes to files and folders:
   `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by
   renaming watched again, the agent's `watch/set` on a host) — SDK 1.6. Plugins see only these: nothing of the
   `Kode` module.

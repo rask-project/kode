@@ -725,6 +725,11 @@ void PluginHost::setSetting(const QString &plugin, const QString &key, const QVa
     m_plugins->setSetting(plugin, key, value);
 }
 
+void PluginHost::setBadge(const QString &place, const QUrl &folder, const QString &text)
+{
+    m_plugins->setBadge(place, folder, text);
+}
+
 void PluginHost::registerCommand(sdk::Command &command)
 {
     m_plugins->registerCommand(command);

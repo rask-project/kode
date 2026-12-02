@@ -461,6 +461,8 @@ Item {
             font.pixelSize: 12
             segments: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
             icons: ["folder"].concat(sidebar.pluginPages.map(page => page.icon))
+            // A plugin's count on its page (git's changed files).
+            badges: Plugins.badgeRevision, [""].concat(sidebar.pluginPages.map(page => Plugins.badge(page.key, sidebar.folder)))
             currentIndex: sidebar.page
             onActivated: index => sidebar.page = index
         }

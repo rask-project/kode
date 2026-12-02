@@ -38,6 +38,7 @@ private slots:
     void keepsSettings();
     void placesPagesAndItems();
     void showsPagesForTheirFolders();
+    void keepsBadgesByFolder();
     void keepsSecretSettingsInTheKeychain();
     void hidesADisabledPluginsCommands();
 

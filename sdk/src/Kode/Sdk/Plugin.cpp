@@ -81,6 +81,13 @@ bool PluginAttached::setSecret(const QString &key, const QString &value)
     return !d->info.id.isEmpty() && Secrets::store(d->info.id, key, value).has_value();
 }
 
+void PluginAttached::setBadge(const QString &page, const QUrl &folder, const QString &text)
+{
+    if (d->host != nullptr && !d->info.id.isEmpty()) {
+        d->host->setBadge(d->info.id + u'/' + page, folder, text);
+    }
+}
+
 PluginAttached *Plugin::qmlAttachedProperties(QObject *object)
 {
     // Owned by `object`, its parent.

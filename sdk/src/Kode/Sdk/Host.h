@@ -135,6 +135,8 @@ public:
     // Its setting `key`, else the manifest's default.
     [[nodiscard]] virtual QVariant setting(const QString &plugin, const QString &key) const = 0;
     virtual void setSetting(const QString &plugin, const QString &key, const QVariant &value) = 0;
+    // A place's badge ("plugin/Component") for `folder`'s windows (Plugin's, SDK 1.6).
+    virtual void setBadge(const QString &place, const QUrl &folder, const QString &text) = 0;
     // A command's handler, until it is destroyed.
     virtual void registerCommand(Command &command) = 0;
 

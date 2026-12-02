@@ -104,6 +104,7 @@ public:
     [[nodiscard]] QObject *service(const QString &plugin) const override;
     [[nodiscard]] QVariant setting(const QString &plugin, const QString &key) const override;
     void setSetting(const QString &plugin, const QString &key, const QVariant &value) override;
+    void setBadge(const QString &place, const QUrl &folder, const QString &text) override;
     void registerCommand(sdk::Command &command) override;
     [[nodiscard]] std::unique_ptr<sdk::ProcessRun> startProcess(sdk::Process &process) override;
 
