@@ -903,6 +903,8 @@ private:
     // The document's decorations in view: marks and label bars in the gutter, bands across.
     QList<Shape> m_gutterTints;
     QList<Shape> m_bandTints;
+    // Its spans in the text area (a comparison's changed words).
+    QList<Shape> m_spanTints;
     std::vector<LabelText> m_labelTexts;
     // After the caret's line; its line -1: none.
     LabelText m_annotation;

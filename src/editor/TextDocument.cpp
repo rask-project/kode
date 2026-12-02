@@ -259,7 +259,7 @@ void TextDocument::setBuffer(TextBuffer buffer, bool keepPlace)
         m_semantic.clear();
         emit semanticTokensChanged();
     }
-    if (m_decorations.hasMarks() || m_decorations.hasLabels() || m_decorations.hasBands()) {
+    if (m_decorations.hasMarks() || m_decorations.hasLabels() || m_decorations.hasBands() || m_decorations.hasSpans()) {
         m_decorations.clear();
         emit decorationsChanged();
     }

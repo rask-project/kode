@@ -87,7 +87,8 @@ Guidance for AI agents working in this repository.
   `StatusBar`; a comparison (`comparing`) shows `DiffView.qml` instead: two
   read-only `TextEditor`s side by side over `Comparison` (`src/Comparison`:
   the sides aligned with blank lines on a worker, `format::lineDiff()`,
-  each numbered by its own lines, removed and added lines tinted; scrolled
+  each numbered by its own lines, removed and added lines tinted, the words changed in a pair of them
+  more (`Decorations::Span`); scrolled
   together; Navigate > Next/Previous Change, `goToChange()`), a `Document`
   of its own (`OpenDocuments::compare()`, a `kode-compare:` URL, viewed:
   no language server, linter or plugin sees it; opened by a plugin's
@@ -787,7 +788,8 @@ Guidance for AI agents working in this repository.
     above or below: the gutter's left edge; a click shows the plugin's tip
     component, `markAt()`, `markTip()`, `markActivated()` for
     `LabelTip.qml`; Navigate > Next/Previous Change, ⌥F5/⌥⇧F5:
-    `goToChange()`, round the end), labels (a list and each line's index;
+    `goToChange()`, round the end), spans (characters of a line tinted under the text: a comparison's
+    changed words), labels (a list and each line's index;
     an edited line gets the `editedLabel`; the label column, shown on
     request, widens the gutter: a color bar and the text on a run's first
     row; the caret line's annotation after its text, one caret and no

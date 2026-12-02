@@ -8,6 +8,7 @@
 #include <QThreadPool>
 
 #include <algorithm>
+#include <ranges>
 
 namespace kode
 {
@@ -19,6 +20,104 @@ namespace
 const QColor removedTint{0xf8, 0x51, 0x49, 0x38};
 const QColor addedTint{0x3f, 0xb9, 0x50, 0x38};
 const QColor fillerTint{0x80, 0x80, 0x80, 0x1c};
+// A changed word, over its line's tint.
+const QColor removedWordTint{0xf8, 0x51, 0x49, 0x60};
+const QColor addedWordTint{0x3f, 0xb9, 0x50, 0x60};
+// Lines with more tokens than this between them are tinted whole.
+constexpr qsizetype maxTokenPairs{160'000};
+
+enum class TokenKind : quint8 {
+    Word,
+    Space,
+    Other
+};
+
+[[nodiscard]] TokenKind kindOf(QChar c) noexcept
+{
+    if (c.isLetterOrNumber() || c == u'_') {
+        return TokenKind::Word;
+    }
+    return c.isSpace() ? TokenKind::Space : TokenKind::Other;
+}
+
+// A line's tokens: a word, a run of spaces, any other character alone.
+[[nodiscard]] QList<QStringView> tokensOf(QStringView line)
+{
+    QList<QStringView> tokens;
+    auto start{line.begin()};
+    while (start != line.end()) {
+        const TokenKind kind{kindOf(*start)};
+        const auto end{
+            kind == TokenKind::Other
+                ? start + 1
+                : std::ranges::find_if(start + 1, line.end(), [kind](QChar c) { return kindOf(c) != kind; })
+        };
+        tokens.append(QStringView{start, end});
+        start = end;
+    }
+    return tokens;
+}
+
+// Which tokens of each side the other has too, in order (their longest common subsequence).
+struct Common {
+    QList<bool> before;
+    QList<bool> after;
+};
+
+[[nodiscard]] Common commonTokens(const QList<QStringView> &a, const QList<QStringView> &b)
+{
+    const qsizetype width{b.size() + 1};
+    QList<qint32> table((a.size() + 1) * width, 0);
+    for (qsizetype i{a.size() - 1}; i >= 0; --i) {
+        for (qsizetype j{b.size() - 1}; j >= 0; --j) {
+            table[(i * width) + j] = a.at(i) == b.at(j)
+                                         ? table.at(((i + 1) * width) + j + 1) + 1
+                                         : std::max(table.at(((i + 1) * width) + j), table.at((i * width) + j + 1));
+        }
+    }
+    Common common{.before = QList<bool>(a.size(), false), .after = QList<bool>(b.size(), false)};
+    qsizetype i{0};
+    qsizetype j{0};
+    while (i < a.size() && j < b.size()) {
+        if (a.at(i) == b.at(j)) {
+            common.before[i++] = true;
+            common.after[j++] = true;
+        } else if (table.at(((i + 1) * width) + j) >= table.at((i * width) + j + 1)) {
+            ++i;
+        } else {
+            ++j;
+        }
+    }
+    return common;
+}
+
+// The runs of tokens not in common, as spans of `line` (blank ones left out).
+void appendSpans(
+    QList<Decorations::Span> &spans,
+    qsizetype line,
+    QStringView text,
+    const QList<QStringView> &tokens,
+    const QList<bool> &common,
+    const QColor &tint
+)
+{
+    qsizetype index{0};
+    while (index < tokens.size()) {
+        if (common.at(index)) {
+            ++index;
+            continue;
+        }
+        const qsizetype first{index};
+        while (index < tokens.size() && !common.at(index)) {
+            ++index;
+        }
+        const qsizetype start{tokens.at(first).data() - text.data()};
+        const qsizetype end{tokens.at(index - 1).data() + tokens.at(index - 1).size() - text.data()};
+        if (!text.sliced(start, end - start).trimmed().isEmpty()) {
+            spans.append({.line = line, .start = start, .length = end - start, .color = tint});
+        }
+    }
+}
 
 // A text's lines without their '\n' (a last empty one after a final '\n' left out).
 [[nodiscard]] QList<QStringView> linesOf(const QString &text)
@@ -43,6 +142,7 @@ struct Side {
     QStringList lines;
     QList<qint32> numbers;
     QList<Decorations::Band> bands;
+    QList<Decorations::Span> spans;
 
     void add(QStringView line, qsizetype number)
     {
@@ -71,6 +171,33 @@ struct Side {
         }
     }
 };
+
+// The words that changed between a removed line and the added one beside it
+// (`beforeLine`, `afterLine` on their sides); none when they share no word.
+void markWords(
+    QStringView before,
+    QStringView after,
+    qsizetype beforeLine,
+    qsizetype afterLine,
+    Side &left,
+    Side &right
+)
+{
+    const QList<QStringView> a{tokensOf(before)};
+    const QList<QStringView> b{tokensOf(after)};
+    if (a.size() * b.size() > maxTokenPairs) {
+        return;
+    }
+    const Common common{commonTokens(a, b)};
+    const bool shared{std::ranges::any_of(std::views::iota(qsizetype{0}, a.size()), [&](qsizetype index) {
+        return common.before.at(index) && kindOf(a.at(index).front()) == TokenKind::Word;
+    })};
+    if (!shared) {
+        return;
+    }
+    appendSpans(left.spans, beforeLine, before, a, common.before, removedWordTint);
+    appendSpans(right.spans, afterLine, after, b, common.after, addedWordTint);
+}
 
 } // namespace
 
@@ -103,7 +230,11 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after)
         if (removed <= 0 && added <= 0) {
             continue;
         }
-        changes.append(static_cast<qint32>(left.lines.size()));
+        const qsizetype at{left.lines.size()};
+        changes.append(static_cast<qint32>(at));
+        for (qsizetype pair{0}; pair < std::min(removed, added); ++pair) {
+            markWords(a.at(change.before + pair), b.at(change.after + pair), at + pair, at + pair, left, right);
+        }
         left.addTinted(a, change.before, removed, removedTint);
         right.addTinted(b, change.after, added, addedTint);
         left.addFiller(added - removed);
@@ -119,6 +250,8 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after)
         .afterNumbers = std::move(right.numbers),
         .beforeBands = std::move(left.bands),
         .afterBands = std::move(right.bands),
+        .beforeSpans = std::move(left.spans),
+        .afterSpans = std::move(right.spans),
         .changes = std::move(changes),
     };
 }
@@ -158,6 +291,8 @@ void Comparison::show(Sides sides)
     m_after.setText(sides.after);
     m_before.decorations().setBands(std::move(sides.beforeBands));
     m_after.decorations().setBands(std::move(sides.afterBands));
+    m_before.decorations().setSpans(std::move(sides.beforeSpans));
+    m_after.decorations().setSpans(std::move(sides.afterSpans));
     emit m_before.decorationsChanged();
     emit m_after.decorationsChanged();
     m_changes = std::move(sides.changes);

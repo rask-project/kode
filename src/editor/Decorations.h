@@ -4,6 +4,7 @@
 #include <QList>
 #include <QObject>
 #include <QPointer>
+#include <QSpan>
 #include <QString>
 
 namespace kode
@@ -40,6 +41,14 @@ public:
         QColor color;
     };
 
+    // Characters start..start + length - 1 of a line tinted (a comparison's changed words).
+    struct Span {
+        qsizetype line{0};
+        qsizetype start{0};
+        qsizetype length{0};
+        QColor color;
+    };
+
     // Each line's marks from the first; lines past them have none; `tip`
     // the plugin's component shown for a clicked mark.
     void setMarks(QList<quint8> marks, QObject *tip);
@@ -48,6 +57,8 @@ public:
     // `tip` the plugin's component shown over a label.
     void setLabels(QList<Label> labels, QList<qint32> lineLabels, qint32 editedLabel, QObject *tip);
     void setBands(QList<Band> bands);
+    // Sorted by line.
+    void setSpans(QList<Span> spans);
     void setColumnShown(bool shown) noexcept { m_columnShown = shown ? 1U : 0U; }
     // New text: nothing applies to it.
     void clear();
@@ -61,6 +72,9 @@ public:
     // Null: none.
     [[nodiscard]] const Label *label(qsizetype line) const noexcept;
     [[nodiscard]] const QList<Band> &bands() const noexcept { return m_bands; }
+    [[nodiscard]] bool hasSpans() const noexcept { return !m_spans.isEmpty(); }
+    // `line`'s spans.
+    [[nodiscard]] QSpan<const Span> spansOn(qsizetype line) const noexcept;
     [[nodiscard]] QObject *tip() const noexcept { return m_tip; }
     [[nodiscard]] QObject *markTip() const noexcept { return m_markTip; }
     // The gutter column shows (with labels to show).
@@ -73,6 +87,7 @@ private:
     QList<Label> m_labels;
     QList<qint32> m_lineLabels;
     QList<Band> m_bands;
+    QList<Span> m_spans;
     QList<quint8> m_marks;
     QPointer<QObject> m_tip;
     QPointer<QObject> m_markTip;

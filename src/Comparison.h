@@ -49,6 +49,9 @@ public:
         QList<qint32> afterNumbers;
         QList<Decorations::Band> beforeBands;
         QList<Decorations::Band> afterBands;
+        // The changed words of the lines changed in pairs.
+        QList<Decorations::Span> beforeSpans;
+        QList<Decorations::Span> afterSpans;
         QList<qint32> changes;
     };
     [[nodiscard]] static Sides align(const QString &before, const QString &after);

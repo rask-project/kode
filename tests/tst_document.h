@@ -33,6 +33,7 @@ private slots:
     void refusesToSaveWhileReading();
     void reportsALargeFileItCannotRead();
     void alignsAComparison();
+    void marksTheChangedWords();
     void keepsAReadOnlyTextAsItIs();
 
 private:

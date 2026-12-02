@@ -395,6 +395,27 @@ void TestDocument::alignsAComparison()
     QCOMPARE(comparison.changeFrom(5, false), 4);
 }
 
+void TestDocument::marksTheChangedWords()
+{
+    using namespace Qt::StringLiterals;
+    const kode::Comparison::Sides sides{
+        kode::Comparison::align(u"int sum = add(a, b);\nkeep\n"_s, u"int total = add(a, c);\nkeep\n"_s)
+    };
+    const auto texts{[](const QList<kode::Decorations::Span> &spans, QStringView line) {
+        QStringList words;
+        for (const kode::Decorations::Span &span : spans) {
+            words.append(line.sliced(span.start, span.length).toString());
+        }
+        return words;
+    }};
+    QCOMPARE(texts(sides.beforeSpans, u"int sum = add(a, b);"), (QStringList{u"sum"_s, u"b"_s}));
+    QCOMPARE(texts(sides.afterSpans, u"int total = add(a, c);"), (QStringList{u"total"_s, u"c"_s}));
+    // Lines sharing no word: tinted whole, no words marked.
+    const kode::Comparison::Sides apart{kode::Comparison::align(u"alpha\n"_s, u"omega\n"_s)};
+    QVERIFY(apart.beforeSpans.isEmpty());
+    QVERIFY(apart.afterSpans.isEmpty());
+}
+
 void TestDocument::keepsAReadOnlyTextAsItIs()
 {
     using namespace Qt::StringLiterals;

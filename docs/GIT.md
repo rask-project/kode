@@ -531,8 +531,10 @@ between changes; the page only in a repository (`folderContains`).
 Compare with HEAD and with Index in the editor's right-click menu (the
 document as edited against git's). The page's count on its button (the
 files changed, untracked too: `Plugin.setBadge()`), ⌃⇧G (the page's
-`shortcut`). Checked by hand here. ⬜ The inline view and the changed
-words inside lines, Compare With a branch or commit. Changes made outside Kode (the
+`shortcut`). The changed words inside a changed line (tokens of the line
+removed and the one added beside it, their common subsequence; lines
+sharing no word tinted whole). Checked by hand here. ⬜ The inline view,
+Compare With a branch or commit. Changes made outside Kode (the
 terminal's add, commit, checkout) show at once: each repository shown is
 watched (`FileWatch`, SDK 1.6: its git folder and `logs/HEAD`; reads run
 with `--no-optional-locks`, so they never write the index themselves);

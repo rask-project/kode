@@ -41,11 +41,23 @@ void Decorations::setBands(QList<Band> bands)
     m_bands = std::move(bands);
 }
 
+void Decorations::setSpans(QList<Span> spans)
+{
+    m_spans = std::move(spans);
+}
+
+QSpan<const Decorations::Span> Decorations::spansOn(qsizetype line) const noexcept
+{
+    const auto [first, last]{std::ranges::equal_range(m_spans, line, {}, &Span::line)};
+    return {first, last};
+}
+
 void Decorations::clear()
 {
     m_labels.clear();
     m_lineLabels.clear();
     m_bands.clear();
+    m_spans.clear();
     m_marks.clear();
     m_columnLength = 0;
 }
@@ -70,6 +82,13 @@ void Decorations::linesReplaced(qsizetype line, qsizetype removedLines, qsizetyp
         band.first = first;
     }
     m_bands.removeIf([](const Band &band) { return band.count == 0; });
+    // Those on the lines edited go; the rest move with their lines.
+    m_spans.removeIf([line, removedLines](const Span &span) {
+        return span.line >= line && span.line <= line + removedLines;
+    });
+    for (Span &span : m_spans) {
+        span.line = moved(span.line);
+    }
 }
 
 quint32 Decorations::mark(qsizetype line) const noexcept

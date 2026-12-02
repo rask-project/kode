@@ -134,6 +134,8 @@ public:
     QSGTransformNode *lines{nullptr};
     QSGGeometryNode *bands{nullptr};
     QSGGeometryNode *gutterTints{nullptr};
+    // The document's spans, under the text.
+    QSGGeometryNode *spans{nullptr};
     QSGClipNode *textClip{nullptr};
     QSGTransformNode *content{nullptr};
     QSGNode *marksLayer{nullptr};
@@ -3948,12 +3950,15 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
         created->squiggles = squiggles.get();
         auto shapes{makeColoredNode()};
         created->shapes = shapes.get();
+        auto spans{makeColoredNode()};
+        created->spans = spans.get();
         created->selectionLayer = selectionLayer.get();
         created->textLayer = textLayer.get();
         created->imagesLayer = imagesLayer.get();
         created->caret = caret.get();
         created->caretLayer = caretLayer.get();
         created->gutter = gutter.get();
+        content->appendChildNode(spans.release());
         content->appendChildNode(shapes.release());
         content->appendChildNode(marksLayer.release());
         content->appendChildNode(selectionLayer.release());
@@ -4048,6 +4053,7 @@ QSGNode *EditorView::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData * /*d
     if ((m_flags & TintsChanged) != 0U) {
         fillTints(node->gutterTints, m_gutterTints);
         fillTints(node->bands, m_bandTints);
+        fillTints(node->spans, m_spanTints);
         m_flags &= ~TintsChanged;
     }
     if ((m_flags & InvisiblesChanged) != 0U) {
@@ -4336,6 +4342,8 @@ void EditorView::layoutLineDecorations()
     const Decorations &decorations{m_document->decorations()};
     QList<Shape> gutterTints;
     QList<Shape> bandTints;
+    QList<Shape> spanTints;
+    QList<QRectF> rects;
     std::vector<LabelText> previous{std::move(m_labelTexts)};
     m_labelTexts.clear();
     previous.push_back(std::move(m_annotation));
@@ -4355,6 +4363,13 @@ void EditorView::layoutLineDecorations()
                                              })) {
             bandTints.append({.rect = {0.0, row.top, width(), height}, .color = band.color.rgba()});
         }
+        for (const Decorations::Span &span : decorations.spansOn(row.line)) {
+            rects.clear();
+            appendRangeRects(rects, row, span.start, span.start + span.length);
+            for (const QRectF &rect : rects) {
+                spanTints.append({.rect = rect, .color = span.color.rgba()});
+            }
+        }
         const Decorations::Label *const label{decorations.label(row.line)};
         if (column && label != nullptr) {
             gutterTints.append({.rect = {labelGap, row.top, labelBar, height}, .color = label->color.rgba()});
@@ -4370,9 +4385,10 @@ void EditorView::layoutLineDecorations()
             layoutAnnotation(row, *label, previous);
         }
     }
-    if (gutterTints != m_gutterTints || bandTints != m_bandTints) {
+    if (gutterTints != m_gutterTints || bandTints != m_bandTints || spanTints != m_spanTints) {
         m_gutterTints = std::move(gutterTints);
         m_bandTints = std::move(bandTints);
+        m_spanTints = std::move(spanTints);
         m_flags |= TintsChanged;
     }
 }
