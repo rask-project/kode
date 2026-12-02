@@ -8,9 +8,14 @@
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Http.h>
+#include <Kode/Sdk/JsonRpc.h>
+#include <Kode/Sdk/Process.h>
+#include <Kode/Sdk/Secrets.h>
 #include <Kode/Sdk/Workspace.h>
 
 #include <QFile>
+#include <QFileInfo>
+#include <QJsonObject>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -23,6 +28,7 @@
 #include <functional>
 
 #include <memory>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 using kode::sdk::DocumentRef;
@@ -334,6 +340,182 @@ QtObject {
     QCOMPARE(object->property("count").toInt(), 1);
     QCOMPARE(object->property("name").toString(), u"qml.txt"_s);
     QTRY_COMPARE(object->property("read").toString(), u"from QML"_s);
+}
+
+void TestSdk::runsAProcessHere()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    kode::sdk::Process process;
+    process.setFolder(QUrl::fromLocalFile(m_files.path()));
+    process.setProgram(u"sh"_s);
+    process.setArguments({u"-c"_s, u"pwd -P; echo \"$GREETING\"; echo oops >&2; exit 3"_s});
+    process.setEnvironment({{u"GREETING"_s, u"hello"_s}});
+    QSignalSpy finished{&process, &kode::sdk::Process::finished};
+    process.start();
+    QVERIFY(process.isRunning());
+    QVERIFY(finished.wait());
+    QVERIFY(!process.isRunning());
+    QCOMPARE(process.exitCode(), 3);
+    QVERIFY(process.error().isEmpty());
+    QVERIFY(process.canReadLine());
+    QCOMPARE(QString::fromUtf8(process.readLine()), QFileInfo{m_files.path()}.canonicalFilePath());
+    QCOMPARE(process.line(), u"hello"_s);
+    QVERIFY(!process.canReadLine());
+    QCOMPARE(process.errorText(), u"oops\n"_s);
+}
+
+void TestSdk::writesToAProcess()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    kode::sdk::Process process;
+    process.setProgram(u"/bin/cat"_s);
+    QSignalSpy started{&process, &kode::sdk::Process::started};
+    QSignalSpy finished{&process, &kode::sdk::Process::finished};
+    process.start();
+    QVERIFY(started.wait());
+    process.write("one\ntwo");
+    process.closeWrite();
+    QVERIFY(finished.wait());
+    QCOMPARE(process.exitCode(), 0);
+    QCOMPARE(process.readAll(), "one\ntwo"_ba);
+}
+
+void TestSdk::failsAndStopsAProcess()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    kode::sdk::Process missing;
+    missing.setProgram(u"kode-no-such-program"_s);
+    QSignalSpy failed{&missing, &kode::sdk::Process::finished};
+    missing.start();
+    QVERIFY(failed.wait());
+    QCOMPARE(missing.exitCode(), -1);
+    QVERIFY2(missing.error().contains(u"not found"_s), qPrintable(missing.error()));
+
+    kode::sdk::Process sleeping;
+    sleeping.setProgram(u"/bin/sleep"_s);
+    sleeping.setArguments({u"30"_s});
+    QSignalSpy started{&sleeping, &kode::sdk::Process::started};
+    QSignalSpy stopped{&sleeping, &kode::sdk::Process::finished};
+    sleeping.start();
+    QVERIFY(started.wait());
+    sleeping.terminate();
+    QVERIFY(stopped.wait());
+    QCOMPARE(sleeping.exitCode(), -1);
+    QVERIFY(!sleeping.error().isEmpty());
+}
+
+void TestSdk::talksJsonRpc_data()
+{
+    QTest::addColumn<kode::sdk::JsonRpc::Framing>("framing");
+    QTest::newRow("Content-Length") << kode::sdk::JsonRpc::ContentLength;
+    QTest::newRow("lines") << kode::sdk::JsonRpc::Lines;
+}
+
+void TestSdk::talksJsonRpc()
+{
+    QFETCH(kode::sdk::JsonRpc::Framing, framing);
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    // cat sends every message back: a request comes back as the other side's.
+    kode::sdk::Process process;
+    process.setProgram(u"/bin/cat"_s);
+    kode::sdk::JsonRpc rpc;
+    rpc.setFraming(framing);
+    rpc.setProcess(&process);
+    QSignalSpy started{&process, &kode::sdk::Process::started};
+    process.start();
+    QVERIFY(started.wait());
+
+    QSignalSpy notified{&rpc, &kode::sdk::JsonRpc::notified};
+    rpc.notify(u"hello"_s, QJsonObject{{u"to"_s, u"you"_s}});
+    QVERIFY(notified.wait());
+    QCOMPARE(notified.at(0).at(0).toString(), u"hello"_s);
+    QCOMPARE(notified.at(0).at(1).toMap().value(u"to"_s).toString(), u"you"_s);
+
+    connect(&rpc, &kode::sdk::JsonRpc::requested, &rpc, [&rpc](const QVariant &id, const QString &method) {
+        if (method == u"ping"_s) {
+            rpc.respond(QJsonValue::fromVariant(id), QJsonObject{{u"pong"_s, true}});
+        } else if (method == u"refuse"_s) {
+            rpc.respondError(QJsonValue::fromVariant(id), qint64{-32601}, u"No such method"_s);
+        }
+    });
+    std::optional<std::expected<QJsonValue, kode::sdk::JsonRpc::Error>> pong;
+    rpc.request(u"ping"_s, QJsonObject{{u"n"_s, 1}}, nullptr, [&pong](auto answer) { pong = std::move(answer); });
+    QTRY_VERIFY(pong.has_value());
+    QVERIFY(pong->has_value());
+    QVERIFY((*pong)->toObject().value(u"pong"_s).toBool());
+
+    std::optional<std::expected<QJsonValue, kode::sdk::JsonRpc::Error>> refused;
+    rpc.request(u"refuse"_s, {}, nullptr, [&refused](auto answer) { refused = std::move(answer); });
+    QTRY_VERIFY(refused.has_value());
+    QVERIFY(!refused->has_value());
+    QCOMPARE(refused->error().code, -32601);
+    QCOMPARE(refused->error().message, u"No such method"_s);
+
+    // Never answered: failed once the program ends.
+    std::optional<std::expected<QJsonValue, kode::sdk::JsonRpc::Error>> unanswered;
+    rpc.request(u"ignored"_s, {}, nullptr, [&unanswered](auto answer) { unanswered = std::move(answer); });
+    QTest::qWait(100);
+    QVERIFY(!unanswered.has_value());
+    process.closeWrite();
+    QTRY_VERIFY(unanswered.has_value());
+    QVERIFY(!unanswered->has_value());
+}
+
+void TestSdk::talksToAProgramFromQml()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    QQmlEngine engine;
+    QQmlComponent component{&engine};
+    component.setData(
+        R"(import QtQml
+import Kode.Sdk
+QtObject {
+    property string answer
+    property string echoed
+    property Process process: Process {
+        id: cat
+        program: "/bin/cat"
+        onStarted: rpc.request("ping", {n: 2}, (error, result) => { answer = error ? error.message : "pong " + result.n; closeWrite(); })
+    }
+    property JsonRpc rpc: JsonRpc {
+        id: rpc
+        process: cat
+        framing: JsonRpc.Lines
+        onRequested: (id, method, params) => respond(id, {n: params.n * 2})
+    }
+    property Process echo: Process {
+        program: "sh"
+        arguments: ["-c", "read line; echo \"got $line\""]
+        onStarted: { writeText("it\n"); closeWrite(); }
+        onFinished: echoed = line()
+    }
+    Component.onCompleted: { process.start(); echo.start(); }
+})"_ba,
+        QUrl{u"qrc:/process.qml"_s}
+    );
+    const std::unique_ptr<QObject> object{component.create()};
+    QVERIFY2(object != nullptr, qPrintable(component.errorString()));
+    QTRY_COMPARE(object->property("answer").toString(), u"pong 4"_s);
+    QTRY_COMPARE(object->property("echoed").toString(), u"got it"_s);
+}
+
+void TestSdk::keepsSecrets()
+{
+    const QString plugin{u"kode-tests"_s};
+    if (!kode::sdk::Secrets::store(plugin, u"token"_s, u"first"_s)) {
+        QSKIP("No Keychain to write to here.");
+    }
+    QCOMPARE(kode::sdk::Secrets::read(plugin, u"token"_s).value_or(QString{}), u"first"_s);
+    QVERIFY(kode::sdk::Secrets::store(plugin, u"token"_s, u"sécond"_s));
+    QCOMPARE(kode::sdk::Secrets::read(plugin, u"token"_s).value_or(QString{}), u"sécond"_s);
+    QVERIFY(kode::sdk::Secrets::store(plugin, u"token"_s, {}));
+    QCOMPARE(kode::sdk::Secrets::read(plugin, u"token"_s).value_or(u"left"_s), QString{});
+    QVERIFY(kode::sdk::Secrets::remove(plugin, u"token"_s));
 }
 
 QTEST_MAIN(TestSdk)

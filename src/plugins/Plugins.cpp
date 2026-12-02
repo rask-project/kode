@@ -7,6 +7,7 @@
 #include <Kode/Sdk/Http.h>
 #include <Kode/Sdk/Plugin.h>
 #include <Kode/Sdk/Presenter.h>
+#include <Kode/Sdk/Secrets.h>
 #include <Kode/Sdk/Suggester.h>
 
 #include <QDir>
@@ -51,6 +52,8 @@ bool quarantined(const QString &folder)
     return false;
 }
 const QString disabledKey{u"plugins/disabled"_s};
+// A manifest's setting kept in the Keychain (sdk::Secrets).
+const QString secretType{u"secret"_s};
 // Plugins removed while loaded: their folders go at the next scan().
 const QString removedKey{u"plugins/removed"_s};
 // Seconds without an answer before reading the index fails.
@@ -966,17 +969,41 @@ QVariant Plugins::setting(const QString &id, const QString &key) const
         return {};
     }
     const auto declared{std::ranges::find(entry->manifest.settings, key, &plugins::Setting::key)};
+    if (declared != entry->manifest.settings.end() && declared->type == secretType) {
+        return secretSetting(id, key);
+    }
     const QVariant fallback{declared != entry->manifest.settings.end() ? declared->defaultValue : QVariant{}};
     return QSettings{}.value(settingKey(id, key), fallback);
 }
 
 void Plugins::setSetting(const QString &id, const QString &key, const QVariant &value)
 {
-    if (find(id) == nullptr || setting(id, key) == value) {
+    const Entry *const entry{find(id)};
+    if (entry == nullptr || setting(id, key) == value) {
         return;
     }
-    QSettings{}.setValue(settingKey(id, key), value);
+    const auto declared{std::ranges::find(entry->manifest.settings, key, &plugins::Setting::key)};
+    if (declared != entry->manifest.settings.end() && declared->type == secretType) {
+        if (!sdk::Secrets::store(id, key, value.toString())) {
+            return;
+        }
+    } else {
+        QSettings{}.setValue(settingKey(id, key), value);
+    }
     emit settingChanged(id, key);
+}
+
+QString Plugins::secretSetting(const QString &id, const QString &key)
+{
+    // Kept in Kode's settings before SDK 1.5: moved to the Keychain once read.
+    QSettings settings;
+    if (const QString old{settings.value(settingKey(id, key)).toString()}; !old.isEmpty()) {
+        if (sdk::Secrets::store(id, key, old)) {
+            settings.remove(settingKey(id, key));
+        }
+        return old;
+    }
+    return sdk::Secrets::read(id, key).value_or(QString{});
 }
 
 void Plugins::registerCommand(sdk::Command &command)

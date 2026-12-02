@@ -17,6 +17,8 @@ namespace kode::sdk
 {
 
 class Command;
+class Process;
+class ProcessRun;
 class Workspace;
 
 // What plugins may ask of Kode, implemented by Kode itself (one per
@@ -87,6 +89,10 @@ public:
     virtual void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) = 0;
     virtual void stat(const QUrl &url, const QObject *context, Stated done) = 0;
     virtual void list(const QUrl &folder, const QObject *context, Listed done) = 0;
+
+    // Runs `process` (its folder, program, arguments, environment), telling it
+    // what the program does (Process::runStarted()…); null: it failed, told so.
+    [[nodiscard]] virtual std::unique_ptr<ProcessRun> startProcess(Process &process) = 0;
 
     // The plugin whose module holds `source` (a QML file's URL).
     [[nodiscard]] virtual PluginInfo pluginFor(const QUrl &source) const = 0;

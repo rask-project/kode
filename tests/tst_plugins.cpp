@@ -9,6 +9,8 @@
 #include "Plugins.h"
 #include "TextDocument.h"
 
+#include <Kode/Sdk/Secrets.h>
+
 #include <monocypher-ed25519.h>
 
 #include <QAction>
@@ -786,6 +788,40 @@ void TestPlugins::keepsSettings()
     plugins.run(u"hello.greet"_s);
     QCOMPARE(kode.service()->property("lastGreeting").toString(), u"Hi, Kode"_s);
     QCOMPARE(plugins.setting(u"nobody"_s, u"greeting"_s), QVariant{});
+}
+
+void TestPlugins::keepsSecretSettingsInTheKeychain()
+{
+    const QString installed{m_files.filePath(u"secrets"_s)};
+    writePlugin(
+        m_files,
+        u"secrets/demo"_s,
+        manifestWith(
+            u"\"commands\""_s,
+            uR"("settings": [{"key": "token", "title": "Token", "type": "secret", "default": ""}], "commands")"_s
+        )
+    );
+    const QString key{u"plugins/demo/settings/token"_s};
+    // Kept in Kode's settings by an older Kode.
+    QSettings{}.setValue(key, u"old"_s);
+    const Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    if (!kode::sdk::Secrets::store(u"demo"_s, u"probe"_s, u"x"_s)) {
+        QSKIP("No Keychain to write to here.");
+    }
+    QVERIFY(kode::sdk::Secrets::remove(u"demo"_s, u"probe"_s));
+
+    QCOMPARE(plugins.setting(u"demo"_s, u"token"_s).toString(), u"old"_s);
+    QVERIFY(!QSettings{}.contains(key));
+    QCOMPARE(kode::sdk::Secrets::read(u"demo"_s, u"token"_s).value_or(QString{}), u"old"_s);
+
+    QSignalSpy changed{&plugins, &kode::Plugins::settingChanged};
+    plugins.setSetting(u"demo"_s, u"token"_s, u"new"_s);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(plugins.setting(u"demo"_s, u"token"_s).toString(), u"new"_s);
+    QVERIFY(!QSettings{}.contains(key));
+    plugins.setSetting(u"demo"_s, u"token"_s, QString{});
+    QCOMPARE(kode::sdk::Secrets::read(u"demo"_s, u"token"_s).value_or(u"left"_s), QString{});
 }
 
 void TestPlugins::hidesADisabledPluginsCommands()

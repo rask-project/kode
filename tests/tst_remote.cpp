@@ -11,6 +11,8 @@
 #include "Linters.h"
 #include "OpenDocuments.h"
 #include "PluginHost.h"
+
+#include <Kode/Sdk/Process.h>
 #include "TextDocument.h"
 #include "remote/Connection.h"
 #include "remote/Files.h"
@@ -1343,6 +1345,27 @@ void TestRemote::runsARemoteProcess()
     QTRY_COMPARE_WITH_TIMEOUT(output, QByteArray{"echo me\n"}, 10000);
     process.closeInput();
     QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 10000);
+}
+
+void TestRemote::runsAPluginsProcessOnAHost()
+{
+    const RemoteHost host;
+    host.write(u"project/here.txt"_s, "x");
+    kode::OpenDocuments documents;
+    const kode::PluginHost plugins{documents};
+    kode::sdk::Process process;
+    process.setFolder(host.url(u"project"_s));
+    process.setProgram(u"sh"_s);
+    process.setArguments({u"-c"_s, u"ls; read line; echo \"$line\"; echo bad >&2; exit 4"_s});
+    QSignalSpy finished{&process, &kode::sdk::Process::finished};
+    process.start();
+    process.write("from Kode\n");
+    process.closeWrite();
+    QVERIFY(finished.wait(10000));
+    QCOMPARE(process.exitCode(), 4);
+    QCOMPARE(process.line(), u"here.txt"_s);
+    QCOMPARE(process.line(), u"from Kode"_s);
+    QVERIFY2(process.errorText().contains(u"bad"_s), qPrintable(process.errorText()));
 }
 
 void TestRemote::remoteClangdReportsAnError()

@@ -471,7 +471,10 @@ Guidance for AI agents working in this repository.
   `lineStart()`), `ViewerRef` (a viewer's file and Kode's saving:
   `modified`, `saveRequested()`, `saveFinished()`; SDK 1.3), `Http`/`HttpReply` (HTTP and HTTPS through NSURLSession,
   `Http.mm`: the session's callbacks forwarded to the reply's thread,
-  streamed by lines; SDK 1.3). Plugins see only these: nothing of the
+  streamed by lines; SDK 1.3), `Process` (a program where a folder is, run
+  by Kode through `Host::startProcess()`, a `ProcessRun`), `JsonRpc` (over a
+  `Process`' stdio, Content-Length or lines), `Secrets` (the Keychain,
+  `Secrets.mm`; `Plugin.secret()`) — SDK 1.5. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -502,7 +505,9 @@ Guidance for AI agents working in this repository.
   `suggesterFor()`, a manifest's suggester (`"*"`: any syntax), made once,
   an adapter per document; `settings`, the manifests' settings, for
   a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron),
-  `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
+  `PluginProcess` (a plugin's `Process`: a `QProcess` here, the program
+  found in `LanguageServers::searchPath()`; a `RemoteProcess` on an ssh://
+  folder's host), `PluginViews` (`PluginPresenter`, a plugin's `Presenter` as the editor's
   `LinePresenter`; `PluginSuggester`, its `Suggester` as the editor's
   `InlineSuggester`, its tickets told apart by a serial; `PluginView`, the
   `ViewRef` over a split's editor; `PluginViewer`, the `ViewerRef` a

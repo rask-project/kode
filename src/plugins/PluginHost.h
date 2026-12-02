@@ -78,6 +78,7 @@ public:
     [[nodiscard]] QVariant setting(const QString &plugin, const QString &key) const override;
     void setSetting(const QString &plugin, const QString &key, const QVariant &value) override;
     void registerCommand(sdk::Command &command) override;
+    [[nodiscard]] std::unique_ptr<sdk::ProcessRun> startProcess(sdk::Process &process) override;
 
 signals:
     // A plugin asks for `file` (line and column 0-based, -1: the file only).

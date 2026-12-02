@@ -36,6 +36,7 @@ private slots:
     void loadsNothingInSafeMode();
     void givesWayToKodesShortcuts();
     void keepsSettings();
+    void keepsSecretSettingsInTheKeychain();
     void hidesADisabledPluginsCommands();
 
 private:

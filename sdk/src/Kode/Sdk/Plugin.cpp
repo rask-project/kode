@@ -1,6 +1,7 @@
 #include "Plugin.h"
 
 #include "Host.h"
+#include "Secrets.h"
 
 #include <QPointer>
 #include <QQmlContext>
@@ -68,6 +69,16 @@ void PluginAttached::setSetting(const QString &key, const QVariant &value)
     if (d->host != nullptr && !d->info.id.isEmpty()) {
         d->host->setSetting(d->info.id, key, value);
     }
+}
+
+QString PluginAttached::secret(const QString &key) const
+{
+    return d->info.id.isEmpty() ? QString{} : Secrets::read(d->info.id, key).value_or(QString{});
+}
+
+bool PluginAttached::setSecret(const QString &key, const QString &value)
+{
+    return !d->info.id.isEmpty() && Secrets::store(d->info.id, key, value).has_value();
 }
 
 PluginAttached *Plugin::qmlAttachedProperties(QObject *object)

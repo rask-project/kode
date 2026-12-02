@@ -89,6 +89,7 @@ private slots:
     void runsPrograms();
     // RemoteProcess through a host: fed, read, finished.
     void runsARemoteProcess();
+    void runsAPluginsProcessOnAHost();
     // With clangd installed: a remote document's error from clangd running
     // on the host (found on the login shell's PATH).
     void remoteClangdReportsAnError();

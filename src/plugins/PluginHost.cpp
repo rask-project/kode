@@ -1,5 +1,7 @@
 #include "PluginHost.h"
 
+#include "PluginProcess.h"
+
 #include <Kode/Sdk/Workspace.h>
 
 #include "Document.h"
@@ -483,6 +485,12 @@ void PluginHost::setSetting(const QString &plugin, const QString &key, const QVa
 void PluginHost::registerCommand(sdk::Command &command)
 {
     m_plugins->registerCommand(command);
+}
+
+std::unique_ptr<sdk::ProcessRun> PluginHost::startProcess(sdk::Process &process)
+{
+    const QStringList searchPath{m_open != nullptr ? m_open->languageServers()->searchPath() : QStringList{}};
+    return startPluginProcess(process, searchPath);
 }
 
 } // namespace kode

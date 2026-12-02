@@ -270,6 +270,8 @@ private:
     // The usable plugin's component of `list` for `file` ("plugin/Component"); empty: none.
     [[nodiscard]] QString shownBy(QList<plugins::Viewer> plugins::Manifest::*list, const QUrl &file) const;
     void changed(const QString &id);
+    // A setting of type "secret": the Keychain's.
+    [[nodiscard]] static QString secretSetting(const QString &id, const QString &key);
     // `load` with the crash guard on `entry` the first time its library may load.
     template <typename Load> void guarded(Entry &entry, Load load);
     // `entry`'s suggester `name`, made once; null when it fails (its error kept).

@@ -46,6 +46,10 @@ public:
     // Its own setting `key` (kept by Kode), else the manifest's default.
     Q_INVOKABLE [[nodiscard]] QVariant setting(const QString &key) const;
     Q_INVOKABLE void setSetting(const QString &key, const QVariant &value);
+    // Its secret `key` in the Keychain (Secrets; SDK 1.5): empty when none or unreadable.
+    Q_INVOKABLE [[nodiscard]] QString secret(const QString &key) const;
+    // Stored (an empty value removes it); false: the Keychain refused it.
+    Q_INVOKABLE bool setSecret(const QString &key, const QString &value);
 
 signals:
     void settingChanged(const QString &key);

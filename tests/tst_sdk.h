@@ -22,6 +22,13 @@ private slots:
     void streamsAnHttpAnswer();
     void sendsAnHttpBody();
     void failsAndCancelsHttp();
+    void runsAProcessHere();
+    void writesToAProcess();
+    void failsAndStopsAProcess();
+    void talksJsonRpc_data();
+    void talksJsonRpc();
+    void talksToAProgramFromQml();
+    void keepsSecrets();
 
 private:
     QTemporaryDir m_files;

@@ -2,7 +2,7 @@
 # backing the QML module Kode.Sdk, embedded in Kode.app. Versioned on its
 # own: plugins load in any Kode with the same major and a later minor.
 set(KODE_SDK_VERSION_MAJOR 1)
-set(KODE_SDK_VERSION_MINOR 4)
+set(KODE_SDK_VERSION_MINOR 5)
 set(KODE_SDK_VERSION "${KODE_SDK_VERSION_MAJOR}.${KODE_SDK_VERSION_MINOR}.0")
 set(KODE_SDK_VERSION_MAJOR ${KODE_SDK_VERSION_MAJOR} PARENT_SCOPE)
 set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)
@@ -13,9 +13,12 @@ set(public_headers
     src/Kode/Sdk/DocumentRef.h
     src/Kode/Sdk/Files.h
     src/Kode/Sdk/Http.h
+    src/Kode/Sdk/JsonRpc.h
     src/Kode/Sdk/LineLook.h
     src/Kode/Sdk/Plugin.h
     src/Kode/Sdk/Presenter.h
+    src/Kode/Sdk/Process.h
+    src/Kode/Sdk/Secrets.h
     src/Kode/Sdk/Suggester.h
     src/Kode/Sdk/Types.h
     src/Kode/Sdk/ViewRef.h
@@ -28,8 +31,11 @@ set(sources
     src/Kode/Sdk/Host.h
     src/Kode/Sdk/Host.cpp
     src/Kode/Sdk/Http.mm
+    src/Kode/Sdk/JsonRpc.cpp
     src/Kode/Sdk/Plugin.cpp
     src/Kode/Sdk/Presenter.cpp
+    src/Kode/Sdk/Process.cpp
+    src/Kode/Sdk/Secrets.mm
     src/Kode/Sdk/Suggester.cpp
     src/Kode/Sdk/ViewRef.cpp
     src/Kode/Sdk/ViewerRef.cpp
@@ -67,14 +73,14 @@ target_include_directories(kode_sdk
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Kode/Sdk
 )
-target_link_libraries(kode_sdk PUBLIC Qt6::Core Qt6::Qml Qt6::QmlIntegration PRIVATE "-framework Foundation")
+target_link_libraries(kode_sdk PUBLIC Qt6::Core Qt6::Qml Qt6::QmlIntegration PRIVATE "-framework Foundation" "-framework Security")
 # What a plugin is built against; Kode checks a manifest's "sdk" with them.
 target_compile_definitions(kode_sdk PUBLIC
     KODE_SDK_VERSION_MAJOR=${KODE_SDK_VERSION_MAJOR}
     KODE_SDK_VERSION_MINOR=${KODE_SDK_VERSION_MINOR}
 )
 target_compile_options(kode_sdk PRIVATE -fno-exceptions)
-set_source_files_properties(src/Kode/Sdk/Http.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+set_source_files_properties(src/Kode/Sdk/Http.mm src/Kode/Sdk/Secrets.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 foreach(source IN LISTS sources)
     if(source MATCHES "\\.(cpp|mm)$")

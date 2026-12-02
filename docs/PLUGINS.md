@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P4 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: **in progress** (P0–P4 and P6 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -241,10 +241,10 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | `ViewRef` | a split's view (a toolbar's `view`): its document, caret and selection, `presenting`; `select()`, `edit(edits, selection)` (one undo step), `focus()` | `EditorView` (`PluginView`) |
 | `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, images (local files, under the line's text or in its place), a heading's level, a line's block (code, rule, table row, centered, collapsed: no room unless the caret is on it); the caret's lines shown as typed. `linesChanged(first, last)` (SDK 1.4): only those lines counted and laid out again; `changed()`: all of them | `EditorView` (`LinePresenter`) |
 | `Files` | `read`, `write` (with the version read), `stat`, `list`, `watch`/`unwatch`, `create`, `rename`, `trash` — by URL, here or on a host; a file open in Kode is read as edited (unsaved) when asked so | `QFile`/`QSaveFile`, `remote::files`, `Fs`/`Watch` |
-| `Process` | `start({folder, program, arguments, environment, stdin})`: on the folder's machine, the program found in the search path (`LanguageServers::searchPath()` here, `process/which` there); stdout/stderr as lines or bytes, `write()`, `closeWrite()`, `signal()`, `exited(code)` | `QProcess`, `RemoteProcess` |
-| `JsonRpc` | a `Process`' stdio as JSON-RPC 2.0, framed by Content-Length (LSP) or by lines (ACP); requests with handlers, notifications, requests from the other side answered by the plugin | `lsp::Protocol` |
+| `Process` | ✅ SDK 1.5: `folder`, `program`, `arguments`, `environment` (this Mac's only), `start()`: on the folder's machine — here (file://, none: the home folder) the program found in `LanguageServers::searchPath()`, on a host (ssh://) on its login shell's PATH; stdout as bytes or lines (`readyRead()`, `readAll()`/`readLine()`, QML `text()`/`line()`), stderr's last 64 KB (a host's: its end, at exit), `write()`/`writeText()`, `closeWrite()`, `terminate()`, `started()`, `finished()` with `exitCode` and `error`; destroyed, it stops the program (TERM, KILL after 3 s) | `QProcess`, `RemoteProcess` (`src/plugins/PluginProcess`) |
+| `JsonRpc` | ✅ SDK 1.5: a `Process`' stdio as JSON-RPC 2.0, `framing` by Content-Length (LSP) or by lines (ACP); `request()` answered by callback (C++: `std::expected`, a context), `notify()`, `notified()`, the other side's `requested()` answered by `respond()`/`respondError()`; those waiting fail when the program ends | the SDK's own framing |
 | `Http` | requests with headers and a body, the response streamed (bytes, lines, server-sent events), cancel; the system's proxies and certificates. ✅ SDK 1.3: `Http::send()`/`Http.request()`, `HttpReply` (status, headers, `readAll()`/`readLine()`, `abort()`); plain HTTP to local hosts only (macOS's App Transport Security) | NSURLSession (`sdk/src/Kode/Sdk/Http.mm`) |
-| `Secrets` | `store(key, value)`, `read`, `remove`: the Keychain, an item per plugin and key | Security.framework (new; `rask` if another app wants it) |
+| `Secrets` | ✅ SDK 1.5: `Secrets::read/store/remove(plugin, key)`, QML `Plugin.secret(key)`/`Plugin.setSecret(key, value)`: the login Keychain, a generic password per plugin ("Kode plugin <id>") and key; a manifest's setting of type `secret` is kept there too (one an older Kode kept in QSettings moved on first read) | Security.framework (`sdk/src/Kode/Sdk/Secrets.mm`) |
 | `Highlighting` | `formats(text, syntax)`: a text's format ranges in the current theme, on a worker | `SyntaxHighlighter`'s definitions |
 | `Diff` | `lines(a, b)`: the changes between two texts, on a worker | `format::textDiff()` |
 | `Images` | `image://kodeimage/<url>`: any format ImageIO reads (PNG, JPEG, HEIC, WebP, GIF, TIFF, PSD, SVG through Qt), a host's through `Files`; size and frames | ImageIO (new) |
@@ -564,7 +564,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ✅ |
 | P4 — Installing: the registry, Settings > Plugins | ✅ |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
-| P6 — Processes, JSON-RPC, HTTP, secrets | 🟡 |
+| P6 — Processes, JSON-RPC, HTTP, secrets | ✅ |
 | P7 — Decorations, diagnostics, the diff view; Git | ⬜ |
 | P8 — Building; CMake | ⬜ |
 | P9 — Inline completion; Sufflør | 🟡 |
@@ -713,7 +713,7 @@ Tests: `hello` gaining one of each; each made only when shown.
 **Done when:** a plugin can place a page in the panel and the sidebar, an
 item in the status bar and a section in Settings.
 
-### P6 — Processes, JSON-RPC, HTTP, secrets
+### P6 — Processes, JSON-RPC, HTTP, secrets ✅
 
 `Process` (here and through `RemoteProcess`, the search paths), `JsonRpc`
 (Content-Length and lines; `LanguageServer` keeps its own framing),
@@ -723,9 +723,15 @@ framings against a stand-in, an HTTP stream from a local server, a secret
 stored and read.
 **Done when:** a plugin can run a program where the folder is, talk JSON-RPC
 to it, stream an HTTP answer and keep a key.
-**Status:** `Http` done (SDK 1.3; tests: a chunked stream read by lines,
+**Status:** ✅ `Http` (SDK 1.3; tests: a chunked stream read by lines,
 a POST's body and headers with an error status, a refused connection, an
-abort, a reply destroyed while running — against a local server).
+abort, a reply destroyed while running — against a local server). ✅
+`Process`, `JsonRpc`, `Secrets` (SDK 1.5; tests: a program's folder,
+environment, lines, stderr and exit code; stdin; a missing program; one
+stopped; on a stand-in host through the agent; JSON-RPC both framings
+against `cat` — a request, an error, a notification, one failed when the
+program ends —, from QML; secrets stored, replaced, removed; a secret
+setting in the Keychain, an old one moved there).
 
 ### P7 — Decorations, diagnostics, the diff view; Git
 
@@ -756,7 +762,8 @@ request while typing.
 Status: ✅ SDK 1.2's `Suggester` (and `DocumentRef.lineAt()`/`lineStart()`),
 the editor's side, Edit > Suggest, the manifest's settings in Settings >
 Plugins (a slice of P5); ✅ `rask-project/kode-sufflor` with llama.cpp;
-⬜ `editor-bench`; ⬜ other providers; ⬜ the API key in the Keychain (P6).
+⬜ `editor-bench`; ⬜ other providers; ✅ the API key in the Keychain (a
+`secret` setting, P6).
 **Done when:** suggestions from a local Qwen appear as one pauses and Tab
 takes them; typing costs nothing more than before (`editor-bench`).
 
