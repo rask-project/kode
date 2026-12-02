@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **proposal**. Stages are marked ✅ done · 🚧 in progress · ⬜ not
+Status: **in progress** (P0–P3 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -16,7 +16,7 @@ What drives the design: what each planned plugin needs from Kode.
 | Plugin | Repository | Gives | Needs from Kode |
 |---|---|---|---|
 | Markdown | `kode-markdown` | Markdown formatted as it is written, in the editor itself (only the caret's line shows its syntax), and a formatting bar (bold, italic, lists, quotes, tables, code, math…) | a **presenter** (how each line looks) and a **toolbar** under a split's bar, for a syntax; the view's selection and edits in one undo step |
-| Images | `kode-plugin-images` | a project's images shown in a split (zoom, fit, size, pixels) instead of the system's app | a **viewer** for file types; a file's bytes (here or on a host); decoding by ImageIO |
+| Images | `kode-images` | images in a split instead of the system's app (zoom, crop, resize, adjust, markup, export), SVGs drawn beside their text, Icon Composer icons | a **viewer** for file types, a **preview** for SVG; a file's bytes (here or on a host); saving through Kode |
 | Git | `kode-plugin-git` | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view** |
 | CMake | `kode-plugin-cmake` | configure, build, run, presets and targets; errors in the documents | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder |
 | Agents (ACP) | `kode-plugin-agents` | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…) | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
@@ -239,7 +239,7 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | `Workspace` | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `reveal(url)` (the sidebar); `buildFolder` set by a plugin (section 6) | `OpenDocuments`, `EditorWindow` |
 | `DocumentRef` | url, name, syntax, modified, version (a counter of edits), `text()` (a copy: for a preview, after `changed()` settles), `lines(first, last)`, `textAround(position, before, after)` (bounded: for completion), `applyEdits([{range, text}], version)` (one undo step, refused when the version moved), `save()` | `Document`, `TextDocument` |
 | `ViewRef` | a split's view (a toolbar's `view`): its document, caret and selection, `presenting`; `select()`, `edit(edits, selection)` (one undo step), `focus()` | `EditorView` (`PluginView`) |
-| `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, images (local files, under the line's text or in its place), a heading's level, a line's block (code, rule, table row, centered, collapsed: no room unless the caret is on it); the caret's lines shown as typed | `EditorView` (`LinePresenter`) |
+| `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, images (local files, under the line's text or in its place), a heading's level, a line's block (code, rule, table row, centered, collapsed: no room unless the caret is on it); the caret's lines shown as typed. `linesChanged(first, last)` (SDK 1.4): only those lines counted and laid out again; `changed()`: all of them | `EditorView` (`LinePresenter`) |
 | `Files` | `read`, `write` (with the version read), `stat`, `list`, `watch`/`unwatch`, `create`, `rename`, `trash` — by URL, here or on a host; a file open in Kode is read as edited (unsaved) when asked so | `QFile`/`QSaveFile`, `remote::files`, `Fs`/`Watch` |
 | `Process` | `start({folder, program, arguments, environment, stdin})`: on the folder's machine, the program found in the search path (`LanguageServers::searchPath()` here, `process/which` there); stdout/stderr as lines or bytes, `write()`, `closeWrite()`, `signal()`, `exited(code)` | `QProcess`, `RemoteProcess` |
 | `JsonRpc` | a `Process`' stdio as JSON-RPC 2.0, framed by Content-Length (LSP) or by lines (ACP); requests with handlers, notifications, requests from the other side answered by the plugin | `lsp::Protocol` |
@@ -301,8 +301,10 @@ each needs is in the last column.
 - **Its items** are made when shown and gone when hidden (`Loader`s), as
   Kode's.
 - **Crash guard:** before loading a plugin's dylib and making its
-  `service`, Kode writes `plugins/loading = <id>` and clears it once done;
-  a launch that finds it set disables that plugin and says so. `kode
+  `service`, Kode writes `plugins/loading = <id>` and clears it once done
+  (only until its library has loaded: what loads more of its module is not
+  written to disk); a launch that finds it set disables that plugin and
+  says so. `kode
   --safe-mode` (and launching with ⌥ held) loads none.
 - **Development:** `kode --plugin-folder <path to its build>` (`--plugin`
   is Qt's own option; or
@@ -545,8 +547,8 @@ Each ends with something usable and tested; none depends on a later one.
 | P0 — The SDK library and the host | ✅ |
 | P1 — Plugins found, enabled, loaded; commands | ✅ |
 | P2 — Toolbars and presenters; Markdown | ✅ |
-| P2b — Previews and viewers in a split; Images | 🟡 |
-| P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | 🟡 |
+| P2b — Previews and viewers in a split; Images | ✅ |
+| P3 — Packaging: `kode_add_plugin()`, the SDK's release, the template | ✅ |
 | P4 — Installing: the registry, Settings > Plugins | 🟡 |
 | P5 — The window's places: panel, sidebar, status bar, settings | ⬜ |
 | P6 — Processes, JSON-RPC, HTTP, secrets | 🟡 |
@@ -630,8 +632,14 @@ Settings > Plugins); `EditorPane` shows the toolbar under the bar
 Markdown written in its repository (`../kode-markdown`), loaded with
 `--plugin-folder ../kode-markdown/build`; its tests: each construct's
 look, the toolbar's edits.
+SDK 1.4: `Presenter.linesChanged(first, last)`, so an edit costs what it
+touches: the editor counts again and lays out only those lines (`changed()`
+still lays out all of them). Markdown parses once the edits of an event
+settle, on a worker past 256 KB, and tells only the lines that look
+otherwise. Edits reach the SDK's documents only once a plugin is active
+(`PluginHost::followEdits()`): without plugins typing costs nothing more.
 
-### P2b — Previews and viewers in a split; Images
+### P2b — Previews and viewers in a split; Images ✅
 
 Section 8 in Kode (`EditorPane`'s `Loader`, viewed documents in
 `OpenDocuments`, the session). Images written in its repository, loaded
@@ -643,10 +651,12 @@ too.
 **Status:** viewers done in Kode (tests: chosen by type and extension, a
 host's file too; a viewed document's saving through its views; turned
 off, no longer chosen); previews (chosen before a viewer of the type, the
-text read and edited through `ViewerRef.document`). Images
-(`rask-project/kode-images`) next.
+text read and edited through `ViewerRef.document`); a package a viewer
+shows (an `.icon`) a file in the sidebar and from the Finder. ✅ Images
+(`rask-project/kode-images`, SDK 1.3) released as 0.1.0 with Kode 1.5.0
+beta 4: images, SVG previews and Icon Composer icons (section 11).
 
-### P3 — Packaging
+### P3 — Packaging ✅
 
 ✅ `kode_add_plugin()` (the manifest checked in CMake, not by a JSON schema),
 the zip; ✅ `KodeSdk-<version>-macos-arm64.tar.xz` from `release.yml`;
@@ -655,7 +665,9 @@ the zip; ✅ `KodeSdk-<version>-macos-arm64.tar.xz` from `release.yml`;
 its CI and release workflows; ✅ `rask-project/kode-plugin-template` (a
 GitHub template: Sort Lines, a command with a QML service and C++)
 (CI: build against the SDK artifact, qmllint, tests; release: the zip).
-Markdown and Images moved onto it.
+Markdown and Images moved onto it, each releasing its zip from a tag
+(Images 0.1.0); the workflows install Qt's image formats
+(`qtimageformats`), as Kode bundles them.
 **Done when:** a tag on `kode-markdown` publishes a zip that Kode
 loads unpacked.
 
