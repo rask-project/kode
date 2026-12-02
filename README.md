@@ -212,40 +212,40 @@ so does the theme's version.
 
 ## Keyboard
 
-| Keys | Action |
-| --- | --- |
-| <kbd>⌘N</kbd> / <kbd>⇧⌘N</kbd> | New document / new window |
-| <kbd>⌘W</kbd> / <kbd>⇧⌘W</kbd> / <kbd>⌥⌘W</kbd> | Close document / all documents / the window |
-| <kbd>⌘D</kbd> / <kbd>⇧⌘D</kbd> / <kbd>⌥⌘D</kbd> | Split side by side / top and bottom / remove split |
-| <kbd>⌃Tab</kbd> | Switch documents |
-| <kbd>⌃⌘←</kbd> / <kbd>⌃⌘→</kbd> | Back / forward |
-| <kbd>⌃⌘S</kbd> | Show or hide the sidebar |
-| <kbd>⌘F</kbd> / <kbd>⌘R</kbd> / <kbd>⌘G</kbd> / <kbd>⌘E</kbd> | Find / replace / next match / use selection |
-| <kbd>⌘K</kbd> | Find file |
-| <kbd>⌘L</kbd> | Go to line |
-| <kbd>F2</kbd> / <kbd>⌘</kbd>-click, <kbd>F4</kbd> | Go to definition, switch header/source |
-| <kbd>⌥↩</kbd> / <kbd>⌃Space</kbd> | Quick fix / completions |
-| <kbd>⌃⇧I</kbd> / <kbd>⇧⌘B</kbd> / <kbd>⌥⇧↩</kbd> | Format / analyze project / apply fixes |
-| <kbd>⌥⌘0</kbd> | Show or hide the panel |
-| <kbd>⌥⌘S</kbd> | Save all |
-| <kbd>⌃D</kbd>, <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd> | Add a caret |
-| <kbd>⌘U</kbd> / <kbd>⇧⌘U</kbd> | Select block / step back |
-| <kbd>⌘/</kbd> / <kbd>⌥⌘/</kbd> | Line / block comment |
-| <kbd>⌥⌘←</kbd> / <kbd>⌥⌘→</kbd> | Fold / unfold |
-| <kbd>⌘[</kbd> / <kbd>⌘]</kbd> / <kbd>⌃I</kbd> | Outdent / indent / re-indent |
-| <kbd>⌘+</kbd> / <kbd>⌘-</kbd> / <kbd>⌘0</kbd> | Bigger / smaller / actual size |
+| Keys                                                          | Action                                             |
+| ------------------------------------------------------------- | -------------------------------------------------- |
+| <kbd>⌘N</kbd> / <kbd>⇧⌘N</kbd>                                | New document / new window                          |
+| <kbd>⌘W</kbd> / <kbd>⇧⌘W</kbd> / <kbd>⌥⌘W</kbd>               | Close document / all documents / the window        |
+| <kbd>⌘D</kbd> / <kbd>⇧⌘D</kbd> / <kbd>⌥⌘D</kbd>               | Split side by side / top and bottom / remove split |
+| <kbd>⌃Tab</kbd>                                               | Switch documents                                   |
+| <kbd>⌃⌘←</kbd> / <kbd>⌃⌘→</kbd>                               | Back / forward                                     |
+| <kbd>⌃⌘S</kbd>                                                | Show or hide the sidebar                           |
+| <kbd>⌘F</kbd> / <kbd>⌘R</kbd> / <kbd>⌘G</kbd> / <kbd>⌘E</kbd> | Find / replace / next match / use selection        |
+| <kbd>⌘K</kbd>                                                 | Find file                                          |
+| <kbd>⌘L</kbd>                                                 | Go to line                                         |
+| <kbd>F2</kbd> / <kbd>⌘</kbd>-click, <kbd>F4</kbd>             | Go to definition, switch header/source             |
+| <kbd>⌥↩</kbd> / <kbd>⌃Space</kbd>                             | Quick fix / completions                            |
+| <kbd>⌃⇧I</kbd> / <kbd>⇧⌘B</kbd> / <kbd>⌥⇧↩</kbd>              | Format / analyze project / apply fixes             |
+| <kbd>⌥⌘0</kbd>                                                | Show or hide the panel                             |
+| <kbd>⌥⌘S</kbd>                                                | Save all                                           |
+| <kbd>⌃D</kbd>, <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>                  | Add a caret                                        |
+| <kbd>⌘U</kbd> / <kbd>⇧⌘U</kbd>                                | Select block / step back                           |
+| <kbd>⌘/</kbd> / <kbd>⌥⌘/</kbd>                                | Line / block comment                               |
+| <kbd>⌥⌘←</kbd> / <kbd>⌥⌘→</kbd>                               | Fold / unfold                                      |
+| <kbd>⌘[</kbd> / <kbd>⌘]</kbd> / <kbd>⌃I</kbd>                 | Outdent / indent / re-indent                       |
+| <kbd>⌘+</kbd> / <kbd>⌘-</kbd> / <kbd>⌘0</kbd>                 | Bigger / smaller / actual size                     |
 
 ## Performance
 
 Kode's `EditorView` was measured against Qt Quick's `TextEdit` (Release
 build, Apple M1):
 
-| | 1 MB | 10 MB | 100 MB |
-| --- | ---: | ---: | ---: |
-| Open to first frame | 32 ms | 33 ms | 83 ms |
-| Worst keystroke | 13.4 ms | 13.2 ms | 12.9 ms |
-| Memory | 3 MB | 9 MB | 32 MB |
-| *TextEdit, open* | *483 ms* | *4.9 s* | *19.6 s* |
+|                     |     1 MB |   10 MB |   100 MB |
+| ------------------- | -------: | ------: | -------: |
+| Open to first frame |    32 ms |   33 ms |    83 ms |
+| Worst keystroke     |  13.4 ms | 13.2 ms |  12.9 ms |
+| Memory              |     3 MB |    9 MB |    32 MB |
+| _TextEdit, open_    | _483 ms_ | _4.9 s_ | _19.6 s_ |
 
 The method and every number are in [docs/editor-bench.md](docs/editor-bench.md).
 
