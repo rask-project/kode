@@ -387,6 +387,7 @@ ApplicationWindow {
         id: editorMenu
 
         readonly property url file: root.activeDocument ? root.activeDocument.fileUrl : ""
+        readonly property PluginCommands plugins: Plugins.commandsIn("editor/context")
 
         popupType: Popup.Native
 
@@ -453,6 +454,22 @@ ApplicationWindow {
             text: qsTr("Reveal in Finder")
             enabled: editorMenu.file.toString() !== ""
             onTriggered: sidebar.revealInFinder(editorMenu.file)
+        }
+        MenuSeparator {
+            visible: editorMenu.plugins.count > 0
+        }
+
+        // The plugins' commands for this menu (their manifests' "editor/context").
+        Instantiator {
+            model: editorMenu.plugins
+
+            delegate: PluginMenuItem {}
+
+            onObjectAdded: (index, object) => {
+                editorMenu.addItem(object);
+                (object as PluginMenuItem).added();
+            }
+            onObjectRemoved: (index, object) => editorMenu.removeItem(object)
         }
     }
 
@@ -1350,6 +1367,25 @@ ApplicationWindow {
                     enabled: (root.activeDocument?.fileUrl.toString() ?? "") !== "" && ["C", "C++", "ISO C++", "Objective-C", "Objective-C++"].includes(root.editor?.syntax ?? "")
                     shortcut: "F4"
                     onTriggered: root.activeView.switchHeaderSource()
+                }
+            }
+            MenuSeparator {}
+
+            // A plugin's marked lines (git's changes), as VS Code's Alt+F5.
+            MenuItem {
+                action: Action {
+                    text: qsTr("Next Change")
+                    enabled: root.editor !== null
+                    shortcut: "Alt+F5"
+                    onTriggered: root.editor.goToChange(true)
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: qsTr("Previous Change")
+                    enabled: root.editor !== null
+                    shortcut: "Alt+Shift+F5"
+                    onTriggered: root.editor.goToChange(false)
                 }
             }
             MenuSeparator {}

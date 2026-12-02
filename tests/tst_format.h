@@ -12,6 +12,7 @@ private slots:
     void initTestCase();
     void diffOfTheSameIsEmpty();
     void diffNarrowsToCharacters();
+    void lineDiffFindsTheRuns();
     void randomDiffsRebuildTheText();
     void tooManyEditsStillRebuildTheText();
     void formatsAsOneUndoStep();

@@ -20,9 +20,10 @@ template <typename T> void replaceLines(QList<T> &list, qsizetype line, qsizetyp
 
 } // namespace
 
-void Decorations::setMarks(QList<quint8> marks)
+void Decorations::setMarks(QList<quint8> marks, QObject *tip)
 {
     m_marks = std::move(marks);
+    m_markTip = tip;
 }
 
 void Decorations::setLabels(QList<Label> labels, QList<qint32> lineLabels, qint32 editedLabel, QObject *tip)

@@ -223,6 +223,15 @@ void TestPlugins::readsAManifest()
     const auto demo{kode::plugins::readManifest(manifestWith({}, {}), 1, 0)};
     QVERIFY(demo.has_value());
     QCOMPARE(demo->commands.constFirst().menu, u"Tools"_s);
+
+    // The editor's right-click menu.
+    const auto context{kode::plugins::readManifest(
+        manifestWith(u"\"title\": \"Run\""_s, u"\"title\": \"Run\", \"menu\": \"editor/context\""_s),
+        1,
+        0
+    )};
+    QVERIFY2(context.has_value(), qPrintable(context.error()));
+    QCOMPARE(context->commands.constFirst().menu, u"editor/context"_s);
 }
 
 void TestPlugins::refusesManifests_data()

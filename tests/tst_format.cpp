@@ -164,6 +164,32 @@ void TestFormat::diffNarrowsToCharacters()
     QCOMPARE(changes.first().text, u"    int a = "_s);
 }
 
+void TestFormat::lineDiffFindsTheRuns()
+{
+    using kode::format::lineDiff;
+    QVERIFY(lineDiff(u"a\nb\n", u"a\nb\n").isEmpty());
+    // A line changed, one inserted.
+    const QList<kode::format::LineChange> changed{lineDiff(u"a\nb\nc\nd\n", u"a\nB\nc\nx\nd\n")};
+    QCOMPARE(changed.size(), 2);
+    QCOMPARE(changed.at(0).before, 1);
+    QCOMPARE(changed.at(0).beforeCount, 1);
+    QCOMPARE(changed.at(0).after, 1);
+    QCOMPARE(changed.at(0).afterCount, 1);
+    QCOMPARE(changed.at(1).before, 3);
+    QCOMPARE(changed.at(1).beforeCount, 0);
+    QCOMPARE(changed.at(1).after, 3);
+    QCOMPARE(changed.at(1).afterCount, 1);
+    // One removed, and the last.
+    const QList<kode::format::LineChange> removed{lineDiff(u"a\nb\nc\nd\n", u"a\nc\n")};
+    QCOMPARE(removed.size(), 2);
+    QCOMPARE(removed.at(0).before, 1);
+    QCOMPARE(removed.at(0).beforeCount, 1);
+    QCOMPARE(removed.at(0).afterCount, 0);
+    QCOMPARE(removed.at(1).before, 3);
+    QCOMPARE(removed.at(1).after, 2);
+    QCOMPARE(removed.at(1).afterCount, 0);
+}
+
 void TestFormat::randomDiffsRebuildTheText()
 {
     QRandomGenerator random{20261129U};

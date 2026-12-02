@@ -163,7 +163,39 @@ QList<Match> commonEnds(const Lines &a, const Lines &b)
     return found;
 }
 
+// The matched lines, the ends of both texts last: the lines after the last match are compared too.
+QList<Match> matchedLines(const Lines &a, const Lines &b, qsizetype maxEdits)
+{
+    const std::optional<QList<QList<qsizetype>>> trace{search(a, b, maxEdits)};
+    QList<Match> matched{trace ? matches(*trace, a.text.size(), b.text.size()) : commonEnds(a, b)};
+    matched.append({.before = a.text.size(), .after = b.text.size()});
+    return matched;
+}
+
 } // namespace
+
+QList<LineChange> lineDiff(QStringView before, QStringView after, qsizetype maxEdits)
+{
+    if (before == after) {
+        return {};
+    }
+    const Lines a{splitLines(before)};
+    const Lines b{splitLines(after)};
+    QList<LineChange> changes;
+    Match next{};
+    for (const Match &match : matchedLines(a, b, maxEdits)) {
+        if (match.before > next.before || match.after > next.after) {
+            changes.append({
+                .before = next.before,
+                .beforeCount = match.before - next.before,
+                .after = next.after,
+                .afterCount = match.after - next.after,
+            });
+        }
+        next = {.before = match.before + 1, .after = match.after + 1};
+    }
+    return changes;
+}
 
 QList<TextDocument::Change> textDiff(QStringView before, QStringView after, qsizetype maxEdits)
 {
@@ -172,10 +204,7 @@ QList<TextDocument::Change> textDiff(QStringView before, QStringView after, qsiz
     }
     const Lines a{splitLines(before)};
     const Lines b{splitLines(after)};
-    const std::optional<QList<QList<qsizetype>>> trace{search(a, b, maxEdits)};
-    QList<Match> matched{trace ? matches(*trace, a.text.size(), b.text.size()) : commonEnds(a, b)};
-    // The end as a last match, so that the lines after the last one are compared too.
-    matched.append({.before = a.text.size(), .after = b.text.size()});
+    const QList<Match> matched{matchedLines(a, b, maxEdits)};
     QList<TextDocument::Change> changes;
     Match next{};
     for (const Match &match : std::as_const(matched)) {

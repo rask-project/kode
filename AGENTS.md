@@ -35,7 +35,7 @@ Guidance for AI agents working in this repository.
   `Rask.Platform` (`Appearance`, `SystemColors`), `Rask.Controls`
   (`BarButton` for the bars' buttons, `SearchBar`, `FilledTextField` for ⌘L's field, `HelpTag` for tooltips, `SegmentedControl` for Apply Fixes' scope, `Sheet` for the dialogs, `OverlayScrollBar` for the editor's
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
-  (`Alert`, `TextPrompt` for ssh's prompts, `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
+  (`Alert`, `TextPrompt` for ssh's prompts (`multiline`: the Git plugin's commit message), `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
   `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `ContextMenus`:
   `systemItems` off in `Main.qml`, the context menus without macOS's AutoFill,
@@ -71,7 +71,8 @@ Guidance for AI agents working in this repository.
   (the bars of the splits there fill the title bar, the top-left one after
   the window buttons), Ctrl+Tab for the active split's switcher, its splits (`Splits` + `PaneLayout`), the menus
   (actions go to the active split), the editor's right-click menu (the
-  same `Action`s, so their shortcuts show; `Popup.Native`), the file dialogs and the "Save
+  same `Action`s, so their shortcuts show; `Popup.Native`; then the plugins'
+  `editor/context` commands), the file dialogs and the "Save
   changes?" sheet (`review()` asks about each modified document in turn);
   File > Save All (⌥⌘S, `saveAll()`: each modified document in turn, a new
   one asking where; enabled by `OpenDocuments.anyModified`).
@@ -119,7 +120,10 @@ Guidance for AI agents working in this repository.
   as mkdir -p, a trailing '/' a folder —, Open ⌘↓, Rename in place F2, Duplicate, Move to Trash ⌘Delete or
   Delete, confirmed, Cut/Copy/Paste — the Edit menu's, acting on the tree
   while it has the focus —, Copy Path ⌥⌘C, Reveal in Finder ⌥⌘R; shortcuts
-  only while the tree has the focus); text, icon
+  only while the tree has the focus); a plugin's letter and color per file
+  (git's status: `FileDecorations`, a QML singleton the SDK's
+  `Files::decorate()` fills by folder; `at(url)` again when `revision`
+  moves; a folder above one gets a dot, an ignored file is dimmed); text, icon
   and row sizes from `Preferences.sidebarSize`; the plugins' pages
   (`Plugins.sidebarPages`) in place of the tree, a `SegmentedControl` (Files
   first) under the title bar while there are any (`page`);
@@ -377,7 +381,8 @@ Guidance for AI agents working in this repository.
   (`fs/stat`, `fs/read`), run through `RemoteProcess`. `Formatter`: one run (text and diff on workers, the command,
   one undo step; dropped when the text changes meanwhile; stdout ignored on
   a nonzero exit). `TextDiff`: `textDiff()`, the changes from one text to
-  another (Myers by lines, bounded, narrowed to characters).
+  another (Myers by lines, bounded, narrowed to characters); `lineDiff()`,
+  the line runs that changed (the SDK's `Diff::lines()`).
 - `src/lint/` — linting the project (`docs/FORMAT-AND-LINT.md`, section
   5b): `Linters` (owned by `OpenDocuments`, exposed as `linters`): a table
   of each language's linter (clang-tidy, qmllint, ruff, shellcheck, eslint —
@@ -496,7 +501,10 @@ Guidance for AI agents working in this repository.
   bars: the last active one, `Host::post()`/`withdraw()`) — SDK 1.5;
   `DocumentRef.setMarks()`/`setLabels()`/`setBands()`/`labelColumn`
   (`LineMark`, `LineLabel`, `LabelRun`, `LineBand`: the editor's
-  `Decorations`; colors as strings, the SDK has no QtGui) — SDK 1.6. Plugins see only these: nothing of the
+  `Decorations`; colors as strings, the SDK has no QtGui; a mark's tip
+  component), `Files::decorate()` (`FileDecoration`: the tree's letters),
+  `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash
+  here, `fs/trash` on a host) — SDK 1.6. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -758,7 +766,10 @@ Guidance for AI agents working in this repository.
   - `Decorations` — a plugin's lines (SDK 1.6), the document's
     (`TextDocument::decorations()`, `decorationsChanged()`; moved by
     edits, cleared by new text): marks per line (added, changed, removed
-    above: the gutter's left edge), labels (a list and each line's index;
+    above or below: the gutter's left edge; a click shows the plugin's tip
+    component, `markAt()`, `markTip()`, `markActivated()` for
+    `LabelTip.qml`; Navigate > Next/Previous Change, ⌥F5/⌥⇧F5:
+    `goToChange()`, round the end), labels (a list and each line's index;
     an edited line gets the `editedLabel`; the label column, shown on
     request, widens the gutter: a color bar and the text on a run's first
     row; the caret line's annotation after its text, one caret and no

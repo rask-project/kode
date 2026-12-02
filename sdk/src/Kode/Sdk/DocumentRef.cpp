@@ -150,9 +150,9 @@ bool DocumentRef::save()
     return d->host->save(d->id);
 }
 
-void DocumentRef::setMarks(const QList<LineMark> &marks)
+void DocumentRef::setMarks(const QList<LineMark> &marks, QObject *tip)
 {
-    d->host->setMarks(d->id, marks);
+    d->host->setMarks(d->id, marks, tip);
 }
 
 void DocumentRef::setLabels(

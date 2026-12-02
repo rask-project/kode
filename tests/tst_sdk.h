@@ -14,6 +14,8 @@ private slots:
     void readsADocumentsText();
     void appliesEditsInOneUndoStep();
     void decoratesADocumentsLines();
+    void diffsAndDecoratesFiles();
+    void trashesFiles();
     void followsEditsOnceAPluginIsActive();
     void refusesEditsThatDoNotFit();
     void tellsTheActiveDocumentAndFolder();

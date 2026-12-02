@@ -31,6 +31,13 @@ Flickable {
 
     // The pointer over a plugin's label (git's blame): its tip.
     function hoverLabel(position: point) {
+        if (labelTip.mark) {
+            if (editorView.markAt(position.x, position.y).line === labelTip.line)
+                labelTip.stay();
+            else
+                labelTip.leave();
+            return;
+        }
         const label = editorView.labelAt(position.x, position.y);
         if (label.line === undefined) {
             labelTip.leave();
@@ -158,7 +165,12 @@ Flickable {
         onLabelActivated: {
             const label = editorView.labelAt(labelHover.point.position.x, labelHover.point.position.y);
             if (label.line !== undefined)
-                labelTip.showNow(label.line, label.key, editorView.mapToGlobal(label.x, label.y + label.height));
+                labelTip.showNow(label.line, label.key, editorView.mapToGlobal(label.x, label.y + label.height), false);
+        }
+        onMarkActivated: {
+            const mark = editorView.markAt(labelHover.point.position.x, labelHover.point.position.y);
+            if (mark.line !== undefined)
+                labelTip.showNow(mark.line, "", editorView.mapToGlobal(mark.x + mark.width, mark.y + mark.height), true);
         }
 
         HoverHandler {

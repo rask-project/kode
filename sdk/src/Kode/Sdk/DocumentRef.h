@@ -78,7 +78,8 @@ public:
     // (empty: none) and moved by edits until then. An edited line gets
     // `labels[editedLabel]` (-1: none); `tip` (a Component, made with
     // `line` and `key`) shows over a label.
-    void setMarks(const QList<LineMark> &marks);
+    // A mark's `tip` (a Component, made with `line`) shows when it is clicked.
+    void setMarks(const QList<LineMark> &marks, QObject *tip = nullptr);
     void setLabels(const QList<LineLabel> &labels, const QList<LabelRun> &runs, qint64 editedLabel, QObject *tip);
     void setBands(const QList<LineBand> &bands);
     [[nodiscard]] bool labelColumn() const;

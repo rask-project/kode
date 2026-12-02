@@ -87,7 +87,7 @@ public:
     virtual bool applyEdits(quint64 id, const QList<Edit> &edits) = 0;
     virtual bool save(quint64 id) = 0;
     // A document's decorations (DocumentRef's, SDK 1.6).
-    virtual void setMarks(quint64 id, const QList<LineMark> &marks) = 0;
+    virtual void setMarks(quint64 id, const QList<LineMark> &marks, QObject *tip) = 0;
     virtual void setLabels(
         quint64 id,
         const QList<LineLabel> &labels,
@@ -107,6 +107,17 @@ public:
     virtual void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) = 0;
     virtual void stat(const QUrl &url, const QObject *context, Stated done) = 0;
     virtual void list(const QUrl &folder, const QObject *context, Listed done) = 0;
+    // To the Trash (a host's: its agent's), SDK 1.6.
+    virtual void trash(const QUrl &url, const QObject *context, Written done) = 0;
+    // The sidebar's decorations under `folder`, replacing its last (Files', SDK 1.6).
+    virtual void decorateFiles(const QUrl &folder, const QList<FileDecoration> &files) = 0;
+    // `before`'s lines that differ from `after`'s, worked out off the GUI thread (Diff's, SDK 1.6).
+    virtual void diffLines(
+        const QString &before,
+        const QString &after,
+        const QObject *context,
+        std::function<void(QList<LineChange>)> done
+    ) = 0;
 
     // Runs `process` (its folder, program, arguments, environment), telling it
     // what the program does (Process::runStarted()…); null: it failed, told so.

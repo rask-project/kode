@@ -2184,6 +2184,28 @@ bool EditorView::goToLine(const QString &target)
     return true;
 }
 
+bool EditorView::goToChange(bool forward)
+{
+    const Decorations &decorations{m_document->decorations()};
+    if (!decorations.hasMarks()) {
+        return false;
+    }
+    const qsizetype count{buffer().lineCount()};
+    const auto marked{[&decorations](qsizetype line) { return decorations.mark(line) != 0U; }};
+    // A run starts on a marked line after an unmarked one.
+    const auto starts{[&marked](qsizetype line) { return marked(line) && (line == 0 || !marked(line - 1)); }};
+    const qsizetype from{buffer().lineAt(m_cursor)};
+    for (qsizetype step{1}; step <= count; ++step) {
+        const qsizetype line{(forward ? from + step : from - step + count) % count};
+        if (starts(line)) {
+            emit navigationPoint(from, m_cursor - buffer().lineStart(from));
+            jumpTo(line, 0);
+            return true;
+        }
+    }
+    return false;
+}
+
 void EditorView::jumpTo(qint64 line, qint64 column)
 {
     restorePlace(line, column);
@@ -4308,7 +4330,7 @@ void EditorView::layoutLineDecorations()
     m_labelTexts.clear();
     previous.push_back(std::move(m_annotation));
     m_annotation = {};
-    const qreal markLeft{gutterWidth() - (padding / 2.0) + (((padding / 2.0) - markWidth) / 2.0)};
+    const qreal markLeft{this->markLeft()};
     const bool column{decorations.columnShown()};
     const qsizetype cursorLine{buffer().lineAt(m_cursor)};
     const Decorations::Label *above{nullptr};
@@ -4352,12 +4374,21 @@ void EditorView::appendMarkTints(const Row &row, quint32 mark, qreal left, QList
         const QRgb color{(mark & Decorations::Added) != 0U ? m_colors.added : m_colors.changed};
         tints.append({.rect = {left, row.top, markWidth, height}, .color = color});
     }
-    if ((mark & Decorations::RemovedAbove) != 0U) {
-        tints.append(
-            {.rect = {left - markWidth, row.top - (markWidth / 2.0), markWidth * 3.0, markWidth},
-             .color = m_colors.error}
-        );
+    // A triangle's place: a short bar across the line's edge.
+    for (const auto [kind, edge] :
+         {std::pair{Decorations::RemovedAbove, row.top}, {Decorations::RemovedBelow, row.top + height}}) {
+        if ((mark & kind) != 0U) {
+            tints.append(
+                {.rect = {left - markWidth, edge - (markWidth / 2.0), markWidth * 3.0, markWidth},
+                 .color = m_colors.error}
+            );
+        }
     }
+}
+
+qreal EditorView::markLeft() const
+{
+    return gutterWidth() - (padding / 2.0) + (((padding / 2.0) - markWidth) / 2.0);
 }
 
 void EditorView::layoutAnnotation(const Row &row, const Decorations::Label &label, std::vector<LabelText> &previous)
@@ -4440,6 +4471,36 @@ QVariantMap EditorView::labelAt(qreal x, qreal y) const
 QQmlComponent *EditorView::labelTip() const
 {
     return qobject_cast<QQmlComponent *>(m_document->decorations().tip());
+}
+
+QVariantMap EditorView::markAt(qreal x, qreal y) const
+{
+    const Decorations &decorations{m_document->decorations()};
+    // Wider than the mark, to be clicked.
+    const qreal left{markLeft() - markWidth};
+    if (!decorations.hasMarks() || x < left || x >= left + (3.0 * markWidth)) {
+        return {};
+    }
+    const auto found{std::ranges::find_if(m_rows, [this, y, &decorations](const Row &row) {
+        const qreal top{m_baseTop - m_contentY + row.top};
+        return row.rows > 0 && y >= top && y < top + (static_cast<qreal>(row.rows) * m_lineHeight) &&
+               decorations.mark(row.line) != 0U;
+    })};
+    if (found == m_rows.end()) {
+        return {};
+    }
+    return {
+        {QStringLiteral("line"), found->line},
+        {QStringLiteral("x"), left},
+        {QStringLiteral("y"), m_baseTop - m_contentY + found->top},
+        {QStringLiteral("width"), 3.0 * markWidth},
+        {QStringLiteral("height"), static_cast<qreal>(found->rows) * m_lineHeight},
+    };
+}
+
+QQmlComponent *EditorView::markTip() const
+{
+    return qobject_cast<QQmlComponent *>(m_document->decorations().markTip());
 }
 
 // --- input -------------------------------------------------------------------
@@ -4721,6 +4782,11 @@ void EditorView::mousePressEvent(QMouseEvent *event)
     forceActiveFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::RightButton) {
         pressForContextMenu(event->position());
+        event->accept();
+        return;
+    }
+    if (const QVariantMap mark{markAt(event->position().x(), event->position().y())}; !mark.isEmpty()) {
+        emit markActivated(mark.value(QStringLiteral("line")).toInt());
         event->accept();
         return;
     }

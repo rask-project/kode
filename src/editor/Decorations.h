@@ -22,6 +22,8 @@ public:
     static constexpr quint32 Changed{2U};
     // Lines were removed just above it.
     static constexpr quint32 RemovedAbove{4U};
+    // Lines were removed just below it (the last).
+    static constexpr quint32 RemovedBelow{8U};
 
     // What lines share: the text after the caret's line, the gutter
     // column's, the column's color bar, and the plugin's key (a commit).
@@ -38,8 +40,9 @@ public:
         QColor color;
     };
 
-    // Each line's marks from the first; lines past them have none.
-    void setMarks(QList<quint8> marks);
+    // Each line's marks from the first; lines past them have none; `tip`
+    // the plugin's component shown for a clicked mark.
+    void setMarks(QList<quint8> marks, QObject *tip);
     // `lineLabels`: each line's label (an index in `labels`, -1: none) from
     // the first; `editedLabel` the one an edited line gets (-1: none);
     // `tip` the plugin's component shown over a label.
@@ -59,6 +62,7 @@ public:
     [[nodiscard]] const Label *label(qsizetype line) const noexcept;
     [[nodiscard]] const QList<Band> &bands() const noexcept { return m_bands; }
     [[nodiscard]] QObject *tip() const noexcept { return m_tip; }
+    [[nodiscard]] QObject *markTip() const noexcept { return m_markTip; }
     // The gutter column shows (with labels to show).
     [[nodiscard]] bool columnShown() const noexcept { return columnWanted() && hasLabels(); }
     [[nodiscard]] bool columnWanted() const noexcept { return m_columnShown != 0U; }
@@ -71,6 +75,7 @@ private:
     QList<Band> m_bands;
     QList<quint8> m_marks;
     QPointer<QObject> m_tip;
+    QPointer<QObject> m_markTip;
     qsizetype m_columnLength{0};
     qint32 m_editedLabel{-1};
     quint32 m_columnShown{0U};

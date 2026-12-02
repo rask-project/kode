@@ -197,6 +197,11 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantMap labelAt(qreal x, qreal y) const;
     // The plugin's component shown over a label; null: none.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *labelTip() const;
+    // The document's mark at (x, y) in the view, on the gutter's edge: {line,
+    // x, y, width, height}; empty: none.
+    Q_INVOKABLE [[nodiscard]] QVariantMap markAt(qreal x, qreal y) const;
+    // The plugin's component shown for a clicked mark; null: none.
+    Q_INVOKABLE [[nodiscard]] QQmlComponent *markTip() const;
     [[nodiscard]] QString searchPattern() const;
     void setSearchPattern(const QString &pattern);
     [[nodiscard]] bool searchCaseSensitive() const;
@@ -314,6 +319,9 @@ public:
     // Moves the caret to "line" or "line:column" (from 1, clamped); false
     // when `target` is neither.
     Q_INVOKABLE bool goToLine(const QString &target);
+    // The caret to the next (or previous) run of marked lines, round the
+    // document's end (Navigate > Next Change); false: none.
+    Q_INVOKABLE bool goToChange(bool forward);
     // A jump to `line`, `column` (from 0) whose origin the caller recorded
     // (Go to Definition): the place it lands on is the one to come back to.
     Q_INVOKABLE void jumpTo(qint64 line, qint64 column);
@@ -385,6 +393,7 @@ signals:
     void diagnosticAreasChanged();
     // A click on a label in the gutter's column.
     void labelActivated(qint32 line);
+    void markActivated(qint32 line);
     // Highlighting went further down the text (a slice ahead of the view).
     void highlightingAdvanced();
 
@@ -745,6 +754,7 @@ private:
     void layoutLineDecorations();
     // A change's mark by `row`, `left` in the gutter.
     void appendMarkTints(const Row &row, quint32 mark, qreal left, QList<Shape> &tints) const;
+    [[nodiscard]] qreal markLeft() const;
     void layoutAnnotation(const Row &row, const Decorations::Label &label, std::vector<LabelText> &previous);
     [[nodiscard]] LabelText takeLabelText(std::vector<LabelText> &previous, qsizetype line, const QString &text);
     void placeLabels(QQuickWindow *window, EditorNode *node);

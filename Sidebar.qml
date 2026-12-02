@@ -626,8 +626,11 @@ Item {
             readonly property bool current: entry.fileUrl.toString() === sidebar.currentFile.toString()
             readonly property bool selected: entry.fileUrl.toString() === sidebar.selectedFile.toString()
             readonly property bool renaming: entry.fileUrl.toString() === sidebar.renaming.toString()
+            // A plugin's (git's status): {letter, color, dimmed, folder}.
+            readonly property var decoration: FileDecorations.revision >= 0 ? FileDecorations.at(entry.fileUrl) : ({})
+            readonly property bool decorated: entry.decoration.color !== undefined
 
-            implicitWidth: nameLabel.x + nameLabel.implicitWidth + 12
+            implicitWidth: nameLabel.x + nameLabel.implicitWidth + decorationLabel.implicitWidth + 24
             implicitHeight: sidebar.rowHeight
             onImplicitWidthChanged: tree.widest = Math.max(tree.widest, implicitWidth)
             Component.onCompleted: tree.widest = Math.max(tree.widest, implicitWidth)
@@ -684,8 +687,23 @@ Item {
                 anchors.leftMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: entry.fileName
-                color: SystemColors.label
+                color: entry.decorated && !entry.decoration.dimmed ? entry.decoration.color : SystemColors.label
+                opacity: entry.decoration.dimmed ? 0.5 : 1
                 font.pixelSize: sidebar.fontSize
+            }
+
+            // Its letter at the row's end, or a folder's dot.
+            Label {
+                id: decorationLabel
+
+                visible: entry.decorated && !entry.decoration.dimmed && !entry.renaming
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                text: entry.decoration.folder ? "•" : (entry.decoration.letter ?? "")
+                color: entry.decorated ? entry.decoration.color : "transparent"
+                font.pixelSize: sidebar.fontSize - 1
+                font.weight: Font.DemiBold
             }
 
             // Renaming in place: Return (or clicking away) renames, Escape keeps the name.

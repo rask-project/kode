@@ -5,9 +5,11 @@
 #include <Kode/Sdk/Workspace.h>
 
 #include "Document.h"
+#include "FileDecorations.h"
 #include "OpenDocuments.h"
 #include "Plugins.h"
 #include "TextDocument.h"
+#include "format/TextDiff.h"
 #include "remote/Files.h"
 #include "remote/Hosts.h"
 
@@ -351,7 +353,7 @@ TextDocument *PluginHost::textOf(quint64 id) const
     return document != nullptr ? document->textDocument() : nullptr;
 }
 
-void PluginHost::setMarks(quint64 id, const QList<sdk::LineMark> &marks)
+void PluginHost::setMarks(quint64 id, const QList<sdk::LineMark> &marks, QObject *tip)
 {
     TextDocument *const text{textOf(id)};
     if (text == nullptr) {
@@ -359,7 +361,9 @@ void PluginHost::setMarks(quint64 id, const QList<sdk::LineMark> &marks)
     }
     QList<quint8> lines;
     for (const sdk::LineMark &mark : marks) {
-        const qint64 count{(mark.kind & sdk::LineMark::RemovedAbove) != 0U ? 1 : mark.count};
+        const qint64 count{
+            (mark.kind & (sdk::LineMark::RemovedAbove | sdk::LineMark::RemovedBelow)) != 0U ? 1 : mark.count
+        };
         if (mark.line < 0 || count <= 0) {
             continue;
         }
@@ -370,7 +374,7 @@ void PluginHost::setMarks(quint64 id, const QList<sdk::LineMark> &marks)
             line |= static_cast<quint8>(mark.kind);
         }
     }
-    text->decorations().setMarks(std::move(lines));
+    text->decorations().setMarks(std::move(lines), tip);
     emit text->decorationsChanged();
 }
 
@@ -518,6 +522,80 @@ void PluginHost::stat(const QUrl &url, const QObject *context, Stated done)
             done(Result{entryOf(entries->constFirst())});
         });
     });
+}
+
+void PluginHost::trash(const QUrl &url, const QObject *context, Written done)
+{
+    using Result = std::expected<void, QString>;
+    if (url.isLocalFile()) {
+        runLocal<Result>(
+            *this,
+            context,
+            [path = url.toLocalFile()]() {
+                return QFile::moveToTrash(path)
+                           ? Result{}
+                           : Result{std::unexpected{
+                                 tr("“%1” could not be moved to the Trash.").arg(QFileInfo{path}.fileName())
+                             }};
+            },
+            std::move(done)
+        );
+        return;
+    }
+    withHost(url, context, [path = url.path(), done = Guarded<Result>{context, std::move(done)}](auto connection) {
+        if (!connection) {
+            done(Result{std::unexpected{connection.error()}});
+            return;
+        }
+        connection->get().request(
+            QStringLiteral("fs/trash"),
+            {{QStringLiteral("path"), path}},
+            [done](const remote::Connection::Result &trashed) {
+                done(trashed ? Result{} : Result{std::unexpected{trashed.error().message}});
+            }
+        );
+    });
+}
+
+void PluginHost::decorateFiles(const QUrl &folder, const QList<sdk::FileDecoration> &files)
+{
+    QList<FileDecorations::File> decorations;
+    decorations.reserve(files.size());
+    std::ranges::transform(files, std::back_inserter(decorations), [](const sdk::FileDecoration &file) {
+        return FileDecorations::File{
+            .path = file.path,
+            .letter = file.letter,
+            .color = QColor::fromString(file.color),
+            .flags = (file.flags & sdk::FileDecoration::Dimmed) != 0U ? FileDecorations::Dimmed : 0U,
+        };
+    });
+    FileDecorations::shared().set(folder, decorations);
+}
+
+void PluginHost::diffLines(
+    const QString &before,
+    const QString &after,
+    const QObject *context,
+    std::function<void(QList<sdk::LineChange>)> done
+)
+{
+    runLocal<QList<sdk::LineChange>>(
+        *this,
+        context,
+        [before, after] {
+            QList<sdk::LineChange> changes;
+            for (const format::LineChange &change : format::lineDiff(before, after)) {
+                changes.append({
+                    .before = change.before,
+                    .beforeCount = change.beforeCount,
+                    .after = change.after,
+                    .afterCount = change.afterCount,
+                });
+            }
+            return changes;
+        },
+        std::move(done)
+    );
 }
 
 void PluginHost::list(const QUrl &folder, const QObject *context, Listed done)

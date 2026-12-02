@@ -19,6 +19,8 @@ Item {
     property int line: -1
     property string key
     property point point
+    // A clicked mark's tip (view.markTip()), not a label's.
+    property bool mark: false
     required property EditorView view
 
     readonly property bool dark: Application.styleHints.colorScheme === Qt.ColorScheme.Dark
@@ -31,6 +33,7 @@ Item {
         }
         tip.line = line;
         tip.key = key;
+        tip.mark = false;
         tip.point = globalPoint;
         hideTimer.stop();
         if (window.visible)
@@ -39,12 +42,18 @@ Item {
             showTimer.restart();
     }
 
-    // Shown at once (a click).
-    function showNow(line: int, key: string, globalPoint: point) {
+    // Shown at once (a click on a label, or on a mark).
+    function showNow(line: int, key: string, globalPoint: point, mark: bool) {
         tip.line = line;
         tip.key = key;
+        tip.mark = mark;
         tip.point = globalPoint;
         tip.show();
+    }
+
+    // The pointer is still on what it shows.
+    function stay() {
+        hideTimer.stop();
     }
 
     function leave() {
@@ -59,11 +68,12 @@ Item {
         window.visible = false;
         holder.made?.destroy();
         holder.made = null;
+        tip.mark = false;
     }
 
     function show() {
         holder.made?.destroy();
-        holder.made = tip.view.labelTip()?.createObject(holder, {
+        holder.made = (tip.mark ? tip.view.markTip() : tip.view.labelTip())?.createObject(holder, {
             line: tip.line,
             key: tip.key
         }) ?? null;

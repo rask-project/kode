@@ -70,7 +70,7 @@ public:
     [[nodiscard]] qint64 lineStart(quint64 id, qint64 line) const override;
     bool applyEdits(quint64 id, const QList<sdk::Edit> &edits) override;
     bool save(quint64 id) override;
-    void setMarks(quint64 id, const QList<sdk::LineMark> &marks) override;
+    void setMarks(quint64 id, const QList<sdk::LineMark> &marks, QObject *tip) override;
     void setLabels(
         quint64 id,
         const QList<sdk::LineLabel> &labels,
@@ -86,7 +86,15 @@ public:
     void readFile(const QUrl &file, const QObject *context, BytesRead done) override;
     void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) override;
     void stat(const QUrl &url, const QObject *context, Stated done) override;
+    void trash(const QUrl &url, const QObject *context, Written done) override;
     void list(const QUrl &folder, const QObject *context, Listed done) override;
+    void decorateFiles(const QUrl &folder, const QList<sdk::FileDecoration> &files) override;
+    void diffLines(
+        const QString &before,
+        const QString &after,
+        const QObject *context,
+        std::function<void(QList<sdk::LineChange>)> done
+    ) override;
 
     [[nodiscard]] PluginInfo pluginFor(const QUrl &source) const override;
     [[nodiscard]] QObject *service(const QString &plugin) const override;

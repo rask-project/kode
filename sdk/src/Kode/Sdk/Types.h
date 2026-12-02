@@ -36,6 +36,8 @@ struct LineMark {
     static constexpr quint64 Changed{2U};
     // Lines were removed just above `line` (count ignored).
     static constexpr quint64 RemovedAbove{4U};
+    // Lines were removed just below `line`, the last (count ignored).
+    static constexpr quint64 RemovedBelow{8U};
 
     qint64 line{0};
     qint64 count{1};
@@ -64,6 +66,27 @@ struct LineBand {
     qint64 line{0};
     qint64 count{1};
     QString color;
+};
+
+// Lines before..before + beforeCount - 1 of a text became after..after +
+// afterCount - 1 of another (a count of 0: lines inserted or removed there).
+struct LineChange {
+    qint64 before{0};
+    qint64 beforeCount{0};
+    qint64 after{0};
+    qint64 afterCount{0};
+};
+
+// A file in the sidebar's tree: a letter after its name and its color
+// ("#rrggbb"), or dimmed; the folders above it get a dot in its color.
+struct FileDecoration {
+    static constexpr quint64 Dimmed{1U};
+
+    // Under the folder decorated, '/' between its parts.
+    QString path;
+    QString letter;
+    QString color;
+    quint64 flags{0U};
 };
 
 } // namespace kode::sdk

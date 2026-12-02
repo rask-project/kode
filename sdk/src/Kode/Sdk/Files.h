@@ -45,7 +45,14 @@ public:
         const QObject *context,
         std::function<void(std::expected<QList<FileEntry>, QString>)> done
     );
+    // SDK 1.6: a file or folder to the Trash (on a host, its own).
+    static void trash(const QUrl &url, const QObject *context, std::function<void(std::expected<void, QString>)> done);
+    // SDK 1.6: the sidebar's decorations of the files under `folder`,
+    // replacing its last ones (empty: none).
+    static void decorate(const QUrl &folder, const QList<FileDecoration> &files);
 
+    // callback(error)
+    Q_INVOKABLE void trash(const QUrl &url, const QJSValue &callback);
     // callback(error, text): read as UTF-8.
     Q_INVOKABLE void readText(const QUrl &file, const QJSValue &callback);
     // callback(error)

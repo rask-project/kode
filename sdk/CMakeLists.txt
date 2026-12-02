@@ -10,6 +10,7 @@ set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)
 include(GenerateExportHeader)
 
 set(public_headers
+    src/Kode/Sdk/Diff.h
     src/Kode/Sdk/DocumentRef.h
     src/Kode/Sdk/Files.h
     src/Kode/Sdk/Http.h
@@ -27,6 +28,7 @@ set(public_headers
     src/Kode/Sdk/Workspace.h
 )
 set(sources
+    src/Kode/Sdk/Diff.cpp
     src/Kode/Sdk/DocumentRef.cpp
     src/Kode/Sdk/Files.cpp
     src/Kode/Sdk/Host.h

@@ -1,10 +1,12 @@
 #include "tst_sdk.h"
 
 #include "Document.h"
+#include "FileDecorations.h"
 #include "OpenDocuments.h"
 #include "PluginHost.h"
 #include "TextDocument.h"
 
+#include <Kode/Sdk/Diff.h>
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Http.h>
@@ -187,14 +189,18 @@ void TestSdk::decoratesADocumentsLines()
     const kode::Decorations &decorations{text.decorations()};
     QSignalSpy changed{&text, &kode::TextDocument::decorationsChanged};
 
+    QObject markTip;
     ref->setMarks(
-        {{.line = 1, .count = 2, .kind = LineMark::Changed}, {.line = 3, .count = 1, .kind = LineMark::RemovedAbove}}
+        {{.line = 1, .count = 2, .kind = LineMark::Changed},
+         {.line = 3, .count = 1, .kind = LineMark::RemovedAbove | LineMark::RemovedBelow}},
+        &markTip
     );
     QCOMPARE(changed.count(), 1);
+    QCOMPARE(decorations.markTip(), &markTip);
     QCOMPARE(decorations.mark(0), 0U);
     QCOMPARE(decorations.mark(1), kode::Decorations::Changed);
     QCOMPARE(decorations.mark(2), kode::Decorations::Changed);
-    QCOMPARE(decorations.mark(3), kode::Decorations::RemovedAbove);
+    QCOMPARE(decorations.mark(3), kode::Decorations::RemovedAbove | kode::Decorations::RemovedBelow);
 
     // Runs of labels; a run naming no label is left out.
     QObject tip;
@@ -226,6 +232,72 @@ void TestSdk::decoratesADocumentsLines()
     ref->setMarks({});
     QCOMPARE(decorations.mark(1), 0U);
     QVERIFY(decorations.label(0) != nullptr);
+}
+
+void TestSdk::trashesFiles()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    const QString path{m_files.filePath(u"trashed.txt"_s)};
+    QFile file{path};
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    std::optional<std::expected<void, QString>> trashed;
+    kode::sdk::Files::trash(QUrl::fromLocalFile(path), &documents, [&trashed](std::expected<void, QString> result) {
+        trashed = std::move(result);
+    });
+    QTRY_VERIFY(trashed.has_value());
+    QVERIFY(trashed->has_value());
+    QVERIFY(!QFile::exists(path));
+
+    std::optional<std::expected<void, QString>> missing;
+    kode::sdk::Files::trash(QUrl::fromLocalFile(path), &documents, [&missing](std::expected<void, QString> result) {
+        missing = std::move(result);
+    });
+    QTRY_VERIFY(missing.has_value());
+    QVERIFY(!missing->has_value());
+}
+
+void TestSdk::diffsAndDecoratesFiles()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    std::optional<QList<kode::sdk::LineChange>> found;
+    kode::sdk::Diff::lines(
+        u"a\nb\nc\n"_s,
+        u"a\nB\nc\nd\n"_s,
+        &documents,
+        [&found](QList<kode::sdk::LineChange> changes) { found = std::move(changes); }
+    );
+    QVERIFY(!found.has_value());
+    QTRY_VERIFY(found.has_value());
+    QCOMPARE(found->size(), 2);
+    QCOMPARE(found->at(0).before, 1);
+    QCOMPARE(found->at(0).afterCount, 1);
+    QCOMPARE(found->at(1).beforeCount, 0);
+    QCOMPARE(found->at(1).after, 3);
+
+    // The tree's: a file's letter and color, its folders' dot, a dimmed one.
+    const QUrl folder{QUrl::fromLocalFile(m_files.path())};
+    const kode::FileDecorations &tree{kode::FileDecorations::shared()};
+    const QSignalSpy changed{&tree, &kode::FileDecorations::changed};
+    kode::sdk::Files::decorate(
+        folder,
+        {{.path = u"src/a.cpp"_s, .letter = u"M"_s, .color = u"#ff0000"_s, .flags = 0U},
+         {.path = u"build"_s, .letter = {}, .color = u"#888888"_s, .flags = kode::sdk::FileDecoration::Dimmed}}
+    );
+    QCOMPARE(changed.count(), 1);
+    const QVariantMap file{tree.at(QUrl::fromLocalFile(m_files.filePath(u"src/a.cpp"_s)))};
+    QCOMPARE(file.value(u"letter"_s).toString(), u"M"_s);
+    QCOMPARE(file.value(u"color"_s).value<QColor>(), QColor{Qt::red});
+    const QVariantMap src{tree.at(QUrl::fromLocalFile(m_files.filePath(u"src"_s) + u'/'))};
+    QVERIFY(src.value(u"folder"_s).toBool());
+    QVERIFY(tree.at(QUrl::fromLocalFile(m_files.filePath(u"build"_s))).value(u"dimmed"_s).toBool());
+    QVERIFY(tree.at(QUrl::fromLocalFile(m_files.filePath(u"other.txt"_s))).isEmpty());
+    // Replaced as a whole.
+    kode::sdk::Files::decorate(folder, {});
+    QVERIFY(tree.at(QUrl::fromLocalFile(m_files.filePath(u"src/a.cpp"_s))).isEmpty());
+    QCOMPARE(changed.count(), 2);
 }
 
 void TestSdk::followsEditsOnceAPluginIsActive()

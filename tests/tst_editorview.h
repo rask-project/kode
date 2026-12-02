@@ -74,4 +74,6 @@ private slots:
     void decorationsFollowEdits();
     void labelShowsAfterTheCaretsLineOnly();
     void labelColumnWidensTheGutter();
+    void marksAreClicked();
+    void goesToChanges();
 };

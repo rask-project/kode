@@ -226,10 +226,11 @@ there.
   Trash). A group's title: Stage All, Unstage All, Discard All.
 #### The commit
 
-- The commit message (a field that grows to 6 lines; the first
-  line's length shown past 50, red past 72), Commit (⌘↩), a menu beside it:
-  Amend (the last message filled in), Sign Off, Commit All (stages tracked
-  changes first, when nothing is staged — asked once). Hooks run as git
+- Commit… opens the message in a native sheet on the window (`TextPrompt`
+  with `multiline`: an `NSTextView`, Return breaks the line, ⌘↩ commits;
+  what was typed kept when it is cancelled or the commit fails); a menu
+  beside it: Amend (the last message filled in), Sign Off, Commit All
+  (stages tracked changes first; asked when nothing is staged). Hooks run as git
   runs them; a failing hook's output in an alert.
 
 ### Diffs
@@ -440,9 +441,9 @@ git's; they stay in P7 as planned.
 |---|---|
 | G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching | 🟡 lines, tips |
 | G1 — The plugin's base; blame (line, tip, file); the branch item | ✅ |
-| G2 — Changed lines in the gutter, the peek; the tree's status | ⬜ |
+| G2 — Changed lines in the gutter, the peek; the tree's status | 🚧 |
 | G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | ⬜ |
-| G4 — The Git page: stage, unstage, discard, commit; `DiffView` | ⬜ |
+| G4 — The Git page: stage, unstage, discard, commit; `DiffView` | 🚧 |
 | G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | ⬜ |
 | G6 — History, commit details, line history; `openText()` | ⬜ |
 | G7 — Conflicts; stash; Output | ⬜ |
@@ -486,6 +487,16 @@ Change, Next/Previous Change, the tree's letters and colors.
 **Done when:** editing a file marks its lines as one types, a change is
 reverted or staged from its peek, and the tree shows what `git status`
 does.
+**Status:** 🚧 on this Mac: the marks against the index (`Changes`: `git
+show :path`, `Diff.lines()` 250 ms after an edit; added, changed, removed
+above and below), a mark's tip (`ChangeTip`: the index's lines, Revert,
+Stage with `git apply --cached --unidiff-zero`), Navigate > Next/Previous
+Change (⌥F5, ⌥⇧F5: `EditorView::goToChange()`), Stage File in the editor's
+right-click menu (the document's text as edited: `hash-object`,
+`update-index --add`), the tree's letters, colors
+and folders' dots from `git status --porcelain=v2 -z` (`Files.decorate()`,
+`FileDecorations`); ignored files dimmed; checked by hand here. ⬜ On a
+host.
 
 ### G3 — Worktrees
 
@@ -504,6 +515,16 @@ message, the merge left to the terminal).
 The Git page, `DiffView` in a split, Compare With.
 **Done when:** a change is staged, reviewed in a diff and committed from
 Kode, and amended.
+**Status:** 🚧 the page (`GitPage`, `Repository`: `git status
+--porcelain=v2 -z --untracked-files=all`), its groups (Merge Changes,
+Staged, Changes, Untracked; collapsed by their title), stage, unstage
+(`rm --cached` before the first commit), discard (asked; untracked files
+to the Trash: `Files.trash()`, SDK 1.6) by file and by group, paths on
+stdin (`--pathspec-from-file`, literal), Commit… (the message in a native
+sheet; nothing staged: asked, Commit All), Amend (the last message filled in), Sign Off; a click opens
+the file. Checked by hand here. ⬜ `DiffView` (a click opens the diff),
+Compare With, the page's count on its icon, ⌃⇧G; changes made outside
+Kode show when it comes back to the front (no watching yet: `Files.watch()`).
 
 ### G5 — Branches and remotes
 

@@ -77,6 +77,16 @@ void Files::stat(const QUrl &url, const QObject *context, std::function<void(std
     host->stat(url, context, std::move(done));
 }
 
+void Files::trash(const QUrl &url, const QObject *context, std::function<void(std::expected<void, QString>)> done)
+{
+    Host *const host{Host::instance()};
+    if (host == nullptr) {
+        done(std::unexpected{noHost()});
+        return;
+    }
+    host->trash(url, context, std::move(done));
+}
+
 void Files::list(
     const QUrl &folder,
     const QObject *context,
@@ -89,6 +99,13 @@ void Files::list(
         return;
     }
     host->list(folder, context, std::move(done));
+}
+
+void Files::decorate(const QUrl &folder, const QList<FileDecoration> &files)
+{
+    if (Host *const host{Host::instance()}) {
+        host->decorateFiles(folder, files);
+    }
 }
 
 void Files::readText(const QUrl &file, const QJSValue &callback)
@@ -105,6 +122,13 @@ void Files::readText(const QUrl &file, const QJSValue &callback)
 void Files::writeText(const QUrl &file, const QString &text, const QJSValue &callback)
 {
     write(file, text.toUtf8(), this, [callback](const std::expected<void, QString> &result) {
+        answer(callback, result ? QString{} : result.error());
+    });
+}
+
+void Files::trash(const QUrl &url, const QJSValue &callback)
+{
+    trash(url, this, [callback](const std::expected<void, QString> &result) {
         answer(callback, result ? QString{} : result.error());
     });
 }

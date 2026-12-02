@@ -1305,7 +1305,7 @@ void TestEditorView::decorationsFollowEdits()
         1,
         nullptr
     );
-    decorations.setMarks({0U, quint8{kode::Decorations::Changed}, 0U, quint8{kode::Decorations::Added}, 0U});
+    decorations.setMarks({0U, quint8{kode::Decorations::Changed}, 0U, quint8{kode::Decorations::Added}, 0U}, nullptr);
     decorations.setBands({{.first = 3, .count = 2, .color = QColor{Qt::yellow}}});
 
     // A line typed after "b": b edited, x new, the rest one line down.
@@ -1394,6 +1394,68 @@ void TestEditorView::labelShowsAfterTheCaretsLineOnly()
     editor.select(0, 5);
     QTRY_VERIFY(labelOnLine(editor, third).isEmpty());
     QVERIFY(labelOnLine(editor, first).isEmpty());
+}
+
+void TestEditorView::marksAreClicked()
+{
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({600.0, 300.0});
+    window.resize(600, 300);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    editor.setText(QStringLiteral("one\ntwo\nthree"));
+    kode::TextDocument &document{*editor.document()};
+    QObject tip;
+    document.decorations().setMarks({0U, quint8{kode::Decorations::Changed}, 0U}, &tip);
+    emit document.decorationsChanged();
+    editor.setCursorPosition(document.buffer().lineStart(1));
+    QTRY_VERIFY(editor.cursorRectangle().isValid());
+    const qreal y{editor.cursorRectangle().center().y()};
+    // On the gutter's edge, before the text, once laid out.
+    const auto markX{[&editor, y] {
+        qreal x{0.0};
+        while (x < editor.gutterWidth() && editor.markAt(x, y).isEmpty()) {
+            x += 1.0;
+        }
+        return x;
+    }};
+    QTRY_VERIFY(markX() < editor.gutterWidth());
+    const qreal x{markX()};
+    QVERIFY(x > editor.gutterWidth() / 2.0);
+    QCOMPARE(editor.markAt(x, y).value(QStringLiteral("line")).toInt(), 1);
+    QVERIFY(editor.markAt(x, editor.cursorRectangle().top() - editor.cursorRectangle().height()).isEmpty());
+    QSignalSpy activated{&editor, &kode::EditorView::markActivated};
+    QTest::mouseClick(&window, Qt::LeftButton, {}, QPoint{qRound(x + 1.0), qRound(y)});
+    QTRY_COMPARE(activated.count(), 1);
+    QCOMPARE(activated.front().front().toInt(), 1);
+}
+
+void TestEditorView::goesToChanges()
+{
+    kode::EditorView editor;
+    editor.setText(QStringLiteral("a\nb\nc\nd\ne\nf"));
+    QVERIFY(!editor.goToChange(true));
+    kode::TextDocument &document{*editor.document()};
+    const auto line{[&editor, &document] { return document.buffer().lineAt(editor.cursorPosition()); }};
+    // Runs: line 1, lines 3-4.
+    document.decorations().setMarks(
+        {0U, quint8{kode::Decorations::Changed}, 0U, quint8{kode::Decorations::Added}, quint8{kode::Decorations::Added}
+        },
+        nullptr
+    );
+    QVERIFY(editor.goToChange(true));
+    QCOMPARE(line(), 1);
+    QVERIFY(editor.goToChange(true));
+    QCOMPARE(line(), 3);
+    // Round the end.
+    QVERIFY(editor.goToChange(true));
+    QCOMPARE(line(), 1);
+    QVERIFY(editor.goToChange(false));
+    QCOMPARE(line(), 3);
+    QVERIFY(editor.goToChange(false));
+    QCOMPARE(line(), 1);
 }
 
 void TestEditorView::labelColumnWidensTheGutter()
