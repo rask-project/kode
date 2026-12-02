@@ -167,7 +167,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         // Icons alone when the bar is too narrow for the titles.
         width: Math.max(0, Math.min(implicitWidth, end - x))
-        implicitHeight: 20
+        // The bar is 28 tall.
+        implicitHeight: 22
         font.pixelSize: 11
         visible: bar.pagesShown
         segments: bar.pages

@@ -451,14 +451,13 @@ Item {
         anchors.top: titleBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        height: visible ? 30 : 0
+        height: visible ? 38 : 0
         visible: sidebar.folder.toString() !== "" && sidebar.pluginPages.length > 0
 
         SegmentedControl {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, parent.width - 16)
-            implicitHeight: 20
-            font.pixelSize: 11
+            font.pixelSize: 12
             segments: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
             icons: ["folder"].concat(sidebar.pluginPages.map(page => page.icon))
             currentIndex: sidebar.page

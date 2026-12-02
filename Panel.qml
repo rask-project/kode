@@ -75,14 +75,11 @@ Item {
             id: pageButtons
 
             readonly property real room: titleBar.width - 12 - panel.trailingRoom
-            readonly property real iconsWidth: panel.pages.length * (iconSize + 18) + leftPadding + rightPadding
-
             anchors.right: parent.right
             anchors.rightMargin: panel.trailingRoom
             anchors.verticalCenter: parent.verticalCenter
             width: iconsWidth
-            implicitHeight: 20
-            font.pixelSize: 11
+            font.pixelSize: 12
             visible: !panel.atBottom && panel.pages.length > 1 && iconsWidth <= room
             segments: panel.pages.map(page => page.title)
             icons: panel.pages.map(page => page.icon)
