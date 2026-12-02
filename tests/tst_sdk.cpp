@@ -8,6 +8,7 @@
 
 #include <Kode/Sdk/Diff.h>
 #include <Kode/Sdk/DocumentRef.h>
+#include <Kode/Sdk/FileWatch.h>
 #include <Kode/Sdk/Files.h>
 #include <Kode/Sdk/Http.h>
 #include <Kode/Sdk/JsonRpc.h>
@@ -16,6 +17,7 @@
 #include <Kode/Sdk/Secrets.h>
 #include <Kode/Sdk/Workspace.h>
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonObject>
@@ -398,6 +400,39 @@ void TestSdk::comparesThroughKode()
     QCOMPARE(shown.at(1).at(0).value<kode::Document *>(), comparison);
     QTRY_COMPARE(comparison->comparison()->changeCount(), 0);
     QCOMPARE(documents.count(), 1);
+}
+
+void TestSdk::watchesFilesAndFolders()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    QVERIFY(QDir{m_files.path()}.mkpath(u"watched"_s));
+    const QUrl folder{QUrl::fromLocalFile(m_files.filePath(u"watched"_s))};
+    const QUrl file{createFile(m_files, u"watched/HEAD"_s, "one")};
+    kode::sdk::FileWatch watch;
+    QSignalSpy changed{&watch, &kode::sdk::FileWatch::changed};
+    // A trailing slash is not part of the URL told.
+    watch.setUrls({QUrl{folder.toString() + u'/'}, file});
+    QCOMPARE(watch.urls(), (QList<QUrl>{folder, file}));
+
+    // A folder's new entry.
+    createFile(m_files, u"watched/new"_s, "x");
+    QTRY_VERIFY(changed.contains(QVariantList{folder}));
+    changed.clear();
+    // A file replaced by renaming over it (git's locks), twice: still watched.
+    for (const QByteArray bytes : {"two"_ba, "three"_ba}) {
+        createFile(m_files, u"watched/HEAD.lock"_s, bytes);
+        QFile::remove(file.toLocalFile());
+        QVERIFY(QFile::rename(m_files.filePath(u"watched/HEAD.lock"_s), file.toLocalFile()));
+        QTRY_VERIFY(changed.contains(QVariantList{file}));
+        changed.clear();
+    }
+
+    // Unwatched: nothing more.
+    watch.setUrls({});
+    createFile(m_files, u"watched/later"_s, "x");
+    QTest::qWait(300);
+    QVERIFY(changed.isEmpty());
 }
 
 void TestSdk::readsAndWritesFilesHere()

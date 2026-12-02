@@ -12,6 +12,7 @@ include(GenerateExportHeader)
 set(public_headers
     src/Kode/Sdk/Diff.h
     src/Kode/Sdk/DocumentRef.h
+    src/Kode/Sdk/FileWatch.h
     src/Kode/Sdk/Files.h
     src/Kode/Sdk/Http.h
     src/Kode/Sdk/JsonRpc.h
@@ -30,6 +31,7 @@ set(public_headers
 set(sources
     src/Kode/Sdk/Diff.cpp
     src/Kode/Sdk/DocumentRef.cpp
+    src/Kode/Sdk/FileWatch.cpp
     src/Kode/Sdk/Files.cpp
     src/Kode/Sdk/Host.h
     src/Kode/Sdk/Host.cpp

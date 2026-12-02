@@ -514,7 +514,9 @@ Guidance for AI agents working in this repository.
   component), `Files::decorate()` (`FileDecoration`: the tree's letters),
   `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash
   here, `fs/trash` on a host), `Workspace.compare()` (two texts of a file in
-  Kode's `DiffView`) — SDK 1.6. Plugins see only these: nothing of the
+  Kode's `DiffView`), `FileWatch` (changes to files and folders:
+  `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by
+  renaming watched again, the agent's `watch/set` on a host) — SDK 1.6. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

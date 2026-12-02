@@ -6,6 +6,7 @@
 #include <Kode/Sdk/Host.h>
 #include <Kode/Sdk/Notification.h>
 
+#include <QFileSystemWatcher>
 #include <QHash>
 #include <QPointer>
 #include <QUrl>
@@ -83,6 +84,8 @@ public:
     void setLabelColumn(quint64 id, bool shown) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
+    void watch(const QUrl &url) override;
+    void unwatch(const QUrl &url) override;
 
     void readFile(const QUrl &file, const QObject *context, BytesRead done) override;
     void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) override;
@@ -111,6 +114,8 @@ signals:
     void showRequested(kode::Document *document);
 
 private:
+    // A host's watched path changed: its URLs' fileChanged().
+    void hostChanged(const QString &path);
     static constexpr quint64 FollowingEdits{1U};
 
     void sync();
@@ -125,6 +130,9 @@ private:
     QUrl m_folder;
     QHash<quint64, QPointer<Document>> m_documents;
     QHash<const Document *, quint64> m_ids;
+    // The plugins' watched URLs, counted (FileWatch); those here through m_watcher.
+    QHash<QUrl, qint64> m_watched;
+    QFileSystemWatcher m_watcher;
     quint64 m_next{1};
     quint64 m_flags{0};
 };

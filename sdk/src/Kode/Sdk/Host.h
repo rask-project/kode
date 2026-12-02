@@ -111,6 +111,9 @@ public:
     virtual void list(const QUrl &folder, const QObject *context, Listed done) = 0;
     // To the Trash (a host's: its agent's), SDK 1.6.
     virtual void trash(const QUrl &url, const QObject *context, Written done) = 0;
+    // Changes to `url` reach fileChanged() until as many unwatch() (FileWatch's, SDK 1.6).
+    virtual void watch(const QUrl &url) = 0;
+    virtual void unwatch(const QUrl &url) = 0;
     // The sidebar's decorations under `folder`, replacing its last (Files', SDK 1.6).
     virtual void decorateFiles(const QUrl &folder, const QList<FileDecoration> &files) = 0;
     // `before`'s lines that differ from `after`'s, worked out off the GUI thread (Diff's, SDK 1.6).
@@ -147,6 +150,8 @@ signals:
     void activeDocumentChanged();
     void activeFolderChanged();
     void notificationChanged();
+    // A watched URL (watch(): no trailing slash) changed.
+    void fileChanged(const QUrl &url);
 
 private:
     std::unique_ptr<Workspace> m_workspace;

@@ -147,6 +147,17 @@ PluginHost::PluginHost(OpenDocuments &documents, QQmlEngine *engine, QObject *pa
     m_plugins = std::make_unique<Plugins>(*this, engine);
     connect(m_plugins.get(), &Plugins::settingChanged, this, &PluginHost::settingChanged);
     connect(&documents, &OpenDocuments::documentsChanged, this, &PluginHost::sync);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &path) {
+        emit fileChanged(QUrl::fromLocalFile(path));
+    });
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &path) {
+        // A file replaced (renamed over: git's lock files) is no longer watched: again, while wanted.
+        if (!m_watcher.files().contains(path) && QFileInfo::exists(path) &&
+            m_watched.contains(QUrl::fromLocalFile(path))) {
+            m_watcher.addPath(path);
+        }
+        emit fileChanged(QUrl::fromLocalFile(path));
+    });
     documents.setViewers(
         [plugins = m_plugins.get()](const QUrl &file) { return plugins->viewerFor(file); },
         [plugins = m_plugins.get()](const QUrl &file) { return plugins->previewFor(file); }
@@ -460,6 +471,50 @@ void PluginHost::compare(const QUrl &file, const QString &before, const QString 
 {
     if (Document *const document{m_open->compare(file, before, after, titles)}; document != nullptr) {
         emit showRequested(document);
+    }
+}
+
+void PluginHost::watch(const QUrl &url)
+{
+    if (++m_watched[url] > 1) {
+        return;
+    }
+    if (url.isLocalFile()) {
+        if (QFileInfo::exists(url.toLocalFile())) {
+            m_watcher.addPath(url.toLocalFile());
+        }
+        return;
+    }
+    if (remote::Host *const host{remote::Hosts::shared().forUrl(url)}) {
+        host->watch(url.path());
+        connect(host, &remote::Host::changed, this, &PluginHost::hostChanged, Qt::UniqueConnection);
+    }
+}
+
+void PluginHost::unwatch(const QUrl &url)
+{
+    const auto watched{m_watched.find(url)};
+    if (watched == m_watched.end() || --watched.value() > 0) {
+        return;
+    }
+    m_watched.erase(watched);
+    if (url.isLocalFile()) {
+        m_watcher.removePath(url.toLocalFile());
+        return;
+    }
+    if (remote::Host *const host{remote::Hosts::shared().forUrl(url)}) {
+        host->unwatch(url.path());
+    }
+}
+
+void PluginHost::hostChanged(const QString &path)
+{
+    const QObject *const host{sender()};
+    const QList<QUrl> watched{m_watched.keys()};
+    for (const QUrl &url : watched) {
+        if (!url.isLocalFile() && url.path() == path && remote::Hosts::shared().forUrl(url) == host) {
+            emit fileChanged(url);
+        }
     }
 }
 

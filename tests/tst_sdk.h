@@ -21,6 +21,7 @@ private slots:
     void tellsTheActiveDocumentAndFolder();
     void opensThroughKode();
     void comparesThroughKode();
+    void watchesFilesAndFolders();
     void readsAndWritesFilesHere();
     void reachesTheSdkFromQml();
     void streamsAnHttpAnswer();

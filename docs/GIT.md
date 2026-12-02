@@ -439,7 +439,7 @@ git's; they stay in P7 as planned.
 
 | Stage | Status |
 |---|---|
-| G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching | 🟡 lines, tips |
+| G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching | 🚧 prompts left |
 | G1 — The plugin's base; blame (line, tip, file); the branch item | ✅ |
 | G2 — Changed lines in the gutter, the peek; the tree's status | 🚧 |
 | G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | ⬜ |
@@ -461,10 +461,11 @@ decorations by path; a watched file's change told here and on a host.
 the tree and is told of a file's change.
 **Status:** ✅ the lines (`Decorations` in `TextDocument`, drawn by
 `EditorView`: marks, bands, the label column and the caret line's
-annotation; `LabelTip.qml` over a label, on hover or click). ⬜
-`FileDecorations`, `Diff.lines()`, prompts, editor actions; `Files.watch()`
-is there already (P1), the plugin reads HEAD again when Kode comes back to
-the front meanwhile.
+annotation; `LabelTip.qml` over a label, on hover or click). ✅
+`FileDecorations`, `Diff.lines()`, editor actions (`editor/context`,
+Next/Previous Change), `FileWatch` (a file's or folder's change, here;
+the host's side through the agent's `watch/set`, not yet checked on a
+host), `Workspace.compare()` (`DiffView`). ⬜ Prompts.
 
 ### G1 — Blame
 
@@ -530,8 +531,12 @@ between changes; the page only in a repository (`folderContains`).
 Compare with HEAD and with Index in the editor's right-click menu (the
 document as edited against git's). Checked by hand here. ⬜ The inline
 view and the changed words inside lines, Compare With a branch or commit,
-the page's count on its icon, ⌃⇧G; changes made outside
-Kode show when it comes back to the front (no watching yet: `Files.watch()`).
+the page's count on its icon, ⌃⇧G. Changes made outside Kode (the
+terminal's add, commit, checkout) show at once: each repository shown is
+watched (`FileWatch`, SDK 1.6: its git folder and `logs/HEAD`; reads run
+with `--no-optional-locks`, so they never write the index themselves);
+the work tree's files edited elsewhere still show when Kode comes back to
+the front.
 
 ### G5 — Branches and remotes
 
