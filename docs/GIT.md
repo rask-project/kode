@@ -527,8 +527,10 @@ the index; not staged, the index against the work tree; untracked and
 conflicted files open as they are; Open File on hover), side by side,
 read-only, each side numbered by its own lines, scrolled together, ⌥F5
 between changes; the page only in a repository (`folderContains`).
-Checked by hand here. ⬜ The inline view and the changed words inside
-lines, Compare With, the page's count on its icon, ⌃⇧G; changes made outside
+Compare with HEAD and with Index in the editor's right-click menu (the
+document as edited against git's). Checked by hand here. ⬜ The inline
+view and the changed words inside lines, Compare With a branch or commit,
+the page's count on its icon, ⌃⇧G; changes made outside
 Kode show when it comes back to the front (no watching yet: `Files.watch()`).
 
 ### G5 — Branches and remotes
