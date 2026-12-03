@@ -66,8 +66,10 @@ constexpr qreal markWidth{3.0};
 // No wrapping: lines are laid out this wide.
 constexpr qreal noWrapWidth{1.0e7};
 // A line action's button: room around its text, and between two.
-constexpr qreal buttonPadding{8.0};
-constexpr qreal buttonGap{6.0};
+constexpr qreal buttonPadding{12.0};
+constexpr qreal buttonGap{10.0};
+// Above and below a line action's button, in its row.
+constexpr qreal buttonMargin{1.0};
 // Highlighting: how long a layout may wait for it (shown plain past that),
 // a slice of it ahead of the view, and how far ahead it runs.
 constexpr std::chrono::milliseconds highlightInLayout{4};
@@ -240,6 +242,16 @@ void appendCircle(Vertices &vertices, QPointF center, qreal radius, qreal inner,
             {outerFrom, outerTo, onCircle(center, inner, segment + 1), onCircle(center, inner, segment)},
             color
         );
+    }
+}
+
+// Half a disc, from segment `first` on (0: the right; a quarter turn per circleSegments / 4).
+void appendHalfDisc(Vertices &vertices, QPointF center, qreal radius, qint32 first, QRgb color)
+{
+    for (qint32 segment{first}; segment < first + (circleSegments / 2); ++segment) {
+        vertices.emplace_back(coloredPoint(center, color));
+        vertices.emplace_back(coloredPoint(onCircle(center, radius, segment), color));
+        vertices.emplace_back(coloredPoint(onCircle(center, radius, segment + 1), color));
     }
 }
 
@@ -3453,8 +3465,8 @@ void EditorView::layoutShapes()
             appendLookShapes(row, shapes);
         }
     }
-    const QRgb button{withAlpha(m_colors.text, 0.1)};
     for (const LabelText &action : m_actionTexts) {
+        const QRgb button{action.color.isValid() ? withAlpha(action.color.rgb(), 0.35) : withAlpha(m_colors.text, 0.1)};
         shapes.append({.rect = actionRect(action), .color = button, .kind = Shape::Capsule});
     }
     if (shapes != m_shapes) {
@@ -3829,9 +3841,22 @@ void EditorView::fillShapes(QSGGeometryNode *node) const
         }
         case Shape::Capsule: {
             const qreal radius{rect.height() / 2.0};
+            // Ends that do not overlap the middle: a translucent color stays even.
             appendRect(vertices, rect.adjusted(radius, 0.0, -radius, 0.0), shape.color);
-            appendCircle(vertices, {rect.left() + radius, rect.center().y()}, radius, 0.0, shape.color);
-            appendCircle(vertices, {rect.right() - radius, rect.center().y()}, radius, 0.0, shape.color);
+            appendHalfDisc(
+                vertices,
+                {rect.left() + radius, rect.center().y()},
+                radius,
+                circleSegments / 4,
+                shape.color
+            );
+            appendHalfDisc(
+                vertices,
+                {rect.right() - radius, rect.center().y()},
+                radius,
+                -circleSegments / 4,
+                shape.color
+            );
             break;
         }
         default:
@@ -4490,6 +4515,7 @@ void EditorView::layoutActions(
                 : LabelText{.text = action.text, .layout = layoutButton(action.text), .at = {}, .id = m_nextRowId++, .line = row.line}
         };
         laid.key = action.key;
+        laid.color = action.color;
         laid.at = {x, top};
         x += laid.layout->lineAt(0).naturalTextWidth() + (2.0 * buttonPadding) + buttonGap;
         m_actionTexts.push_back(std::move(laid));
@@ -4498,9 +4524,9 @@ void EditorView::layoutActions(
 
 std::unique_ptr<QTextLayout> EditorView::layoutButton(const QString &text) const
 {
-    // The system's font, a little smaller than the text's, in the middle of the row.
+    // The system's font at the text's size, in the middle of the row.
     QFont font{QGuiApplication::font()};
-    font.setPointSizeF(m_font.pointSizeF() * 0.85);
+    font.setPointSizeF(m_font.pointSizeF());
     auto layout{std::make_unique<QTextLayout>(text, font)};
     layout->setCacheEnabled(true);
     layout->beginLayout();
@@ -4515,9 +4541,9 @@ QRectF EditorView::actionRect(const LabelText &action) const
 {
     return {
         action.at.x() - buttonPadding,
-        action.at.y() + 2.0,
+        action.at.y() + buttonMargin,
         action.layout->lineAt(0).naturalTextWidth() + (2.0 * buttonPadding),
-        m_lineHeight - 4.0
+        m_lineHeight - (2.0 * buttonMargin)
     };
 }
 

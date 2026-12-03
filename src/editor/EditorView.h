@@ -536,6 +536,8 @@ private:
         qsizetype line{-1};
         // A line action's (clickable); empty: a label, or the actions' separator.
         QString key;
+        // A line action's tint; invalid: the text's.
+        QColor color;
     };
 
     // What follows a folded line (relative to m_baseLine), unfolding it when clicked.

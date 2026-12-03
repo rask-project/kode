@@ -68,11 +68,13 @@ struct LineBand {
     QString color;
 };
 
-// A button above a line ("Accept Current Change"); a click tells the
-// plugin its line and `key` (DocumentRef::actionTriggered()).
+// A button above a line ("Accept Current Change"), tinted by `color`
+// ("#rrggbb"; empty: the text's); a click tells the plugin its line and
+// `key` (DocumentRef::actionTriggered()).
 struct LineAction {
     QString key;
     QString text;
+    QString color;
     qint64 line{0};
 };
 

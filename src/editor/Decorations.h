@@ -45,6 +45,8 @@ public:
     struct Action {
         QString key;
         QString text;
+        // Invalid: the text's.
+        QColor color;
         qsizetype line{0};
     };
 

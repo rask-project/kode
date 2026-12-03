@@ -526,8 +526,8 @@ Guidance for AI agents working in this repository.
   `Secrets.mm`; `Plugin.secret()`), `Notification` (a message in the status
   bars: the last active one, `Host::post()`/`withdraw()`) — SDK 1.5;
   `DocumentRef.setMarks()`/`setLabels()`/`setBands()`/`setActions()`/`labelColumn`
-  (`LineMark`, `LineLabel`, `LabelRun`, `LineBand`, `LineAction` — links
-  after a line's text, a click `actionTriggered(line, key)`: the editor's
+  (`LineMark`, `LineLabel`, `LabelRun`, `LineBand`, `LineAction` — buttons
+  above a line's text, each in its `color`, a click `actionTriggered(line, key)`: the editor's
   `Decorations`; colors as strings, the SDK has no QtGui; a mark's tip
   component), `Files::decorate()` (`FileDecoration`: the tree's letters),
   `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash

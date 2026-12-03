@@ -470,7 +470,12 @@ void PluginHost::setActions(quint64 id, const QList<sdk::LineAction> &actions)
     QList<Decorations::Action> made;
     made.reserve(actions.size());
     std::ranges::transform(actions, std::back_inserter(made), [](const sdk::LineAction &action) {
-        return Decorations::Action{.key = action.key, .text = action.text, .line = action.line};
+        return Decorations::Action{
+            .key = action.key,
+            .text = action.text,
+            .color = QColor::fromString(action.color),
+            .line = action.line
+        };
     });
     text->decorations().setActions(std::move(made));
     emit text->decorationsChanged();
