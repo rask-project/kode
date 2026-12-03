@@ -439,12 +439,12 @@ git's; they stay in P7 as planned.
 
 | Stage | Status |
 |---|---|
-| G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching | 🚧 prompts left |
+| G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching, prompts | ✅ |
 | G1 — The plugin's base; blame (line, tip, file); the branch item | ✅ |
 | G2 — Changed lines in the gutter, the peek; the tree's status | 🚧 |
 | G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | ⬜ |
 | G4 — The Git page: stage, unstage, discard, commit; `DiffView` | ✅ |
-| G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | ⬜ |
+| G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | 🚧 |
 | G6 — History, commit details, line history; `openText()` | ⬜ |
 | G7 — Conflicts; stash; Output | ⬜ |
 
@@ -465,7 +465,10 @@ annotation; `LabelTip.qml` over a label, on hover or click). ✅
 `FileDecorations`, `Diff.lines()`, editor actions (`editor/context`,
 Next/Previous Change), `FileWatch` (a file's or folder's change, here;
 the host's side through the agent's `watch/set`, not yet checked on a
-host), `Workspace.compare()` (`DiffView`). ⬜ Prompts.
+host), `Workspace.compare()` (`DiffView`), prompts (a plugin's
+programs run with `kode-askpass` as `GIT_ASKPASS` and `SSH_ASKPASS`: git's
+username and password, a key's passphrase, a host key's question, as
+Kode's sheets; checked against a server asking for Basic authentication).
 
 ### G1 — Blame
 
@@ -549,6 +552,11 @@ The Git page's Branches section, New Branch, Fetch/Pull/Push with notifications,
 answered by Kode.
 **Done when:** a branch is created, switched to, pushed with its upstream
 set, and pulled, here and on a host.
+**Status:** 🚧 Fetch (`--prune`), Pull (`--ff-only`), Push (Publish
+Branch without an upstream: `push --set-upstream` to the first remote) in
+the page's options menu; what runs, with a spinner, else "2 to pull, 1 to
+push" with ↓ and ↑; failures in an alert with git's message; checked by
+hand here. ⬜ The Branches section, New Branch, switching, Sync.
 
 ### G6 — History
 

@@ -62,6 +62,10 @@ public:
     void setIdentities(const QVariantMap &identities);
     // What a host's ssh runs with: the askpass environment, the folders.
     [[nodiscard]] Setup setup(const QString &destination) const;
+    // A program's prompts through kode-askpass (ssh's and git's: a push's
+    // password, a key's passphrase); `host` the destination shown, empty for
+    // a plugin's program.
+    void addAskpass(QProcessEnvironment &environment, const QString &host) const;
 
 signals:
     void identitiesChanged();

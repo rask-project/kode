@@ -58,6 +58,8 @@ public:
     {
         QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
         environment.insert(u"PATH"_s, searchPath.join(u':'));
+        // Its prompts (git's push, ssh's passphrase) as Kode's sheets.
+        remote::Hosts::shared().addAskpass(environment, {});
         const QVariantMap added{process.environment()};
         for (auto entry{added.cbegin()}; entry != added.cend(); ++entry) {
             environment.insert(entry.key(), entry.value().toString());

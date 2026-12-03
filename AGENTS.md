@@ -451,7 +451,8 @@ Guidance for AI agents working in this repository.
     else `/tmp/kode-<uid>`, refused unless the user's only —, the socket, a
     peer's uid), `Bridge` (stdio ↔ the daemon's socket, starting it). Commands:
     `serve` (one session on stdio: the tests), `daemon [--idle s]`, `bridge`.
-  - `askpass/` — `kode-askpass`, ssh's `SSH_ASKPASS` (bundled in
+  - `askpass/` — `kode-askpass`, ssh's `SSH_ASKPASS` and, for a plugin's
+    programs, git's `GIT_ASKPASS` too (`Hosts::addAskpass()`; bundled in
     `Contents/MacOS`): asks the running Kode through `KODE_ASKPASS_SOCKET`
     with `KODE_ASKPASS_TOKEN`, prints the answer.
   - `fuzz/` — `fuzz-frames` (libFuzzer, `KODE_REMOTE_FUZZ`, in CI).

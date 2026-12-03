@@ -260,15 +260,15 @@ Item {
         id: aboutQtDialog
     }
 
-    // ssh's prompts while connecting to a host (kode-askpass), one at a time,
-    // on the window in use: Settings when connecting from there.
+    // ssh's prompts while connecting to a host (kode-askpass), and those of
+    // a plugin's programs (git's push), one at a time, on the window in use:
+    // Settings when connecting from there.
     TextPrompt {
         id: sshPrompt
 
         property int promptId: -1
 
         window: app.settingsWindow?.active ? app.settingsWindow : app.lastActiveWindow
-        informativeText: qsTr("Kode is connecting to this host over SSH.")
         onFinished: (button, value) => Hosts.answer(sshPrompt.promptId, button === 0, value)
     }
 
@@ -289,12 +289,13 @@ Item {
         function onPromptRequested(id: int, host: string, text: string, kind: int) {
             if (kind === Hosts.Confirm) {
                 sshQuestion.promptId = id;
-                sshQuestion.text = qsTr("Connect to “%1”?").arg(host);
+                sshQuestion.text = host === "" ? qsTr("Continue connecting?") : qsTr("Connect to “%1”?").arg(host);
                 sshQuestion.informativeText = text.trim();
                 sshQuestion.open();
                 return;
             }
             sshPrompt.promptId = id;
+            sshPrompt.informativeText = host === "" ? qsTr("A program a plugin runs asks for it (git, to reach a remote).") : qsTr("Kode is connecting to this host over SSH.");
             sshPrompt.text = text.trim();
             sshPrompt.secure = kind === Hosts.Secret;
             sshPrompt.open();

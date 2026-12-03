@@ -205,17 +205,21 @@ void Hosts::setIdentities(const QVariantMap &identities)
     emit identitiesChanged();
 }
 
+void Hosts::addAskpass(QProcessEnvironment &environment, const QString &host) const
+{
+    const QString askpass{QCoreApplication::applicationDirPath() + QStringLiteral("/kode-askpass")};
+    environment.insert(QStringLiteral("SSH_ASKPASS"), askpass);
+    environment.insert(QStringLiteral("SSH_ASKPASS_REQUIRE"), QStringLiteral("force"));
+    environment.insert(QStringLiteral("GIT_ASKPASS"), askpass);
+    environment.insert(QStringLiteral("KODE_ASKPASS_SOCKET"), m_askpass.fullServerName());
+    environment.insert(QStringLiteral("KODE_ASKPASS_TOKEN"), QString::fromLatin1(m_token));
+    environment.insert(QStringLiteral("KODE_ASKPASS_HOST"), host);
+}
+
 Setup Hosts::setup(const QString &destination) const
 {
     QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
-    environment.insert(
-        QStringLiteral("SSH_ASKPASS"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/kode-askpass")
-    );
-    environment.insert(QStringLiteral("SSH_ASKPASS_REQUIRE"), QStringLiteral("force"));
-    environment.insert(QStringLiteral("KODE_ASKPASS_SOCKET"), m_askpass.fullServerName());
-    environment.insert(QStringLiteral("KODE_ASKPASS_TOKEN"), QString::fromLatin1(m_token));
-    environment.insert(QStringLiteral("KODE_ASKPASS_HOST"), destination);
+    addAskpass(environment, destination);
     // Short: a control socket's path (with ssh's temporary suffix) must fit in 104 bytes.
     const QString control{QDir::home().filePath(QStringLiteral(".ssh/kode"))};
     QDir{}.mkpath(control);
