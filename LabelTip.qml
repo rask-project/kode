@@ -3,8 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 
-import Rask.Platform
-
 // A plugin's tip over one of a document's labels (git's blame: the commit),
 // as the problems' tip: where the pointer rests on the label (500 ms), or at
 // once on a click; it stays while the pointer is on the label or on it
