@@ -63,6 +63,11 @@ public:
     // already on it brought forward, else a new one; `here`: the active
     // window takes it instead.
     Q_INVOKABLE void openFolder(const QUrl &folder, bool here = false);
+    // SDK 1.6: the windows on `folder` closed and the documents in it, the
+    // unsaved ones asked about as when a window closes (the last window
+    // stays, on the start page); folderClosed() tells how it ended. Before
+    // the folder goes (a worktree removed).
+    Q_INVOKABLE void closeFolder(const QUrl &folder);
 
 signals:
     void documentsChanged();
@@ -72,6 +77,8 @@ signals:
     // Before it goes.
     void documentClosed(kode::sdk::DocumentRef *document);
     void documentSaved(kode::sdk::DocumentRef *document);
+    // closeFolder()'s end: `closed` false when the user cancelled.
+    void folderClosed(const QUrl &folder, bool closed);
 
 private:
     std::unique_ptr<WorkspacePrivate> d;

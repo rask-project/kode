@@ -368,7 +368,7 @@ void TestSdk::tellsTheActiveDocumentAndFolder()
 void TestSdk::opensThroughKode()
 {
     kode::OpenDocuments documents;
-    const kode::PluginHost host{documents};
+    kode::PluginHost host{documents};
     const QSignalSpy requested{&host, &kode::PluginHost::openRequested};
     const QUrl file{createFile(m_files, u"open.txt"_s, "x")};
     Workspace::shared()->open(file, 4, 2);
@@ -383,6 +383,15 @@ void TestSdk::opensThroughKode()
     QCOMPARE(folders.count(), 1);
     QCOMPARE(folders.at(0).at(0).toUrl(), QUrl::fromLocalFile(m_files.path()));
     QVERIFY(folders.at(0).at(1).toBool());
+
+    // Closing one: asked of Kode, its answer told to the plugins.
+    const QSignalSpy closing{&host, &kode::PluginHost::folderCloseRequested};
+    const QSignalSpy closed{Workspace::shared(), &Workspace::folderClosed};
+    Workspace::shared()->closeFolder(QUrl::fromLocalFile(m_files.path()));
+    QCOMPARE(closing.count(), 1);
+    host.finishFolderClose(QUrl::fromLocalFile(m_files.path()), false);
+    QCOMPARE(closed.count(), 1);
+    QVERIFY(!closed.at(0).at(1).toBool());
 }
 
 void TestSdk::comparesThroughKode()

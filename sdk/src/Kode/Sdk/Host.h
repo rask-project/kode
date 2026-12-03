@@ -104,6 +104,8 @@ public:
     virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
     // `folder` in its window, or a new one; `here`: in the active window (Workspace's, SDK 1.6).
     virtual void openFolder(const QUrl &folder, bool here) = 0;
+    // The windows on `folder` and its documents closed, unsaved ones asked about; folderClosed() then.
+    virtual void closeFolder(const QUrl &folder) = 0;
 
     // Files here or on a host; `done` runs on the GUI thread, unless `context` went first.
     virtual void readFile(const QUrl &file, const QObject *context, BytesRead done) = 0;
@@ -154,6 +156,8 @@ signals:
     void activeDocumentChanged();
     void activeFolderChanged();
     void notificationChanged();
+    // closeFolder()'s end: `closed` false when the user kept a document.
+    void folderClosed(const QUrl &folder, bool closed);
     // A watched URL (watch(): no trailing slash) changed.
     void fileChanged(const QUrl &url);
 

@@ -521,6 +521,10 @@ Guidance for AI agents working in this repository.
   here, `fs/trash` on a host), `Workspace.compare()` (two texts of a file in
   Kode's `DiffView`), `Workspace.openFolder()` (a folder in its window, or
   the active one: `PluginHost::folderOpenRequested`, `Main.openFolder()`),
+  `Workspace.closeFolder()` (its windows and documents closed, the last
+  window kept without a folder; unsaved ones reviewed, `review()`'s
+  `cancelled`; `folderCloseRequested`, `Main.closeFolder()`,
+  `finishFolderClose()` → `folderClosed()`),
   `Plugin.setBadge()` (a count on a sidebar page's
   button, by folder: `Plugins::badge()`), `FileWatch` (changes to files and folders:
   `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by

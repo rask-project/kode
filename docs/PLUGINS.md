@@ -761,7 +761,8 @@ G1 (`kode-git`: blame, its tip, the branch item). ✅ `Files::decorate()`
 (`FileDecorations`), `Diff::lines()`, a mark's tip (`setMarks(marks, tip)`,
 `LineMark::RemovedBelow`), Next/Previous Change, `DiffView`
 (`Workspace.compare()`: side by side, read-only, or inline; the changed
-words inside lines), `Workspace.openFolder()` (a folder in its window). ⬜ The rest of G0 (prompts, editor actions),
+words inside lines), `Workspace.openFolder()` (a folder in its window), `closeFolder()` (its
+windows and documents closed, unsaved ones asked about; `folderClosed()`). ⬜ The rest of G0 (prompts, editor actions),
 diagnostics by source.
 
 ### P8 — Building; CMake

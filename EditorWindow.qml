@@ -26,6 +26,7 @@ ApplicationWindow {
     // Documents left to review before `reviewDone` runs (see review()).
     property list<Document> reviewQueue: []
     property var reviewDone: null
+    property var reviewCancelled: null
     // The save that runs `afterSaving` once it is done (a remote one answers later).
     property Document savingDocument: null
     property var afterSaving: null
@@ -248,10 +249,11 @@ ApplicationWindow {
     }
 
     // Runs `then` once every modified document of `documents` is saved or
-    // its changes discarded, asking about each in turn; Cancel stops.
-    function review(documents: list<Document>, then) {
+    // its changes discarded, asking about each in turn; Cancel stops (and runs `cancelled`).
+    function review(documents: list<Document>, then, cancelled) {
         root.reviewQueue = documents.filter(document => document.modified);
         root.reviewDone = then;
+        root.reviewCancelled = cancelled ?? null;
         root.reviewNext();
     }
 
@@ -259,6 +261,7 @@ ApplicationWindow {
         if (root.reviewQueue.length === 0) {
             const done = root.reviewDone;
             root.reviewDone = null;
+            root.reviewCancelled = null;
             if (done)
                 done();
             return;
@@ -272,8 +275,12 @@ ApplicationWindow {
     }
 
     function cancelReview() {
+        const cancelled = root.reviewCancelled;
         root.reviewQueue = [];
         root.reviewDone = null;
+        root.reviewCancelled = null;
+        if (cancelled)
+            cancelled();
     }
 
     function closeDocument(document: Document) {

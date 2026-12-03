@@ -472,6 +472,16 @@ void PluginHost::openFolder(const QUrl &folder, bool here)
     emit folderOpenRequested(folder, here);
 }
 
+void PluginHost::closeFolder(const QUrl &folder)
+{
+    emit folderCloseRequested(folder);
+}
+
+void PluginHost::finishFolderClose(const QUrl &folder, bool closed)
+{
+    emit folderClosed(folder, closed);
+}
+
 void PluginHost::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
 {
     if (Document *const document{m_open->compare(file, before, after, titles)}; document != nullptr) {

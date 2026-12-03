@@ -84,6 +84,9 @@ public:
     void setLabelColumn(quint64 id, bool shown) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;
     void openFolder(const QUrl &folder, bool here) override;
+    void closeFolder(const QUrl &folder) override;
+    // Main.qml's answer to folderCloseRequested().
+    Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
     void watch(const QUrl &url) override;
     void unwatch(const QUrl &url) override;
@@ -113,6 +116,7 @@ signals:
     // A plugin asks for `file` (line and column 0-based, -1: the file only).
     void openRequested(const QUrl &file, qint32 line, qint32 column);
     void folderOpenRequested(const QUrl &folder, bool here);
+    void folderCloseRequested(const QUrl &folder);
     // A comparison to show in the active window.
     void showRequested(kode::Document *document);
 

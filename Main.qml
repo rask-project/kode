@@ -146,6 +146,34 @@ Item {
             app.closeUnused(unused);
     }
 
+    // The windows on `given` closed (the last one kept, without a folder)
+    // and its documents, unsaved ones asked about first; a plugin told how it
+    // ended (a worktree about to be removed).
+    function closeFolder(given: url) {
+        const folder = OpenDocuments.cleanFolder(given);
+        const owners = app.windows.filter(candidate => candidate.folder.toString() === folder.toString());
+        const documents = OpenDocuments.documentsIn(folder);
+        const reviewer = owners[0] ?? app.lastActiveWindow;
+        if (!reviewer) {
+            PluginHost.finishFolderClose(given, true);
+            return;
+        }
+        reviewer.review(documents, () => {
+            for (const document of documents)
+                OpenDocuments.close(document as Document);
+            for (const window of owners) {
+                if (app.windows.length > 1) {
+                    window.close();
+                    continue;
+                }
+                app.saveFolder(window);
+                window.folder = "";
+                window.sidebarVisible = false;
+            }
+            PluginHost.finishFolderClose(given, true);
+        }, () => PluginHost.finishFolderClose(given, false));
+    }
+
     // No folder, and nothing but the start page or a new untouched document.
     function isUnused(window: EditorWindow): bool {
         return window.folder.toString() === "" && window.splits.views.every(view => !(view as EditorPane).document || (view as EditorPane).untouched);
@@ -377,6 +405,10 @@ Item {
         value: app.lastActiveWindow ? app.lastActiveWindow.folder : ""
     }
     Connections {
+        function onFolderCloseRequested(folder: url) {
+            app.closeFolder(folder);
+        }
+
         function onFolderOpenRequested(folder: url, here: bool) {
             app.openFolder(folder, here ? app.lastActiveWindow : null);
         }

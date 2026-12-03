@@ -62,6 +62,7 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
     });
     connect(&host, &Host::activeDocumentChanged, this, &Workspace::activeDocumentChanged);
     connect(&host, &Host::activeFolderChanged, this, &Workspace::folderChanged);
+    connect(&host, &Host::folderClosed, this, &Workspace::folderClosed);
 }
 
 Workspace::~Workspace() = default;
@@ -123,6 +124,11 @@ void Workspace::open(const QUrl &file, qint32 line, qint32 column)
 void Workspace::openFolder(const QUrl &folder, bool here)
 {
     d->host->openFolder(folder, here);
+}
+
+void Workspace::closeFolder(const QUrl &folder)
+{
+    d->host->closeFolder(folder);
 }
 
 void Workspace::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
