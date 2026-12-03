@@ -633,9 +633,14 @@ rebase (Skip) and a cherry-pick (Abort). ✅ The conflicts in place
 (`Conflicts`, `conflictsIn()`/`resolve()` tested): the active document's
 blocks as bands (current, base, incoming, the markers), Edit > Accept
 Current / Incoming / Both Changes at the caret (one undo step), Navigate >
-Next / Previous Conflict; staging the file marks it resolved. ⬜ The
-links over each block (an SDK addition), the status item's menu
-(Continue, Skip, Abort), the merge editor, stash, Output; on a host.
+Next / Previous Conflict; staging the file marks it resolved. ✅ The
+status item's badge: a click, Continue, Skip, Abort… ✅ Stashes
+(`Stashes`, `stashesOf()` tested): the Git page's section, each by
+message, branch and age; a click shows its patch (`Workspace.openText()`,
+named by its commit); Apply, Pop, Drop (asked); + Stash… (a message; New
+files included or not). ⬜ The links over each block (an SDK addition),
+Stash… and Pop Latest in Changes' menu, the merge editor, Output; on a
+host.
 
 ---
 
