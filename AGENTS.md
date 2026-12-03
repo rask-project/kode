@@ -114,11 +114,11 @@ Guidance for AI agents working in this repository.
   once the document has loaded), several in a native menu. Icons are SF
   Symbols by name (`icon.name`, `IconImage`): Qt asks
   the system for them, nothing is drawn or bundled.
-- `TitleBarButton.qml` — the bars' buttons: `Rask.Controls`' `BarButton`
-  (flat, an SF Symbol), tracked. `TitleBarButtons.qml` (singleton) holds those under the pointer (a set: a leave twice cannot make it wrong); the
-  window is dragged by its title bar only when none (`NativeWindow.movable`
-  bound to it): set per button, leaving one could come after entering the
-  next and leave the window draggable over a button, eating its clicks.
+- `TitleBarDrag.qml` — a bar in the title bar moves the window when dragged
+  from its empty space (`startSystemMove()`); the window is not movable by
+  AppKit (`NativeWindow.movable` off), which would start moving on a press
+  over a bar's button too, keep the release and leave the button pressed.
+  The bars' buttons are `Rask.Controls`' `BarButton` (flat, an SF Symbol).
 - `Sidebar.qml` — the window's sidebar, as Xcode's navigator: under the
   title bar, the folder as a `TreeView` over `FileTree`, as VS Code's
   explorer (a click selects; a double click opens a folder in place, as its

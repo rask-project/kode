@@ -89,8 +89,6 @@ qt_add_executable(kode
 # The `kode` command (Settings ▸ Files links it into /usr/local/bin).
 set_source_files_properties(bin/kode PROPERTIES MACOSX_PACKAGE_LOCATION Resources/bin)
 
-set_source_files_properties(TitleBarButtons.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-
 qt_add_qml_module(kode
     URI Kode
     VERSION 1.0
@@ -110,7 +108,7 @@ qt_add_qml_module(kode
         FindFile.qml
         EditorPane.qml
         DiffView.qml
-        TitleBarButton.qml
+        TitleBarDrag.qml
         EditorWindow.qml
         GoToLine.qml
         Main.qml
@@ -122,7 +120,6 @@ qt_add_qml_module(kode
         StartPage.qml
         StatusBar.qml
         TextEditor.qml
-        TitleBarButtons.qml
     SOURCES
         src/Document.h
         src/Document.cpp

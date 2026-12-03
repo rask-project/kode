@@ -70,6 +70,7 @@ Item {
                     panel.nativeWindow.titleBarDoubleClicked();
             }
         }
+        TitleBarDrag {}
 
         SegmentedControl {
             id: pageButtons
@@ -86,12 +87,6 @@ Item {
             currentIndex: panel.pages.findIndex(page => page.key === panel.pageKey)
             onActivated: index => panel.pageChosen(panel.pages[index].key)
 
-            // Over it the window stays put: a press is the control's.
-            HoverHandler {
-                onHoveredChanged: TitleBarButtons.hover(pageButtons, hovered)
-            }
-            Component.onDestruction: TitleBarButtons.hover(pageButtons, false)
-
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 onTapped: eventPoint => {
@@ -103,7 +98,7 @@ Item {
         }
 
         // Too many to fit: the page shown, the others in a menu.
-        TitleBarButton {
+        BarButton {
             id: pagePopUp
 
             anchors.right: parent.right

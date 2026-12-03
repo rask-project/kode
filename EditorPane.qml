@@ -403,8 +403,11 @@ Item {
                     pane.nativeWindow.titleBarDoubleClicked();
             }
         }
+        TitleBarDrag {
+            enabled: pane.topInset > 0
+        }
 
-        TitleBarButton {
+        BarButton {
             id: backButton
 
             anchors.left: parent.left
@@ -417,7 +420,7 @@ Item {
             onClicked: pane.goBack()
         }
 
-        TitleBarButton {
+        BarButton {
             id: forwardButton
 
             anchors.left: backButton.right
@@ -430,7 +433,7 @@ Item {
         }
 
         // A pop-up button: the document's icon and name, the menu's arrows at its end.
-        TitleBarButton {
+        BarButton {
             id: documentButton
 
             // Room left by the other buttons.
@@ -518,7 +521,7 @@ Item {
             }
         }
 
-        TitleBarButton {
+        BarButton {
             id: closeButton
 
             visible: pane.document !== null
@@ -541,7 +544,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            TitleBarButton {
+            BarButton {
                 visible: pane.previewable
                 icon.name: "chevron.left.forwardslash.chevron.right"
                 checked: pane.showingSource
@@ -549,19 +552,19 @@ Item {
                 toolTip: pane.showingSource ? qsTr("Show Preview") : qsTr("Show Source")
                 onClicked: pane.toggleSource()
             }
-            TitleBarButton {
+            BarButton {
                 icon.name: "square.split.2x1"
                 Accessible.name: qsTr("Split side by side")
                 toolTip: qsTr("Split Side by Side")
                 onClicked: pane.splitRequested(Qt.Horizontal)
             }
-            TitleBarButton {
+            BarButton {
                 icon.name: "square.split.1x2"
                 Accessible.name: qsTr("Split top and bottom")
                 toolTip: qsTr("Split Top and Bottom")
                 onClicked: pane.splitRequested(Qt.Vertical)
             }
-            TitleBarButton {
+            BarButton {
                 visible: pane.removable
                 icon.name: "rectangle.split.2x1.slash"
                 Accessible.name: qsTr("Remove split")

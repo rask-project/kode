@@ -7,6 +7,7 @@ import QtQuick.Dialogs
 
 import Rask.Application
 import Rask.Dialogs
+import Rask.Controls as Rask
 import Rask.Platform
 import Rask.Window
 
@@ -379,8 +380,8 @@ ApplicationWindow {
         alpha: Preferences.windowOpacity
         blur: Preferences.windowBlur
         unifiedToolbar: root.visibility !== Window.FullScreen
-        // Not by the title bar while the pointer is on one of its buttons.
-        movable: TitleBarButtons.hovered === 0
+        // Its bars move it (TitleBarDrag).
+        movable: false
         representedFile: root.activeDocument ? root.activeDocument.fileUrl : ""
         documentEdited: root.activeDocument ? root.activeDocument.modified : false
     }
@@ -1814,7 +1815,7 @@ ApplicationWindow {
     }
 
     // After the window buttons, as Xcode's: it stays there with the sidebar hidden.
-    TitleBarButton {
+    Rask.BarButton {
         id: sidebarButton
 
         x: 8 + (root.visibility === Window.FullScreen ? 0 : windowStyle.leadingInset)
@@ -1827,7 +1828,7 @@ ApplicationWindow {
 
     // At the title bar's right, as Xcode's inspectors' button: it stays there with the right panel hidden
     // (none while every page is at the bottom: the status bar's pages show that one).
-    TitleBarButton {
+    Rask.BarButton {
         id: panelButton
 
         visible: root.rightPages.length > 0

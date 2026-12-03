@@ -443,6 +443,7 @@ Item {
                     sidebar.nativeWindow.titleBarDoubleClicked();
             }
         }
+        TitleBarDrag {}
     }
 
     // The tree, then the plugins' pages: shown while there are any; icons alone when narrow.
@@ -547,7 +548,7 @@ Item {
 
             // SF Symbols are fitted to the icon's box: a wide one gets a larger
             // box so that every symbol looks the same size.
-            TitleBarButton {
+            BarButton {
                 icon.name: "arrow.up"
                 icon.width: 14
                 icon.height: 14
@@ -559,7 +560,7 @@ Item {
                         sidebar.folderChosen(fileTree.parentFolder);
                 }
             }
-            TitleBarButton {
+            BarButton {
                 id: filterButton
 
                 icon.name: "line.3.horizontal.decrease"
@@ -569,7 +570,7 @@ Item {
                 toolTip: qsTr("Filter")
                 onClicked: filterMenu.popup(filterButton, 0, filterButton.height)
             }
-            TitleBarButton {
+            BarButton {
                 icon.name: "magnifyingglass"
                 icon.width: 15
                 icon.height: 15
@@ -577,7 +578,7 @@ Item {
                 toolTip: qsTr("Find File (⌘K)")
                 onClicked: sidebar.findFileRequested()
             }
-            TitleBarButton {
+            BarButton {
                 icon.name: "link"
                 icon.width: 15
                 icon.height: 15
