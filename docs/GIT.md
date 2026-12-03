@@ -561,12 +561,12 @@ local ones, the current first and checked, ↑ ↓ against the upstream,
 "worktree" for one checked out elsewhere, "gone"; then Remote Branches,
 shown by their title): a click switches (a remote's tracked by a new
 local branch), the title's + New Branch… (checked out), the right-click
-menu Switch, New Branch From…, Rename…, Delete… (`-d`; not merged:
-asked, `-D`). Sync (pull, then push). The status bar's branch menu: the
+menu Switch, New Branch From…, Set Upstream… (`origin/<name>` offered,
+empty: none), Rename…, Delete… (`-d`; not merged: asked, `-D`). Sync (pull, then push). The status bar's branch menu: the
 local branches, New Branch…, Fetch, Pull, Push, Sync (`Remotes`: one at a
 time per repository, the page's and the status bar's alike, in Kode's
 notification while it runs). Checked by hand here. ⬜ Merge into Current,
-Rebase Current onto, Set Upstream…, Compare with Current, stashing around
+Rebase Current onto, Compare with Current, stashing around
 a switch with changes (G7), on a host.
 
 ### G6 — History
