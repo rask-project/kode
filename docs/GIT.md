@@ -622,6 +622,16 @@ Mark as Resolved), the merge editor (`MergeView` in Kode); stash; Output.
 merge editor, and continued from Kode; a rebase's conflicts resolved step
 by step and one aborted; here and on a host;
 a stash is made and popped; every command run is in Output.
+**Status:** ✅ The repository's state (`RepositoryState`; the git
+folder listed, then only the operation's files read: `operationOf()`,
+`operationStateOf()`, tested): the Git page's bar ("Merging feature into
+main", "Rebasing topic onto a1b2c3d — 1 of 2", the files with conflicts
+left), Continue (`-c core.editor=true <op> --continue`: git's message
+kept) once none is left, Skip (not a merge's), Abort (asked); the status
+item's badge (`MERGING`, `REBASING 1/2`); checked by hand on a merge, a
+rebase (Skip) and a cherry-pick (Abort). ⬜ The status item's menu
+(Continue, Skip, Abort), the conflicts in place, the merge editor, stash,
+Output; on a host.
 
 ---
 
