@@ -506,7 +506,7 @@ host.
 
 The Worktrees section and its actions (section 4), the status item's
 worktree name and menu; `Workspace.openFolder()`, `closeFolder()`,
-`moveFolder()` in Kode.
+`followMove()` in Kode.
 **Done when:** on Kode's repository a worktree is created for a new
 branch and opens in its own window, is synced (published, pulled,
 pushed), updated from its base by merge and by rebase, renamed, locked and
