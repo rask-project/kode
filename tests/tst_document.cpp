@@ -309,9 +309,15 @@ void TestDocument::readsALargeFileOffTheGuiThread()
     kode::Document document;
     editor.setDocument(document.textDocument());
     QSignalSpy loaded{&document, &kode::Document::loadingChanged};
+    // Who waits for the loading finds the text in by then.
+    qsizetype linesWhenLoaded{0};
+    connect(&document, &kode::Document::loadingChanged, &document, [&] {
+        linesWhenLoaded = document.textDocument()->buffer().lineCount();
+    });
     QVERIFY(document.load(url));
     QVERIFY(document.loading());
     QVERIFY(loaded.wait());
+    QVERIFY(linesWhenLoaded > 1);
     QVERIFY(!document.loading());
     QVERIFY(document.crlf());
     QVERIFY(editor.text().startsWith(QStringLiteral("int value = 42; // the answer\nint")));

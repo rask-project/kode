@@ -236,8 +236,9 @@ bool Document::read(const QUrl &fileUrl, const QString &encoding, bool keepPlace
     const QString path{fileUrl.toLocalFile()};
     const quint64 generation{++m_generation};
     if (QFileInfo{path}.size() < backgroundSize) {
+        const bool read{finishRead(fileUrl, readFile(path, encoding), keepPlace)};
         setLoading(false);
-        return finishRead(fileUrl, readFile(path, encoding), keepPlace);
+        return read;
     }
     setLoading(true);
     m_flags = keepPlace ? (m_flags | KeepPlace) : (m_flags & ~KeepPlace);
@@ -260,9 +261,11 @@ void Document::finishLater(QFuture<ReadResult> future, const QUrl &fileUrl, quin
         if (generation != m_generation) {
             return;
         }
-        setLoading(false);
         const bool readBefore{(m_flags & Read) != 0U};
-        if (!finishRead(fileUrl, std::move(result), (m_flags & KeepPlace) != 0U) && !readBefore) {
+        const bool read{finishRead(fileUrl, std::move(result), (m_flags & KeepPlace) != 0U)};
+        // Loaded once its text is in: who waits for the loading reads it then.
+        setLoading(false);
+        if (!read && !readBefore) {
             emit loadFailed();
         }
     });
