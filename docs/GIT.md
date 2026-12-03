@@ -445,7 +445,7 @@ git's; they stay in P7 as planned.
 | G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | 🚧 |
 | G4 — The Git page: stage, unstage, discard, commit; `DiffView` | ✅ |
 | G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | 🚧 |
-| G6 — History, commit details, line history; `openText()` | ⬜ |
+| G6 — History, commit details, line history; `openText()` | ✅ (on a host to check) |
 | G7 — Conflicts; stash; Output | ⬜ |
 
 ### G0 — Kode's side
@@ -607,9 +607,10 @@ document is in view), 50 at a time, filtered by message or "@author"
 --format=%B`, `diff-tree --name-status` against its first parent), a
 file's diff in a split; Copy Hash, Open File at This Revision, Compare
 with Current, Create Branch Here…, Checkout (detached, asked),
-Cherry-Pick, Revert Commit; checked by hand. ⬜ Line History (`log -L`:
-`History.showLines()` is there; Kode has to give a plugin the active
-view's selection and show its sidebar page), from blame's tip too.
+Cherry-Pick, Revert Commit; Line History (`log -L`) of the selected
+lines from the editor's right-click menu and blame's tip
+(`Workspace.activeView`, `Plugin.showPage()`); checked by hand. ⬜ On a
+host.
 
 ### G7 — Conflicts, stash, output
 
