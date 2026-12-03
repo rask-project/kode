@@ -463,6 +463,8 @@ private:
         sdk::LineLook look;
         qsizetype span{1};
         qsizetype rows{1};
+        // Rows above its text: its line's actions (buttons), not counted in `rows`.
+        qsizetype above{0};
 
         // A column of its line where its layout has it: past the suggestion
         // (`starting`: a range starting where it is too); and back.
@@ -516,6 +518,8 @@ private:
         static constexpr quint32 Ring{2U};
         static constexpr quint32 Box{3U};
         static constexpr quint32 CheckedBox{4U};
+        // A rounded rectangle, its ends half circles (a line action's button).
+        static constexpr quint32 Capsule{5U};
         QRectF rect;
         QRgb color{0};
         quint32 kind{Fill};
@@ -617,7 +621,14 @@ private:
     // Lines go through the presenter.
     [[nodiscard]] bool presented() const noexcept { return m_presenter != nullptr && presenting(); }
     // Rows are counted by m_wrapIndex (lines wrap, or a look makes a line taller).
-    [[nodiscard]] bool indexed() const noexcept { return wrap() || presented(); }
+    [[nodiscard]] bool indexed() const noexcept
+    {
+        return wrap() || presented() || m_document->decorations().hasActions();
+    }
+    // The rows a line's actions take above its text (0: none).
+    [[nodiscard]] qsizetype actionRows(qsizetype line) const;
+    // After m_wrapIndex's reset: the lines with actions take their row.
+    void countActionRows();
     // A caret (or a composition) is on `line`: it shows its text.
     [[nodiscard]] bool editingLine(qsizetype line, qsizetype cursorLine) const;
     // The presenter, or what it shows, changed: everything laid out again.
@@ -763,6 +774,9 @@ private:
     void layoutActions(const Row &row, QSpan<const Decorations::Action> actions, std::vector<LabelText> &previous);
     // The line action under `point` (the view's coordinates); null: none.
     [[nodiscard]] const LabelText *actionAt(QPointF point) const;
+    // An action's button around its text (relative to m_baseLine).
+    [[nodiscard]] QRectF actionRect(const LabelText &action) const;
+    [[nodiscard]] std::unique_ptr<QTextLayout> layoutButton(const QString &text) const;
     [[nodiscard]] LabelText takeLabelText(std::vector<LabelText> &previous, qsizetype line, const QString &text);
     void placeLabels(QQuickWindow *window, EditorNode *node);
     // The columns `row`'s line is indented by; a blank line's, as its
@@ -915,8 +929,9 @@ private:
     std::vector<LabelText> m_labelTexts;
     // After the caret's line; its line -1: none.
     LabelText m_annotation;
-    // The document's line actions in view, and the separators between them.
+    // The document's line actions in view (buttons over their line), and the lines with any.
     std::vector<LabelText> m_actionTexts;
+    QList<qsizetype> m_actionLines;
     // Presented images: the pixels of those in view (scaled to the view),
     // every size met (an empty one: unreadable), those being read.
     QHash<QString, QImage> m_images;

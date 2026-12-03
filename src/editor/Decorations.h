@@ -81,6 +81,9 @@ public:
     [[nodiscard]] const Label *label(qsizetype line) const noexcept;
     [[nodiscard]] const QList<Band> &bands() const noexcept { return m_bands; }
     [[nodiscard]] bool hasSpans() const noexcept { return !m_spans.isEmpty(); }
+    [[nodiscard]] bool hasActions() const noexcept { return !m_actions.isEmpty(); }
+    // The lines with actions, each once, in order.
+    [[nodiscard]] QList<qsizetype> actionLines() const;
     // `line`'s actions, in order.
     [[nodiscard]] QSpan<const Action> actionsOn(qsizetype line) const noexcept;
     // `line`'s spans.

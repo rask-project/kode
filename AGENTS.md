@@ -809,9 +809,9 @@ Guidance for AI agents working in this repository.
     an edited line gets the `editedLabel`; the label column, shown on
     request, widens the gutter: a color bar and the text on a run's first
     row; the caret line's annotation after its text, one caret and no
-    selection), bands (a line range's background), actions (links after a
-    line's text, in the accent color, " | " between them, in place of the
-    annotation; gone from an edited line; a click: `actionAt()`,
+    selection), bands (a line range's background), actions (buttons in a
+    row above their line — `Row::above`, counted in `m_wrapIndex` —,
+    capsules as the Git page's section titles; gone from an edited line; a click: `actionAt()`,
     `TextDocument::actionActivated()`). `EditorView` draws them
     for the rows in view only (`layoutLineDecorations()`); `labelAt()`,
     `labelTip()` and `labelActivated()` for `LabelTip.qml`.

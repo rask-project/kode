@@ -65,6 +65,9 @@ constexpr qreal labelGap{6.0};
 constexpr qreal markWidth{3.0};
 // No wrapping: lines are laid out this wide.
 constexpr qreal noWrapWidth{1.0e7};
+// A line action's button: room around its text, and between two.
+constexpr qreal buttonPadding{8.0};
+constexpr qreal buttonGap{6.0};
 // Highlighting: how long a layout may wait for it (shown plain past that),
 // a slice of it ahead of the view, and how far ahead it runs.
 constexpr std::chrono::milliseconds highlightInLayout{4};
@@ -530,6 +533,11 @@ void EditorView::attach(TextDocument *document)
     connect(document, &TextDocument::semanticTokensChanged, this, &QQuickItem::polish);
     // The gutter's column may come or go.
     connect(document, &TextDocument::decorationsChanged, this, [this] {
+        // Lines gaining or losing their buttons' row: rows counted again from the line at the top.
+        if (QList<qsizetype> lines{m_document->decorations().actionLines()}; lines != m_actionLines) {
+            m_actionLines = std::move(lines);
+            resetWrap(topLine());
+        }
         emit contentSizeChanged();
         polish();
     });
@@ -550,8 +558,10 @@ void EditorView::attach(TextDocument *document)
 
 void EditorView::startOver(const TextDocument::Place &place)
 {
+    m_actionLines = m_document->decorations().actionLines();
     if (indexed()) {
         m_wrapIndex.reset(buffer(), wrapColumns(m_wrapWidth, m_charWidth, wrap()));
+        countActionRows();
     }
     m_cursor = std::clamp(place.caret.cursor, qsizetype{0}, buffer().length());
     m_anchor = std::clamp(place.caret.anchor, qsizetype{0}, buffer().length());
@@ -1116,6 +1126,7 @@ void EditorView::resetWrap(qsizetype anchorLine)
     m_rows.clear();
     if (indexed()) {
         m_wrapIndex.reset(buffer(), wrapColumns(m_wrapWidth, m_charWidth, wrap()));
+        countActionRows();
     }
     emit contentSizeChanged();
     emit cursorChanged();
@@ -1194,7 +1205,8 @@ QRectF EditorView::positionRect(qsizetype position) const
     }
     const QTextLine textLine{layout->lineForTextPosition(static_cast<int>(column))};
     const qreal top{
-        (static_cast<qreal>(rowOfLine(line)) * m_lineHeight) + (textLine.isValid() ? visualTop(textLine) : 0.0)
+        (static_cast<qreal>(rowOfLine(line) + actionRows(line)) * m_lineHeight) +
+        (textLine.isValid() ? visualTop(textLine) : 0.0)
     };
     const qreal x{textLine.isValid() ? textLine.cursorToX(static_cast<int>(column)) : 0.0};
     return {textLeft() + x, topPadding + top, caretWidth, span * m_lineHeight};
@@ -1213,7 +1225,7 @@ qsizetype EditorView::positionAtRow(qsizetype row, qreal x) const
     }
     const qsizetype span{laid != nullptr ? laid->span : 1};
     const qsizetype visualLine{
-        std::clamp((row - rowOfLine(line)) / span, qsizetype{0}, qsizetype{layout->lineCount()} - 1)
+        std::clamp((row - rowOfLine(line) - actionRows(line)) / span, qsizetype{0}, qsizetype{layout->lineCount()} - 1)
     };
     const QTextLine textLine{layout->lineAt(static_cast<int>(visualLine))};
     qsizetype column{textLine.xToCursor(x, QTextLine::CursorBetweenCharacters)};
@@ -2898,13 +2910,15 @@ qsizetype EditorView::layoutRows()
     for (qsizetype line{first}; line < buffer().lineCount() && baseRow + rowsAbove <= lastRow;
          line = m_folds.nextShown(line + 1)) {
         Row row{takeRow(line, cursorLine)};
-        row.top = static_cast<qreal>(rowsAbove) * m_lineHeight;
+        row.above = actionRows(line);
+        row.top = static_cast<qreal>(rowsAbove + row.above) * m_lineHeight;
+        const qsizetype taken{row.above + row.rows};
         // Measured: the estimate (and the rows below it) corrected.
-        if (indexed() && m_wrapIndex.rows(line) != row.rows) {
-            shift += line < anchor ? row.rows - m_wrapIndex.rows(line) : 0;
-            m_wrapIndex.setRows(line, row.rows);
+        if (indexed() && m_wrapIndex.rows(line) != taken) {
+            shift += line < anchor ? taken - m_wrapIndex.rows(line) : 0;
+            m_wrapIndex.setRows(line, taken);
         }
-        rowsAbove += row.rows;
+        rowsAbove += taken;
         rows.push_back(std::move(row));
         numbers.push_back(takeNumber(line));
     }
@@ -3439,6 +3453,10 @@ void EditorView::layoutShapes()
             appendLookShapes(row, shapes);
         }
     }
+    const QRgb button{withAlpha(m_colors.text, 0.1)};
+    for (const LabelText &action : m_actionTexts) {
+        shapes.append({.rect = actionRect(action), .color = button, .kind = Shape::Capsule});
+    }
     if (shapes != m_shapes) {
         m_shapes = std::move(shapes);
         m_flags |= ShapesChanged;
@@ -3809,6 +3827,13 @@ void EditorView::fillShapes(QSGGeometryNode *node) const
             appendSegment(vertices, bend, end, width, white);
             break;
         }
+        case Shape::Capsule: {
+            const qreal radius{rect.height() / 2.0};
+            appendRect(vertices, rect.adjusted(radius, 0.0, -radius, 0.0), shape.color);
+            appendCircle(vertices, {rect.left() + radius, rect.center().y()}, radius, 0.0, shape.color);
+            appendCircle(vertices, {rect.right() - radius, rect.center().y()}, radius, 0.0, shape.color);
+            break;
+        }
         default:
             appendRect(vertices, rect, shape.color);
             break;
@@ -3902,12 +3927,13 @@ void EditorView::updatePolish()
     layoutMatches();
     layoutInvisibles();
     layoutGuides();
+    // The actions' buttons first: shapes draw them.
+    layoutLineDecorations();
     layoutShapes();
     layoutDiagnostics();
     layoutLink();
     layoutMarks();
     layoutFoldMarks();
-    layoutLineDecorations();
     if (m_widestLine > widestBefore || totalRows() != rowsBefore) {
         emit contentSizeChanged();
     }
@@ -4392,8 +4418,7 @@ void EditorView::layoutLineDecorations()
         }
         above = label;
         const QSpan<const Decorations::Action> actions{decorations.actionsOn(row.line)};
-        // A line's actions take the annotation's place.
-        if (row.line == cursorLine && label != nullptr && actions.empty()) {
+        if (row.line == cursorLine && label != nullptr) {
             layoutAnnotation(row, *label, previous);
         }
         layoutActions(row, actions, previous);
@@ -4449,40 +4474,74 @@ void EditorView::layoutActions(
     std::vector<LabelText> &previous
 )
 {
-    if (actions.empty() || row.layout == nullptr || m_folds.foldedUnder(row.line)) {
+    if (actions.empty() || row.above == 0 || m_folds.foldedUnder(row.line)) {
         return;
     }
-    static const QString separator{QStringLiteral("  |  ")};
-    const QTextLine last{row.layout->lineAt(row.layout->lineCount() - 1)};
-    const qreal top{row.top + visualTop(last)};
-    qreal x{last.naturalTextWidth() + (4.0 * m_charWidth)};
-    const auto place{[this, &previous, &x, top, &row](const QString &text, const QString &key) {
-        LabelText laid{takeLabelText(previous, row.line, text)};
-        laid.key = key;
-        laid.at = {x, top};
-        x += laid.layout->lineAt(0).naturalTextWidth();
-        m_actionTexts.push_back(std::move(laid));
-    }};
+    // Buttons in the row above the line, from its text's start.
+    const qreal top{row.top - (static_cast<qreal>(row.above) * m_lineHeight)};
+    qreal x{buttonPadding};
     for (const Decorations::Action &action : actions) {
-        if (&action != &actions.front()) {
-            place(separator, {});
-        }
-        place(action.text, action.key);
+        const auto found{std::ranges::find_if(previous, [&row, &action](const LabelText &laid) {
+            return laid.line == row.line && laid.text == action.text && laid.layout != nullptr && !laid.key.isEmpty();
+        })};
+        LabelText laid{
+            found != previous.end()
+                ? std::move(*found)
+                : LabelText{.text = action.text, .layout = layoutButton(action.text), .at = {}, .id = m_nextRowId++, .line = row.line}
+        };
+        laid.key = action.key;
+        laid.at = {x, top};
+        x += laid.layout->lineAt(0).naturalTextWidth() + (2.0 * buttonPadding) + buttonGap;
+        m_actionTexts.push_back(std::move(laid));
     }
+}
+
+std::unique_ptr<QTextLayout> EditorView::layoutButton(const QString &text) const
+{
+    // The system's font, a little smaller than the text's, in the middle of the row.
+    QFont font{QGuiApplication::font()};
+    font.setPointSizeF(m_font.pointSizeF() * 0.85);
+    auto layout{std::make_unique<QTextLayout>(text, font)};
+    layout->setCacheEnabled(true);
+    layout->beginLayout();
+    QTextLine line{layout->createLine()};
+    line.setLineWidth(noWrapWidth);
+    line.setPosition({0.0, std::floor((m_lineHeight - line.height()) / 2.0)});
+    layout->endLayout();
+    return layout;
+}
+
+QRectF EditorView::actionRect(const LabelText &action) const
+{
+    return {
+        action.at.x() - buttonPadding,
+        action.at.y() + 2.0,
+        action.layout->lineAt(0).naturalTextWidth() + (2.0 * buttonPadding),
+        m_lineHeight - 4.0
+    };
 }
 
 const EditorView::LabelText *EditorView::actionAt(QPointF point) const
 {
-    const auto found{std::ranges::find_if(m_actionTexts, [this, point](const LabelText &action) {
-        const QRectF rect{
-            textLeft() - m_contentX + action.at.x(),
-            m_baseTop - m_contentY + action.at.y(),
-            action.layout->lineAt(0).naturalTextWidth(),
-            m_lineHeight
-        };
-        return !action.key.isEmpty() && rect.contains(point);
+    const QPointF at{point.x() - textLeft() + m_contentX, point.y() - m_baseTop + m_contentY};
+    const auto found{std::ranges::find_if(m_actionTexts, [this, at](const LabelText &action) {
+        return actionRect(action).contains(at);
     })};
     return found != m_actionTexts.end() ? &*found : nullptr;
+}
+
+qsizetype EditorView::actionRows(qsizetype line) const
+{
+    return m_document->decorations().actionsOn(line).empty() ? 0 : 1;
+}
+
+void EditorView::countActionRows()
+{
+    for (const qsizetype line : m_document->decorations().actionLines()) {
+        if (line < buffer().lineCount()) {
+            m_wrapIndex.setRows(line, m_wrapIndex.rows(line) + 1);
+        }
+    }
 }
 
 void EditorView::placeLabels(QQuickWindow *window, EditorNode *node)
@@ -4510,10 +4569,9 @@ void EditorView::placeLabels(QQuickWindow *window, EditorNode *node)
     removeText(node->textLayer, node->annotation);
     node->annotation = std::move(annotation);
     QHash<quint64, Shown> actions;
-    const QColor link{QColor::fromRgba(m_colors.accent)};
+    const QColor label{textColor()};
     for (const LabelText &action : m_actionTexts) {
-        const QColor &shown{action.key.isEmpty() ? color : link};
-        placeText(window, node->textLayer, node->actions, actions, action.id, action.layout.get(), shown, action.at);
+        placeText(window, node->textLayer, node->actions, actions, action.id, action.layout.get(), label, action.at);
     }
     removeText(node->textLayer, node->actions);
     node->actions = std::move(actions);

@@ -64,6 +64,17 @@ QSpan<const Decorations::Action> Decorations::actionsOn(qsizetype line) const no
     return {first, last};
 }
 
+QList<qsizetype> Decorations::actionLines() const
+{
+    QList<qsizetype> lines;
+    for (const Action &action : m_actions) {
+        if (lines.isEmpty() || lines.back() != action.line) {
+            lines.append(action.line);
+        }
+    }
+    return lines;
+}
+
 void Decorations::clear()
 {
     m_actions.clear();
