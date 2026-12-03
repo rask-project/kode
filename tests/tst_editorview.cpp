@@ -547,6 +547,27 @@ void TestEditorView::recordsNavigationPlaces()
     QVERIFY(places.isEmpty());
 }
 
+void TestEditorView::movesPastALinesButtons()
+{
+    kode::EditorView editor;
+    editor.setText(QStringLiteral("one\ntwo\nthree"));
+    editor.document()->decorations().setActions({{.key = QStringLiteral("k"), .text = QStringLiteral("Keep"), .line = 1}
+    });
+    emit editor.document()->decorationsChanged();
+    // The buttons' row above line 1 is skipped both ways.
+    editor.setCursorPosition(5);
+    press(editor, Qt::Key_Up, Qt::NoModifier, QString{});
+    QCOMPARE(editor.cursorLine(), 0);
+    press(editor, Qt::Key_Down, Qt::NoModifier, QString{});
+    QCOMPARE(editor.cursorLine(), 1);
+    press(editor, Qt::Key_Down, Qt::NoModifier, QString{});
+    QCOMPARE(editor.cursorLine(), 2);
+    press(editor, Qt::Key_Up, Qt::NoModifier, QString{});
+    QCOMPARE(editor.cursorLine(), 1);
+    press(editor, Qt::Key_Up, Qt::NoModifier, QString{});
+    QCOMPARE(editor.cursorLine(), 0);
+}
+
 void TestEditorView::closingBracketGoesUnderItsOpening()
 {
     kode::EditorView editor;

@@ -627,6 +627,8 @@ private:
     }
     // The rows a line's actions take above its text (0: none).
     [[nodiscard]] qsizetype actionRows(qsizetype line) const;
+    // `row`, or past its line's buttons' rows when it is one of them (going `up`: the row above them).
+    [[nodiscard]] qsizetype textRow(qsizetype row, bool up) const;
     // After m_wrapIndex's reset: the lines with actions take their row.
     void countActionRows();
     // A caret (or a composition) is on `line`: it shows its text.

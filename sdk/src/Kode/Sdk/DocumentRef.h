@@ -82,7 +82,7 @@ public:
     void setMarks(const QList<LineMark> &marks, QObject *tip = nullptr);
     void setLabels(const QList<LineLabel> &labels, const QList<LabelRun> &runs, qint64 editedLabel, QObject *tip);
     void setBands(const QList<LineBand> &bands);
-    // Links after lines' text (git's Accept Current Change…), replacing the
+    // Buttons above lines (git's Accept Current Change…), replacing the
     // last; a click: actionTriggered(). Those on an edited line go.
     void setActions(const QList<LineAction> &actions);
     [[nodiscard]] bool labelColumn() const;

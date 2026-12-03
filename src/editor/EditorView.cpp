@@ -1641,7 +1641,7 @@ void EditorView::addCaretVertically(qint32 lines, bool block)
     for (const TextDocument::Caret &other : m_others) {
         from = outermost(from, other.cursor);
     }
-    const qsizetype row{rowAt(from) + lines};
+    const qsizetype row{textRow(rowAt(from) + lines, lines < 0)};
     if (row < 0 || row >= totalRows()) {
         return;
     }
@@ -1729,8 +1729,8 @@ void EditorView::moveVertically(qsizetype lines, Select select)
     // By visual rows, aiming for the same x.
     const QRectF caret{positionRect(m_cursor)};
     const qreal preferredX{m_preferredX >= 0.0 ? m_preferredX : caret.x() - textLeft()};
-    const qsizetype row{rowAt(m_cursor)};
-    moveCaret(positionAtRow(row + lines, preferredX), select);
+    const qsizetype row{textRow(rowAt(m_cursor) + lines, lines < 0)};
+    moveCaret(positionAtRow(row, preferredX), select);
     m_preferredX = preferredX;
 }
 
@@ -4528,6 +4528,20 @@ const EditorView::LabelText *EditorView::actionAt(QPointF point) const
         return actionRect(action).contains(at);
     })};
     return found != m_actionTexts.end() ? &*found : nullptr;
+}
+
+qsizetype EditorView::textRow(qsizetype row, bool up) const
+{
+    if (row < 0 || row >= totalRows()) {
+        return row;
+    }
+    const qsizetype line{lineAtRow(row)};
+    const qsizetype first{rowOfLine(line)};
+    const qsizetype above{actionRows(line)};
+    if (row - first >= above) {
+        return row;
+    }
+    return up ? first - 1 : first + above;
 }
 
 qsizetype EditorView::actionRows(qsizetype line) const

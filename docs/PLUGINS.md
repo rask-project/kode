@@ -753,7 +753,7 @@ the tree's decorations by path.
 **Done when:** on a git project (here and on a host) the changes show in
 the sidebar, the gutter and the tree, and a commit can be made.
 **Status:** ✅ SDK 1.6's lines (`DocumentRef.setMarks()`, `setLabels()`
-with a tip component, `setBands()`, `setActions()` — links after a line's
+with a tip component, `setBands()`, `setActions()` — buttons above a line's
 text, a click `actionTriggered(line, key)` —, `labelColumn`; `LineMark`,
 `LineLabel`, `LabelRun`, `LineBand`, `LineAction`): the editor's `Decorations` (tests: moved by
 edits, an edited line's label, the annotation on the caret's line only, the

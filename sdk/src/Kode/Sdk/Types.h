@@ -68,7 +68,7 @@ struct LineBand {
     QString color;
 };
 
-// A link after a line's text ("Accept Current Change"); a click tells the
+// A button above a line ("Accept Current Change"); a click tells the
 // plugin its line and `key` (DocumentRef::actionTriggered()).
 struct LineAction {
     QString key;

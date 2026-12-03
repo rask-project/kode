@@ -13,6 +13,7 @@ private slots:
     void newlineStartsANewUndo();
     void backspaceMergesAndUndoRestoresCaret();
     void redoAfterUndo();
+    void movesPastALinesButtons();
     void editAfterUndoDropsRedo();
     void modifiedFollowsSavedState();
     void selectionReplacesAndDeletes();
