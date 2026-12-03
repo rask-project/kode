@@ -99,6 +99,7 @@ public:
         QObject *tip
     ) = 0;
     virtual void setBands(quint64 id, const QList<LineBand> &bands) = 0;
+    virtual void setActions(quint64 id, const QList<LineAction> &actions) = 0;
     [[nodiscard]] virtual bool labelColumn(quint64 id) const = 0;
     virtual void setLabelColumn(quint64 id, bool shown) = 0;
     // In the active window (a new one without); line and column 0-based, -1: the file only.
@@ -161,6 +162,8 @@ signals:
     // Its url, name, syntax, modified or loading.
     void documentStateChanged(quint64 id);
     void documentSaved(quint64 id);
+    // One of its line actions was clicked (SDK 1.6).
+    void documentActionTriggered(quint64 id, qint64 line, const QString &key);
     void activeDocumentChanged();
     void activeViewChanged();
     void activeFolderChanged();

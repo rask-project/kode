@@ -278,6 +278,12 @@ void PluginHost::follow(Document *document, quint64 id)
         followEdits(document, id);
     }
     connect(document->textDocument(), &TextDocument::syntaxChanged, this, state);
+    connect(
+        document->textDocument(),
+        &TextDocument::actionActivated,
+        this,
+        [this, id](qsizetype line, const QString &key) { emit documentActionTriggered(id, line, key); }
+    );
     connect(document, &Document::fileUrlChanged, this, state);
     connect(document, &Document::modifiedChanged, this, state);
     connect(document, &Document::loadingChanged, this, state);
@@ -452,6 +458,21 @@ void PluginHost::setBands(quint64 id, const QList<sdk::LineBand> &bands)
         return Decorations::Band{.first = band.line, .count = band.count, .color = QColor::fromString(band.color)};
     });
     text->decorations().setBands(std::move(made));
+    emit text->decorationsChanged();
+}
+
+void PluginHost::setActions(quint64 id, const QList<sdk::LineAction> &actions)
+{
+    TextDocument *const text{textOf(id)};
+    if (text == nullptr) {
+        return;
+    }
+    QList<Decorations::Action> made;
+    made.reserve(actions.size());
+    std::ranges::transform(actions, std::back_inserter(made), [](const sdk::LineAction &action) {
+        return Decorations::Action{.key = action.key, .text = action.text, .line = action.line};
+    });
+    text->decorations().setActions(std::move(made));
     emit text->decorationsChanged();
 }
 

@@ -68,6 +68,14 @@ struct LineBand {
     QString color;
 };
 
+// A link after a line's text ("Accept Current Change"); a click tells the
+// plugin its line and `key` (DocumentRef::actionTriggered()).
+struct LineAction {
+    QString key;
+    QString text;
+    qint64 line{0};
+};
+
 // Lines before..before + beforeCount - 1 of a text became after..after +
 // afterCount - 1 of another (a count of 0: lines inserted or removed there).
 struct LineChange {

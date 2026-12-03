@@ -231,6 +231,16 @@ void TestSdk::decoratesADocumentsLines()
     QCOMPARE(decorations.bands().size(), 1);
     QCOMPARE(decorations.bands().front().color.alpha(), 0x33);
 
+    // Actions: set by the plugin, a view's click told back.
+    ref->setActions({{.key = u"keep"_s, .text = u"Keep"_s, .line = 1}, {.key = u"drop"_s, .text = u"Drop"_s, .line = 1}}
+    );
+    QCOMPARE(decorations.actionsOn(1).size(), 2);
+    QCOMPARE(decorations.actionsOn(1).back().key, u"drop"_s);
+    const QSignalSpy triggered{ref, &DocumentRef::actionTriggered};
+    emit document->textDocument()->actionActivated(1, u"keep"_s);
+    QCOMPARE(triggered.count(), 1);
+    QCOMPARE(triggered.front().at(1).toString(), u"keep"_s);
+
     // Each kind replaced as a whole.
     ref->setMarks({});
     QCOMPARE(decorations.mark(1), 0U);

@@ -60,6 +60,11 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
             emit documentSaved(document);
         }
     });
+    connect(&host, &Host::documentActionTriggered, this, [this](quint64 id, qint64 line, const QString &key) {
+        if (DocumentRef *const document{d->find(id)}; document != nullptr) {
+            emit document->actionTriggered(line, key);
+        }
+    });
     connect(&host, &Host::activeDocumentChanged, this, &Workspace::activeDocumentChanged);
     connect(&host, &Host::activeViewChanged, this, &Workspace::activeViewChanged);
     connect(&host, &Host::activeFolderChanged, this, &Workspace::folderChanged);

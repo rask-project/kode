@@ -41,6 +41,13 @@ public:
         QColor color;
     };
 
+    // A link after a line's text; a click tells its plugin `key`.
+    struct Action {
+        QString key;
+        QString text;
+        qsizetype line{0};
+    };
+
     // Characters start..start + length - 1 of a line tinted (a comparison's changed words).
     struct Span {
         qsizetype line{0};
@@ -59,6 +66,7 @@ public:
     void setBands(QList<Band> bands);
     // Sorted by line.
     void setSpans(QList<Span> spans);
+    void setActions(QList<Action> actions);
     void setColumnShown(bool shown) noexcept { m_columnShown = shown ? 1U : 0U; }
     // New text: nothing applies to it.
     void clear();
@@ -73,6 +81,8 @@ public:
     [[nodiscard]] const Label *label(qsizetype line) const noexcept;
     [[nodiscard]] const QList<Band> &bands() const noexcept { return m_bands; }
     [[nodiscard]] bool hasSpans() const noexcept { return !m_spans.isEmpty(); }
+    // `line`'s actions, in order.
+    [[nodiscard]] QSpan<const Action> actionsOn(qsizetype line) const noexcept;
     // `line`'s spans.
     [[nodiscard]] QSpan<const Span> spansOn(qsizetype line) const noexcept;
     [[nodiscard]] QObject *tip() const noexcept { return m_tip; }
@@ -88,6 +98,7 @@ private:
     QList<qint32> m_lineLabels;
     QList<Band> m_bands;
     QList<Span> m_spans;
+    QList<Action> m_actions;
     QList<quint8> m_marks;
     QPointer<QObject> m_tip;
     QPointer<QObject> m_markTip;

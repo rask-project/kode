@@ -159,6 +159,7 @@ public:
     QHash<qsizetype, Shown> foldMarks;
     QHash<quint64, Shown> labels;
     QHash<quint64, Shown> annotation;
+    QHash<quint64, Shown> actions;
     QHash<qsizetype, Shown> placeholders;
     QList<QSGRectangleNode *> placeholderBacks;
     QSGNode *imagesLayer{nullptr};
@@ -3168,7 +3169,14 @@ void EditorView::keyReleaseEvent(QKeyEvent *event)
 
 void EditorView::hoverMoveEvent(QHoverEvent *event)
 {
-    updateLink(event->modifiers());
+    const bool over{actionAt(event->position()) != nullptr};
+    if (over != ((m_flags & OverAction) != 0U)) {
+        m_flags ^= OverAction;
+        setCursor(over ? Qt::PointingHandCursor : Qt::IBeamCursor);
+    }
+    if (!over) {
+        updateLink(event->modifiers());
+    }
 }
 
 void EditorView::hoverLeaveEvent(QHoverEvent *event)
@@ -4348,6 +4356,8 @@ void EditorView::layoutLineDecorations()
     m_labelTexts.clear();
     previous.push_back(std::move(m_annotation));
     m_annotation = {};
+    std::ranges::move(m_actionTexts, std::back_inserter(previous));
+    m_actionTexts.clear();
     const qreal markLeft{this->markLeft()};
     const bool column{decorations.columnShown()};
     const qsizetype cursorLine{buffer().lineAt(m_cursor)};
@@ -4381,9 +4391,12 @@ void EditorView::layoutLineDecorations()
             }
         }
         above = label;
-        if (row.line == cursorLine && label != nullptr) {
+        const QSpan<const Decorations::Action> actions{decorations.actionsOn(row.line)};
+        // A line's actions take the annotation's place.
+        if (row.line == cursorLine && label != nullptr && actions.empty()) {
             layoutAnnotation(row, *label, previous);
         }
+        layoutActions(row, actions, previous);
     }
     if (gutterTints != m_gutterTints || bandTints != m_bandTints || spanTints != m_spanTints) {
         m_gutterTints = std::move(gutterTints);
@@ -4430,6 +4443,48 @@ void EditorView::layoutAnnotation(const Row &row, const Decorations::Label &labe
     m_annotation = std::move(annotation);
 }
 
+void EditorView::layoutActions(
+    const Row &row,
+    QSpan<const Decorations::Action> actions,
+    std::vector<LabelText> &previous
+)
+{
+    if (actions.empty() || row.layout == nullptr || m_folds.foldedUnder(row.line)) {
+        return;
+    }
+    static const QString separator{QStringLiteral("  |  ")};
+    const QTextLine last{row.layout->lineAt(row.layout->lineCount() - 1)};
+    const qreal top{row.top + visualTop(last)};
+    qreal x{last.naturalTextWidth() + (4.0 * m_charWidth)};
+    const auto place{[this, &previous, &x, top, &row](const QString &text, const QString &key) {
+        LabelText laid{takeLabelText(previous, row.line, text)};
+        laid.key = key;
+        laid.at = {x, top};
+        x += laid.layout->lineAt(0).naturalTextWidth();
+        m_actionTexts.push_back(std::move(laid));
+    }};
+    for (const Decorations::Action &action : actions) {
+        if (&action != &actions.front()) {
+            place(separator, {});
+        }
+        place(action.text, action.key);
+    }
+}
+
+const EditorView::LabelText *EditorView::actionAt(QPointF point) const
+{
+    const auto found{std::ranges::find_if(m_actionTexts, [this, point](const LabelText &action) {
+        const QRectF rect{
+            textLeft() - m_contentX + action.at.x(),
+            m_baseTop - m_contentY + action.at.y(),
+            action.layout->lineAt(0).naturalTextWidth(),
+            m_lineHeight
+        };
+        return !action.key.isEmpty() && rect.contains(point);
+    })};
+    return found != m_actionTexts.end() ? &*found : nullptr;
+}
+
 void EditorView::placeLabels(QQuickWindow *window, EditorNode *node)
 {
     const QColor color{lineNumberColor()};
@@ -4454,6 +4509,14 @@ void EditorView::placeLabels(QQuickWindow *window, EditorNode *node)
     }
     removeText(node->textLayer, node->annotation);
     node->annotation = std::move(annotation);
+    QHash<quint64, Shown> actions;
+    const QColor link{QColor::fromRgba(m_colors.accent)};
+    for (const LabelText &action : m_actionTexts) {
+        const QColor &shown{action.key.isEmpty() ? color : link};
+        placeText(window, node->textLayer, node->actions, actions, action.id, action.layout.get(), shown, action.at);
+    }
+    removeText(node->textLayer, node->actions);
+    node->actions = std::move(actions);
 }
 
 QVariantMap EditorView::labelAt(qreal x, qreal y) const
@@ -4808,6 +4871,11 @@ void EditorView::mousePressEvent(QMouseEvent *event)
     forceActiveFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::RightButton) {
         pressForContextMenu(event->position());
+        event->accept();
+        return;
+    }
+    if (const LabelText *const action{actionAt(event->position())}) {
+        emit m_document->actionActivated(action->line, action->key);
         event->accept();
         return;
     }

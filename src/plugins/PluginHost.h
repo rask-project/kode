@@ -84,6 +84,7 @@ public:
         QObject *tip
     ) override;
     void setBands(quint64 id, const QList<sdk::LineBand> &bands) override;
+    void setActions(quint64 id, const QList<sdk::LineAction> &actions) override;
     [[nodiscard]] bool labelColumn(quint64 id) const override;
     void setLabelColumn(quint64 id, bool shown) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;

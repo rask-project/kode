@@ -222,6 +222,8 @@ signals:
     void semanticTokensChanged();
     // Set anew (not moved by an edit).
     void decorationsChanged();
+    // A view's click on one of the decorations' actions.
+    void actionActivated(qsizetype line, const QString &key);
     void languageServerChanged();
 
 private:

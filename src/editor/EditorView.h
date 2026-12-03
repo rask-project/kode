@@ -530,6 +530,8 @@ private:
         QPointF at;
         quint64 id{0};
         qsizetype line{-1};
+        // A line action's (clickable); empty: a label, or the actions' separator.
+        QString key;
     };
 
     // What follows a folded line (relative to m_baseLine), unfolding it when clicked.
@@ -595,6 +597,8 @@ private:
     static constexpr quint64 ShapesChanged{1U << 15U};
     // m_gutterTints/m_bandTints changed since the scene last took them.
     static constexpr quint64 TintsChanged{1U << 16U};
+    // The pointer is on a line action (the pointing hand shown).
+    static constexpr quint64 OverAction{1U << 17U};
 
     [[nodiscard]] const TextBuffer &buffer() const noexcept { return m_document->buffer(); }
     [[nodiscard]] SyntaxHighlighter &highlighter() const noexcept { return m_document->highlighter(); }
@@ -756,6 +760,9 @@ private:
     void appendMarkTints(const Row &row, quint32 mark, qreal left, QList<Shape> &tints) const;
     [[nodiscard]] qreal markLeft() const;
     void layoutAnnotation(const Row &row, const Decorations::Label &label, std::vector<LabelText> &previous);
+    void layoutActions(const Row &row, QSpan<const Decorations::Action> actions, std::vector<LabelText> &previous);
+    // The line action under `point` (the view's coordinates); null: none.
+    [[nodiscard]] const LabelText *actionAt(QPointF point) const;
     [[nodiscard]] LabelText takeLabelText(std::vector<LabelText> &previous, qsizetype line, const QString &text);
     void placeLabels(QQuickWindow *window, EditorNode *node);
     // The columns `row`'s line is indented by; a blank line's, as its
@@ -908,6 +915,8 @@ private:
     std::vector<LabelText> m_labelTexts;
     // After the caret's line; its line -1: none.
     LabelText m_annotation;
+    // The document's line actions in view, and the separators between them.
+    std::vector<LabelText> m_actionTexts;
     // Presented images: the pixels of those in view (scaled to the view),
     // every size met (an empty one: unreadable), those being read.
     QHash<QString, QImage> m_images;

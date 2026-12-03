@@ -52,8 +52,21 @@ QSpan<const Decorations::Span> Decorations::spansOn(qsizetype line) const noexce
     return {first, last};
 }
 
+void Decorations::setActions(QList<Action> actions)
+{
+    std::ranges::stable_sort(actions, {}, &Action::line);
+    m_actions = std::move(actions);
+}
+
+QSpan<const Decorations::Action> Decorations::actionsOn(qsizetype line) const noexcept
+{
+    const auto [first, last]{std::ranges::equal_range(m_actions, line, {}, &Action::line)};
+    return {first, last};
+}
+
 void Decorations::clear()
 {
+    m_actions.clear();
     m_labels.clear();
     m_lineLabels.clear();
     m_bands.clear();
@@ -88,6 +101,12 @@ void Decorations::linesReplaced(qsizetype line, qsizetype removedLines, qsizetyp
     });
     for (Span &span : m_spans) {
         span.line = moved(span.line);
+    }
+    m_actions.removeIf([line, removedLines](const Action &action) {
+        return action.line >= line && action.line <= line + removedLines;
+    });
+    for (Action &action : m_actions) {
+        action.line = moved(action.line);
     }
 }
 

@@ -513,8 +513,9 @@ Guidance for AI agents working in this repository.
   `Process`' stdio, Content-Length or lines), `Secrets` (the Keychain,
   `Secrets.mm`; `Plugin.secret()`), `Notification` (a message in the status
   bars: the last active one, `Host::post()`/`withdraw()`) — SDK 1.5;
-  `DocumentRef.setMarks()`/`setLabels()`/`setBands()`/`labelColumn`
-  (`LineMark`, `LineLabel`, `LabelRun`, `LineBand`: the editor's
+  `DocumentRef.setMarks()`/`setLabels()`/`setBands()`/`setActions()`/`labelColumn`
+  (`LineMark`, `LineLabel`, `LabelRun`, `LineBand`, `LineAction` — links
+  after a line's text, a click `actionTriggered(line, key)`: the editor's
   `Decorations`; colors as strings, the SDK has no QtGui; a mark's tip
   component), `Files::decorate()` (`FileDecoration`: the tree's letters),
   `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash
@@ -808,7 +809,10 @@ Guidance for AI agents working in this repository.
     an edited line gets the `editedLabel`; the label column, shown on
     request, widens the gutter: a color bar and the text on a run's first
     row; the caret line's annotation after its text, one caret and no
-    selection), bands (a line range's background). `EditorView` draws them
+    selection), bands (a line range's background), actions (links after a
+    line's text, in the accent color, " | " between them, in place of the
+    annotation; gone from an edited line; a click: `actionAt()`,
+    `TextDocument::actionActivated()`). `EditorView` draws them
     for the rows in view only (`layoutLineDecorations()`); `labelAt()`,
     `labelTip()` and `labelActivated()` for `LabelTip.qml`.
   - Indent guides (`showIndentGuides`, as Neovim's indent-blankline): a

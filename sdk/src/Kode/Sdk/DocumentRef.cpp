@@ -170,6 +170,11 @@ void DocumentRef::setBands(const QList<LineBand> &bands)
     d->host->setBands(d->id, bands);
 }
 
+void DocumentRef::setActions(const QList<LineAction> &actions)
+{
+    d->host->setActions(d->id, actions);
+}
+
 bool DocumentRef::labelColumn() const
 {
     return d->host->labelColumn(d->id);

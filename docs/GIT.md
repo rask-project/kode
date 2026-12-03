@@ -638,8 +638,9 @@ status item's badge: a click, Continue, Skip, Abort… ✅ Stashes
 (`Stashes`, `stashesOf()` tested): the Git page's section, each by
 message, branch and age; a click shows its patch (`Workspace.openText()`,
 named by its commit); Apply, Pop, Drop (asked); + Stash… (a message; New
-files included or not). ⬜ The links over each block (an SDK addition),
-Stash… and Pop Latest in Changes' menu, the merge editor, Output; on a
+files included or not). ✅ The links on each block's first line
+(Accept Current / Incoming / Both Changes, as VS Code's: SDK 1.6's
+`DocumentRef.setActions()`). ⬜ Stash… and Pop Latest in Changes' menu, the merge editor, Output; on a
 host.
 
 ---
