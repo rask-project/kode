@@ -104,6 +104,8 @@ public:
     // known by `key`: no text of its own, never modified.
     void
     compare(const QUrl &key, const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // `text`, read-only, known by `key` (`title`: what it is, as a revision): never modified nor saved.
+    void showText(const QUrl &key, const QString &text, const QString &title);
     // The file was renamed or moved to `fileUrl` (from Kode's sidebar): the text stays.
     void followMove(const QUrl &fileUrl);
 
@@ -169,6 +171,7 @@ private:
     QUrl m_fileUrl;
     QString m_viewer;
     QString m_preview;
+    QString m_title;
     // Its viewer's views with unsaved changes; borrowed (each leaves before it goes).
     QList<const QObject *> m_modifiedViews;
     codec::Format m_format;

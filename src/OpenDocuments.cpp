@@ -190,6 +190,20 @@ OpenDocuments::compare(const QUrl &file, const QString &before, const QString &a
     return adopt(std::move(document));
 }
 
+Document *OpenDocuments::showText(const QUrl &file, const QString &text, const QString &title)
+{
+    QUrl key{file};
+    key.setScheme(QStringLiteral("kode-text"));
+    key.setQuery(title, QUrl::DecodedMode);
+    if (Document *const open{find(key)}; open != nullptr) {
+        open->showText(key, text, title);
+        return open;
+    }
+    Pointer document{std::make_unique<Document>().release()};
+    document->showText(key, text, title);
+    return adopt(std::move(document));
+}
+
 Document *OpenDocuments::open(const QUrl &file)
 {
     const QUrl local{withoutSlash(localFile(file))};
@@ -361,8 +375,8 @@ Document *OpenDocuments::adopt(Pointer document)
         emit documentsChanged();
     });
     m_documents.insert(m_documents.begin(), std::move(document));
-    // Shown by a plugin: no text for linters and servers.
-    if (adopted->viewer().isEmpty()) {
+    // Shown by a plugin, or a text as it was: nothing for linters and servers.
+    if (adopted->viewer().isEmpty() && !adopted->textDocument()->readOnly()) {
         // Linted as it opens (once read) and as it is saved.
         connect(adopted, &Document::loadingChanged, this, [this, adopted] { lintOpened(adopted); });
         QTimer::singleShot(0, adopted, [this, adopted] { lintOpened(adopted); });

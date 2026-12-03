@@ -526,7 +526,9 @@ Guidance for AI agents working in this repository.
   `cancelled`; `folderCloseRequested`, `Main.closeFolder()`,
   `finishFolderClose()` → `folderClosed()`), `Workspace.followMove()` (a
   folder a plugin moved: `OpenDocuments::fileMoved()`, the windows on it
-  and Open Recent follow: `PluginHost::folderMoved`),
+  and Open Recent follow: `PluginHost::folderMoved`), `Workspace.openText()`
+  (a file's text as it was, read-only, a `kode-text:` URL:
+  `Document::showText()`; no server, linter or plugin sees it),
   `Plugin.setBadge()` (a count on a sidebar page's
   button, by folder: `Plugins::badge()`), `FileWatch` (changes to files and folders:
   `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by

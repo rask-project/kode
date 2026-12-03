@@ -432,6 +432,32 @@ void TestSdk::comparesThroughKode()
     QCOMPARE(documents.count(), 1);
 }
 
+void TestSdk::opensTextThroughKode()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    const QSignalSpy shown{&host, &kode::PluginHost::showRequested};
+    const QUrl file{createFile(m_files, u"old.cpp"_s, "int now;\n")};
+    Workspace::shared()->openText(file, u"int before;\n"_s, u"a1b2c3d"_s);
+    QCOMPARE(shown.count(), 1);
+    auto *const old{shown.at(0).at(0).value<kode::Document *>()};
+    QVERIFY(old != nullptr);
+    QCOMPARE(old->fileName(), u"old.cpp (a1b2c3d)"_s);
+    QCOMPARE(old->textDocument()->text(), u"int before;\n"_s);
+    QCOMPARE(old->textDocument()->syntax(), u"C++"_s);
+    QVERIFY(old->textDocument()->readOnly());
+    QVERIFY(old->save());
+    QVERIFY(!old->modified());
+    // Kode's: not the file's document, not a plugin's.
+    QCOMPARE(documents.find(file), nullptr);
+    QVERIFY(Workspace::shared()->documents().isEmpty());
+
+    Workspace::shared()->openText(file, u"int again;\n"_s, u"a1b2c3d"_s);
+    QCOMPARE(shown.at(1).at(0).value<kode::Document *>(), old);
+    QCOMPARE(old->textDocument()->text(), u"int again;\n"_s);
+    QCOMPARE(documents.count(), 1);
+}
+
 void TestSdk::watchesFilesAndFolders()
 {
     kode::OpenDocuments documents;

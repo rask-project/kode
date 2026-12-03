@@ -102,6 +102,7 @@ public:
     virtual void open(const QUrl &file, qint32 line, qint32 column) = 0;
     // `before` and `after` of `file` side by side in the active window (`titles`: each side's).
     virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
+    virtual void openText(const QUrl &file, const QString &text, const QString &title) = 0;
     // `folder` in its window, or a new one; `here`: in the active window (Workspace's, SDK 1.6).
     virtual void openFolder(const QUrl &folder, bool here) = 0;
     // The windows on `folder` and its documents closed, unsaved ones asked about; folderClosed() then.

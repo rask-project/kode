@@ -141,4 +141,9 @@ void Workspace::compare(const QUrl &file, const QString &before, const QString &
     d->host->compare(file, before, after, titles);
 }
 
+void Workspace::openText(const QUrl &file, const QString &text, const QString &title)
+{
+    d->host->openText(file, text, title);
+}
+
 } // namespace kode::sdk

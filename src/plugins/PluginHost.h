@@ -89,6 +89,7 @@ public:
     // Main.qml's answer to folderCloseRequested().
     Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
+    void openText(const QUrl &file, const QString &text, const QString &title) override;
     void watch(const QUrl &url) override;
     void unwatch(const QUrl &url) override;
 

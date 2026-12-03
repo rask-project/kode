@@ -61,6 +61,8 @@ public:
     // docs/GIT.md, "Diffs"): one per file and titles, its texts replaced when
     // asked again.
     kode::Document *compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // `file`'s `text` as it was (`title`: the revision), read-only; again: the same document.
+    kode::Document *showText(const QUrl &file, const QString &text, const QString &title);
     // Opens each of `files` still there, silently (a restored session).
     Q_INVOKABLE void restore(const QStringList &files);
     // The open document of `file`, or null.

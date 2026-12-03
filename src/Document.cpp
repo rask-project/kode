@@ -82,6 +82,9 @@ QString Document::fileName() const
         return tr("%1 (%2 ↔ %3)")
             .arg(m_fileUrl.fileName(), m_comparison->titles().constFirst(), m_comparison->titles().constLast());
     }
+    if (!m_title.isEmpty()) {
+        return tr("%1 (%2)").arg(m_fileUrl.fileName(), m_title);
+    }
     if (!m_fileUrl.isEmpty()) {
         return m_fileUrl.fileName();
     }
@@ -399,6 +402,11 @@ bool Document::save()
 
 bool Document::saveAs(const QUrl &fileUrl)
 {
+    // A text shown as it was (a revision): nothing to write.
+    if (m_text.readOnly()) {
+        emit saved();
+        return true;
+    }
     // Its viewer's views save what they changed.
     if (!m_viewer.isEmpty()) {
         if (m_modifiedViews.isEmpty()) {
@@ -558,6 +566,15 @@ void Document::compare(
     }
     m_comparison->setTexts(file.fileName(), before, after, titles);
     view(key, QStringLiteral("kode/compare"));
+}
+
+void Document::showText(const QUrl &key, const QString &text, const QString &title)
+{
+    m_title = title;
+    m_text.setReadOnly(true);
+    m_text.setText(text);
+    m_text.detectSyntax(key.fileName());
+    setFileUrl(key);
 }
 
 void Document::setViewModified(const QObject *view, bool modified)

@@ -214,8 +214,8 @@ void PluginHost::sync()
     QSet<const Document *> open;
     for (const QVariant &value : m_open->documents()) {
         auto *const document{value.value<Document *>()};
-        // A comparison is Kode's: no text for plugins.
-        if (document->comparison() != nullptr) {
+        // A comparison or a text as it was is Kode's: no text for plugins.
+        if (document->comparison() != nullptr || document->textDocument()->readOnly()) {
             continue;
         }
         open.insert(document);
@@ -491,6 +491,13 @@ void PluginHost::finishFolderClose(const QUrl &folder, bool closed)
 void PluginHost::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
 {
     if (Document *const document{m_open->compare(file, before, after, titles)}; document != nullptr) {
+        emit showRequested(document);
+    }
+}
+
+void PluginHost::openText(const QUrl &file, const QString &text, const QString &title)
+{
+    if (Document *const document{m_open->showText(file, text, title)}; document != nullptr) {
         emit showRequested(document);
     }
 }
