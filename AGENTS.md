@@ -46,19 +46,23 @@ Guidance for AI agents working in this repository.
   the submodule is bumped here.
 - `main.cpp` — `QGuiApplication` + `QQmlApplicationEngine`; passes the file
   from the command line (`initialFile`) to `Kode.Main`.
-- `Main.qml` — the app root (no window of its own): the window list over
-  the documents they share (`OpenDocuments`), opening files and folders (a folder goes to a window's sidebar: from
+- `Main.qml` — the app root (no window of its own): the window list, each
+  window with its own documents (`WindowDocuments`; `OpenDocuments` owns
+  them, one per file: a file open in two windows is one document, closed
+  when no window has it — `release()`, `onlyHere()` for the unsaved ones
+  to ask about), opening files and folders (a folder goes to a window's sidebar: from
   outside the app the window already on it, else the last active one
   without a folder, else a new one; files in the active
   split; from the Finder or the Dock a file already in view is shown
   there; each split moves off a closing document itself, to the start
   page when none is left: the windows stay), document errors and changes on disk (alerts
   on the last active window), each folder's session (`Session`: the
-  documents a folder's window had open — its splits' and those in the
-  folder — with its geometry and splits, saved when the window closes, its
-  folder changes and on quit; reopened when the folder opens, in a new
-  window replacing an unused one; a folder never opened starts on the start
-  page; launched without a folder, one window without one on the start
+  documents a folder's window had open with its geometry and splits,
+  saved when the window closes, its folder changes and on quit; reopened
+  when the folder opens, in a new window replacing an unused one; a folder
+  opened in a window replaces its documents, unsaved ones asked about, and
+  its splits by one: `replaceFolder()`; a folder never opened starts on
+  the start page; launched without a folder, one window without one on the start
   page, nothing restored; New Window starts on a new document), the quit review (`QuitGuard`) and the
   app-wide Settings and About windows (Settings made when shown, gone
   when closed: `settingsLoader`).
@@ -75,12 +79,14 @@ Guidance for AI agents working in this repository.
   `editor/context` commands), the file dialogs and the "Save
   changes?" sheet (`review()` asks about each modified document in turn);
   File > Save All (⌥⌘S, `saveAll()`: each modified document in turn, a new
-  one asking where; enabled by `OpenDocuments.anyModified`).
-  Closing a window keeps the documents open unless it is the last one.
-  `showDocument()` (not `show()`: that is the window's) puts a document in a
+  one asking where; enabled by its `documents`' `anyModified`).
+  Its documents (`documents`, a `WindowDocuments`, given to each split by
+  `Splits.viewProperties`): the pop-up, Ctrl+Tab, Close Document/All and
+  Save All are the window's; closing the window closes them unless another
+  window has them. `showDocument()` (not `show()`: that is the window's) puts a document in a
   split and closes the untouched new document it replaces.
 - `EditorPane.qml` — one split: a bar as in Qt Creator with Back and
-  Forward, the documents pop-up (every open document, by name;
+  Forward, the documents pop-up (the window's documents, by name;
   `Popup.Native`), close document and the split buttons (`topInset`/
   `leadingInset` when it sits in the title bar; the window stays put while
   the pointer is on a button), then `SearchBar`, `GoToLine`, `TextEditor` and
@@ -272,11 +278,15 @@ Guidance for AI agents working in this repository.
   it) and skip closed documents. Also the documents by recent use
   (`recent`; `recentAmong()` orders the open documents for Ctrl+Tab);
   closed documents are forgotten.
+- `src/WindowDocuments.{h,cpp}` — `WindowDocuments`: one window's
+  documents (not owned: `QPointer`s into `OpenDocuments`), most recently
+  shown first, by name for the menu; a split adds what it shows; `remove()`
+  emits `removed()`, which its splits move off; `files()` for the session.
 - `src/Splits.{h,cpp}` — `Splits` (one per window) and `SplitNode`: the
   binary split tree; leaves own their view (`deleteLater`: a view may go
   from its own signal); split, remove a split (the last view stays),
   activate; `state()`/`restore()` save the tree with each view's file
-  (post-order, no recursion). Views are `Kode.EditorPane`, made from the
+  (post-order, no recursion); `viewProperties` given to every view made. Views are `Kode.EditorPane`, made from the
   module in the engine's root context (an inline `Component` is bound to
   its file's context under `ComponentBehavior: Bound`).
 - `src/lsp/` — the Language Server Protocol client (`kode::lsp`):

@@ -65,6 +65,8 @@ ApplicationWindow {
     // The title bar's height: the sidebar, the splits and the panel at the right reach the window's top.
     readonly property real titleBarHeight: Math.max(root.SafeArea.margins.top, 34)
     readonly property Splits splits: windowSplits
+    // What this window has open; other windows have their own.
+    readonly property WindowDocuments documents: windowDocuments
     readonly property EditorPane activeView: windowSplits.activeView as EditorPane
     readonly property Document activeDocument: activeView ? activeView.document : null
     // Null on the start page.
@@ -86,8 +88,8 @@ ApplicationWindow {
         OpenDocuments.touch(document);
         windowSplits.activate(target);
         target.focusEditor();
-        if (replaced && !root.app.isShown(replaced))
-            OpenDocuments.close(replaced);
+        if (replaced && !windowSplits.views.some(view => (view as EditorPane).document === replaced))
+            root.app.release(root, [replaced]);
     }
 
     // A sheet, made now: they are made when opened and gone when closed (a window keeps none it does not show).
@@ -231,7 +233,7 @@ ApplicationWindow {
 
     // File > Save All: every modified document, one after another (a new one asks where, in view; Cancel stops).
     function saveAll() {
-        const documents = OpenDocuments.modifiedDocuments();
+        const documents = windowDocuments.modifiedDocuments();
         const next = index => {
             const document = documents[index] as Document;
             if (!document)
@@ -294,18 +296,14 @@ ApplicationWindow {
             cancelled();
     }
 
+    // Out of this window; closed, unsaved changes asked about first, unless another window has it.
     function closeDocument(document: Document) {
-        root.review([document], () => OpenDocuments.close(document));
+        root.review(root.app.onlyHere(root, [document]), () => root.app.release(root, [document]));
     }
 
-    // Every open document, unsaved ones asked about first; the windows stay, on the start page.
+    // The window's documents; it stays, on the start page.
     function closeAllDocuments() {
-        // A copy: the property read stays bound to the list, which shrinks as they close.
-        const documents = OpenDocuments.documents.slice();
-        root.review(documents, () => {
-            for (const document of documents)
-                OpenDocuments.close(document as Document);
-        });
+        root.review(root.app.onlyHere(root, windowDocuments.documents), () => root.app.releaseAll(root));
     }
 
     // The saved geometry and splits, for the next launch.
@@ -339,13 +337,14 @@ ApplicationWindow {
     topPadding: 0
 
     onClosing: close => {
-        // Other windows keep the documents open; the last one ends the app.
-        if (root.closeApproved || QuitGuard.quitting || root.app.windows.length > 1 || OpenDocuments.modifiedDocuments().length === 0) {
+        // Its documents close with it, unless another window has them.
+        const unsaved = root.app.onlyHere(root, windowDocuments.modifiedDocuments());
+        if (root.closeApproved || QuitGuard.quitting || unsaved.length === 0) {
             root.app.windowClosed(root);
             return;
         }
         close.accepted = false;
-        root.review(OpenDocuments.modifiedDocuments(), () => {
+        root.review(unsaved, () => {
             root.closeApproved = true;
             root.close();
         });
@@ -386,8 +385,24 @@ ApplicationWindow {
         documentEdited: root.activeDocument ? root.activeDocument.modified : false
     }
 
+    WindowDocuments {
+        id: windowDocuments
+    }
+
+    Connections {
+        target: OpenDocuments
+
+        function onDocumentClosing(document: Document) {
+            windowDocuments.remove(document);
+        }
+    }
+
     Splits {
         id: windowSplits
+
+        viewProperties: ({
+                windowDocuments: windowDocuments
+            })
 
         // The splits' own, not root.activeView: that binding may not have followed yet.
         onActiveViewChanged: {
@@ -678,7 +693,7 @@ ApplicationWindow {
                 action: Action {
                     text: qsTr("New Window")
                     shortcut: "Ctrl+Shift+N"
-                    onTriggered: root.app.openWindow(null)
+                    onTriggered: root.app.openWindow(null, [])
                 }
             }
             MenuItem {
@@ -760,7 +775,7 @@ ApplicationWindow {
                     text: qsTr("Save All")
                     // ⌥⌘S, as Xcode's.
                     shortcut: "Ctrl+Alt+S"
-                    enabled: OpenDocuments.anyModified
+                    enabled: windowDocuments.anyModified
                     onTriggered: root.saveAll()
                 }
             }
@@ -777,7 +792,7 @@ ApplicationWindow {
                 action: Action {
                     text: qsTr("Close All Documents")
                     shortcut: "Ctrl+Shift+W"
-                    enabled: OpenDocuments.count > 0
+                    enabled: windowDocuments.count > 0
                     onTriggered: root.closeAllDocuments()
                 }
             }
@@ -1426,7 +1441,7 @@ ApplicationWindow {
             MenuItem {
                 action: Action {
                     text: qsTr("Next Document")
-                    enabled: OpenDocuments.count > 1
+                    enabled: windowDocuments.count > 1
                     shortcut: "Ctrl+}"
                     onTriggered: root.app.showAdjacentDocument(root, 1)
                 }
@@ -1434,7 +1449,7 @@ ApplicationWindow {
             MenuItem {
                 action: Action {
                     text: qsTr("Previous Document")
-                    enabled: OpenDocuments.count > 1
+                    enabled: windowDocuments.count > 1
                     shortcut: "Ctrl+{"
                     onTriggered: root.app.showAdjacentDocument(root, -1)
                 }

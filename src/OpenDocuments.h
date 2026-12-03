@@ -63,8 +63,8 @@ public:
     kode::Document *compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
     // `file`'s `text` as it was (`title`: the revision), read-only; again: the same document.
     kode::Document *showText(const QUrl &file, const QString &text, const QString &title);
-    // Opens each of `files` still there, silently (a restored session).
-    Q_INVOKABLE void restore(const QStringList &files);
+    // Opens each of `files` still there, silently (a restored session); those opened, in order.
+    Q_INVOKABLE QVariantList restore(const QStringList &files);
     // The open document of `file`, or null.
     Q_INVOKABLE [[nodiscard]] kode::Document *find(const QUrl &file) const;
     // A new, untitled document.

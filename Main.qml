@@ -8,11 +8,11 @@ import Rask.Updater
 
 import Kode
 
-// The app: its windows (EditorWindow) over the documents they share
-// (OpenDocuments), opening files, closing documents in every split that
-// shows them, each folder's session (saved when its window closes,
-// reopened with the folder) and the review of unsaved documents before
-// quitting. One Settings window for all of them.
+// The app: its windows (EditorWindow), each with its own documents
+// (WindowDocuments; OpenDocuments owns them, one per file), opening files,
+// each folder's session (saved when its window closes or takes another
+// folder, reopened with the folder) and the review of unsaved documents
+// before quitting. One Settings window for all of them.
 Item {
     id: app
 
@@ -25,8 +25,8 @@ Item {
 
     // A window with the folder and splits of `state` (see
     // EditorWindow.state()), else one split with a new document (none in a
-    // window opened on a folder: the start page).
-    function openWindow(state: var): EditorWindow {
+    // window opened on a folder: the start page); `documents` its own, oldest first.
+    function openWindow(state: var, documents: var): EditorWindow {
         // A host's folder cannot be checked from here: kept.
         const folder = state && (OpenDocuments.isFolder(state.folder ?? "") || OpenDocuments.isRemote(state.folder ?? "")) ? state.folder : "";
         const window = windowComponent.createObject(app, {
@@ -39,6 +39,8 @@ Item {
             bottomPageKey: state?.bottomPanelPage ?? ""
         }) as EditorWindow;
         app.windows.push(window);
+        for (const document of documents)
+            window.documents.add(document as Document);
         if (state && state.width > 0) {
             window.x = state.x;
             window.y = state.y;
@@ -103,7 +105,7 @@ Item {
                 owner.requestActivate();
                 continue;
             }
-            const target = window ?? app.lastActiveWindow ?? app.openWindow(null);
+            const target = window ?? app.lastActiveWindow ?? app.openWindow(null, []);
             target.showDocument(document, null);
             target.raise();
             target.requestActivate();
@@ -114,20 +116,14 @@ Item {
     // its window last closed (none the first time). From outside the app
     // (`window` null) a window already on it comes forward, else a new one
     // opens with its splits, replacing a window nobody used yet. In `window`
-    // (Open Folder, the sidebar), it takes the folder, saving the one it had.
+    // (Open Folder, the sidebar), it takes the folder, saving the one it had
+    // and closing its documents (unsaved ones asked about) for the folder's.
     function openFolder(given: url, window: EditorWindow) {
         const folder = OpenDocuments.cleanFolder(given);
         RecentDocuments.add(OpenDocuments.recentFolder(folder));
         const state = Session.folderState(folder);
         if (window) {
-            app.saveFolder(window);
-            window.folder = folder;
-            window.sidebarVisible = true;
-            OpenDocuments.restore(state.documents ?? []);
-            const shown = (state.splits ?? []).find(node => node.file);
-            const document = shown ? OpenDocuments.find(shown.file) : null;
-            if (document)
-                window.showDocument(document, null);
+            window.review(app.onlyHere(window, window.documents.modifiedDocuments()), () => app.replaceFolder(window, folder, state));
             return;
         }
         const owner = app.windows.find(candidate => candidate.folder.toString() === folder.toString());
@@ -137,13 +133,50 @@ Item {
             return;
         }
         const idle = app.windows.filter(candidate => app.isUnused(candidate));
-        OpenDocuments.restore(state.documents ?? []);
         app.openWindow(Object.assign({}, state, {
             folder: folder,
             sidebar: true
-        }));
+        }), OpenDocuments.restore(state.documents ?? []));
         for (const unused of idle)
-            app.closeUnused(unused);
+            unused.close();
+    }
+
+    // `window` on `folder` (its session `state`): its documents out, one split, the folder's documents in.
+    function replaceFolder(window: EditorWindow, folder: url, state: var) {
+        app.saveFolder(window);
+        app.releaseAll(window);
+        while (window.splits.count > 1)
+            window.splits.remove(window.splits.views[window.splits.count - 1]);
+        window.folder = folder;
+        window.sidebarVisible = true;
+        for (const document of OpenDocuments.restore(state.documents ?? []))
+            window.documents.add(document as Document);
+        const shown = (state.splits ?? []).find(node => node.file);
+        const document = shown ? OpenDocuments.find(shown.file) : null;
+        if (document)
+            window.showDocument(document, null);
+    }
+
+    // Those of `documents` (a list from C++ too: `var`, a list<Document> would take it empty) no other window has:
+    // closing them in `window` closes them.
+    function onlyHere(window: EditorWindow, documents: var): list<Document> {
+        return documents.filter(document => !app.windows.some(other => other !== window && other.documents.contains(document as Document)));
+    }
+
+    // `documents` out of `window`; closed when no other window has them.
+    function release(window: EditorWindow, documents: var) {
+        const closing = app.onlyHere(window, documents);
+        for (const document of documents)
+            window.documents.remove(document as Document);
+        for (const document of closing)
+            OpenDocuments.close(document);
+    }
+
+    // All of `window`'s, its splits on the start page first (not through each other document).
+    function releaseAll(window: EditorWindow) {
+        for (const view of window.splits.views)
+            (view as EditorPane).document = null;
+        app.release(window, window.documents.documents);
     }
 
     // The windows on `given` closed (the last one kept, without a folder)
@@ -179,32 +212,18 @@ Item {
         return window.folder.toString() === "" && window.splits.views.every(view => !(view as EditorPane).document || (view as EditorPane).untouched);
     }
 
-    function closeUnused(window: EditorWindow) {
-        const documents = window.splits.views.map(view => (view as EditorPane).document).filter(document => document);
-        window.close();
-        for (const document of documents) {
-            if (!app.isShown(document as Document))
-                OpenDocuments.close(document as Document);
-        }
-    }
-
     // What `window` has open in its folder, for the next time the folder opens.
     function saveFolder(window: EditorWindow) {
         if (window.folder.toString() === "")
             return;
-        const inSplits = window.splits.views.map(view => (view as EditorPane).fileUrl.toString());
-        const inFolder = OpenDocuments.documentsIn(window.folder).map(document => (document as Document).fileUrl.toString());
-        // Oldest first, so reopening them in order keeps the most recent on top.
-        const recentFirst = OpenDocuments.documents.map(document => (document as Document).fileUrl.toString());
-        const files = recentFirst.filter(file => file.startsWith("file:") && (inSplits.includes(file) || inFolder.includes(file))).reverse();
         Session.saveFolder(window.folder, Object.assign(window.state(), {
-            documents: files
+            documents: window.documents.files()
         }));
     }
 
     // The next (1) or previous (-1) document by name, in `window`'s active split.
     function showAdjacentDocument(window: EditorWindow, step: int) {
-        const documents = OpenDocuments.sortedDocuments;
+        const documents = window.documents.sortedDocuments;
         const index = documents.indexOf(window.activeDocument);
         window.showDocument(documents[(index + step + documents.length) % documents.length] as Document, null);
     }
@@ -222,6 +241,7 @@ Item {
             app.windows.splice(index, 1);
         if (app.lastActiveWindow === window)
             app.lastActiveWindow = app.windows.length > 0 ? app.windows[app.windows.length - 1] : null;
+        app.release(window, window.documents.documents);
         // Settings would otherwise keep the app running without an editor.
         if (app.windows.length === 0)
             app.settingsWindow?.close();
@@ -529,7 +549,7 @@ Item {
             if (app.windows.length === 0)
                 app.openWindow({
                     startPage: true
-                });
+                }, []);
         }
     }
 

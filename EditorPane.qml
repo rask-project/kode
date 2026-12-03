@@ -22,6 +22,8 @@ Item {
     // A new window's split on a folder: the start page, not another folder's document.
     property bool startEmpty: false
     property Document document: null
+    // The window's documents: those this split picks from, and where what it shows joins.
+    required property WindowDocuments windowDocuments
     property bool active: false
     // The window has more than one split.
     property bool removable: false
@@ -102,11 +104,11 @@ Item {
         searchBar.text = textEditor.editor.selectedText();
     }
 
-    // Ctrl+Tab: the switcher over every open document, this split's most
+    // Ctrl+Tab: the switcher over the window's documents, this split's most
     // recent first; the order is taken when it opens.
     function switchDocuments(step: int) {
         if (!switcher.opened)
-            switcher.documents = documentHistory.recentAmong(OpenDocuments.documents);
+            switcher.documents = documentHistory.recentAmong(pane.windowDocuments.documents);
         switcher.step(step);
     }
 
@@ -235,6 +237,8 @@ Item {
         if (!pane.navigating && pane.shownDocument)
             documentHistory.addLeft(pane.shownDocument);
         pane.shownDocument = pane.document;
+        // Null while the split is being made: Component.onCompleted adds it then.
+        pane.windowDocuments?.add(pane.document);
         pane.showingSource = false;
         documentHistory.visit(pane.document);
         if (!pane.document)
@@ -348,15 +352,15 @@ Item {
     }
 
     Connections {
-        target: OpenDocuments
+        target: pane.windowDocuments
 
-        // Showing it, the split goes back to the one before (none: another one).
-        function onDocumentClosing(document: Document) {
+        // Gone from the window: showing it, the split goes back to the one before (none: another one).
+        function onRemoved(document: Document) {
             documentHistory.forget(document);
             if (pane.shownDocument === document)
                 pane.shownDocument = null;
             if (pane.document === document)
-                pane.document = documentHistory.current() ?? OpenDocuments.other(document);
+                pane.document = documentHistory.current() ?? pane.windowDocuments.other(document);
         }
     }
 
@@ -365,7 +369,9 @@ Item {
             pane.document = OpenDocuments.open(pane.initialFile);
         // None open: the start page.
         if (!pane.document && !pane.startEmpty)
-            pane.document = OpenDocuments.other(null);
+            pane.document = pane.windowDocuments.other(null);
+        // Given at creation: no change was signaled.
+        pane.windowDocuments.add(pane.document);
     }
 
     // The bar, as in Qt Creator: Back and Forward, which document (from
@@ -431,7 +437,8 @@ Item {
             readonly property real room: splitButtons.x - x - closeButton.width - 16
 
             // Hidden with nothing to pick.
-            visible: OpenDocuments.count > 0
+            // The window's list goes first when it closes.
+            visible: (pane.windowDocuments?.count ?? 0) > 0
             anchors.left: forwardButton.right
             anchors.leftMargin: 4
             anchors.verticalCenter: parent.verticalCenter
@@ -495,7 +502,7 @@ Item {
             popupType: Popup.Native
 
             Instantiator {
-                model: OpenDocuments.sortedDocuments
+                model: pane.windowDocuments?.sortedDocuments ?? []
 
                 delegate: MenuItem {
                     required property Document modelData

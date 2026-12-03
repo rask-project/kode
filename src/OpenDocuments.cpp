@@ -343,15 +343,19 @@ QUrl OpenDocuments::cleanFolder(const QUrl &folder)
     return QUrl::fromLocalFile(canonical.isEmpty() ? QDir::cleanPath(folder.toLocalFile()) : canonical);
 }
 
-void OpenDocuments::restore(const QStringList &files)
+QVariantList OpenDocuments::restore(const QStringList &files)
 {
+    QVariantList opened;
     for (const QString &file : files) {
         const QUrl url{file};
         // A remote file is asked for: it opens if it is there (see Document).
         if ((url.isLocalFile() && QFileInfo::exists(url.toLocalFile())) || url.scheme() == QLatin1String("ssh")) {
-            open(url);
+            if (Document *const document{open(url)}; document != nullptr) {
+                opened.append(QVariant::fromValue(document));
+            }
         }
     }
+    return opened;
 }
 
 Document *OpenDocuments::create()

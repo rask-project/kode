@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QQmlComponent>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include <memory>
@@ -66,6 +67,8 @@ class Splits : public QObject
     QML_ELEMENT
     // Kode.EditorPane when not set.
     Q_PROPERTY(QQmlComponent *viewComponent READ viewComponent WRITE setViewComponent NOTIFY viewComponentChanged)
+    // Given to every view it makes, with each one's own.
+    Q_PROPERTY(QVariantMap viewProperties MEMBER m_viewProperties NOTIFY viewPropertiesChanged)
     Q_PROPERTY(kode::SplitNode *root READ root NOTIFY rootChanged)
     Q_PROPERTY(QObject *activeView READ activeView NOTIFY activeViewChanged)
     // In layout order: left to right, top to bottom.
@@ -101,6 +104,7 @@ public:
 
 signals:
     void viewComponentChanged();
+    void viewPropertiesChanged();
     void rootChanged();
     void activeViewChanged();
 
@@ -113,6 +117,7 @@ private:
 
     QPointer<QQmlComponent> m_viewComponent;
     std::unique_ptr<QQmlComponent> m_editorPane;
+    QVariantMap m_viewProperties;
     SplitNode::Pointer m_root;
     QPointer<QObject> m_activeView;
 };

@@ -130,7 +130,9 @@ SplitNode::ViewPointer Splits::createView(const QVariantMap &properties)
         return nullptr;
     }
     // The root context: an inline Component is bound to its file's context.
-    SplitNode::ViewPointer view{component->createWithInitialProperties(properties, component->engine()->rootContext())};
+    QVariantMap all{m_viewProperties};
+    all.insert(properties);
+    SplitNode::ViewPointer view{component->createWithInitialProperties(all, component->engine()->rootContext())};
     if (view != nullptr) {
         QQmlEngine::setObjectOwnership(view.get(), QQmlEngine::CppOwnership);
     }
