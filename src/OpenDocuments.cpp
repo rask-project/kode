@@ -211,6 +211,18 @@ OpenDocuments::compare(const QUrl &file, const QString &before, const QString &a
     return adopt(std::move(document));
 }
 
+Document *OpenDocuments::merge(const QUrl &file, const QString &text)
+{
+    QUrl key{file};
+    key.setScheme(QStringLiteral("kode-merge"));
+    if (Document *const open{find(key)}; open != nullptr) {
+        return open;
+    }
+    Pointer document{std::make_unique<Document>().release()};
+    document->merge(key, file, text);
+    return adopt(std::move(document));
+}
+
 Document *OpenDocuments::showText(const QUrl &file, const QString &text, const QString &title)
 {
     QUrl key{file};

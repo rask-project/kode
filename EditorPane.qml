@@ -43,6 +43,8 @@ Item {
     readonly property PluginView pluginView: editorRef
     // The document is a comparison (DiffView), not text.
     readonly property bool comparing: (pane.document?.comparison ?? null) !== null
+    // The document is a file's conflicts in the merge editor (MergeView).
+    readonly property bool merging: (pane.document?.merge ?? null) !== null
     // A document a plugin previews (an SVG) shows its text instead (View > Show Source).
     property bool showingSource: false
     readonly property bool previewable: (pane.document?.preview ?? "") !== ""
@@ -82,11 +84,15 @@ Item {
     function goToChange(forward: bool) {
         if (diffLoader.item)
             (diffLoader.item as DiffView).goToChange(forward);
+        else if (mergeLoader.item)
+            (mergeLoader.item as MergeView).goToChange(forward);
     }
 
     function focusEditor() {
         if (diffLoader.item)
             (diffLoader.item as DiffView).focusEditor();
+        else if (mergeLoader.item)
+            (mergeLoader.item as MergeView).focusEditor();
         else if (viewerLoader.item)
             (viewerLoader.item as Item).forceActiveFocus();
         else
@@ -674,7 +680,7 @@ Item {
             pane.quickFix();
         }
 
-        visible: pane.document !== null && viewerLoader.kind === "" && !pane.comparing
+        visible: pane.document !== null && viewerLoader.kind === "" && !pane.comparing && !pane.merging
         // A large file still being read: nothing to edit yet.
         enabled: !(pane.document?.loading ?? false)
         anchors.top: searchBar.bottom
@@ -720,7 +726,7 @@ Item {
     Loader {
         id: viewerLoader
 
-        readonly property string kind: !pane.document || pane.comparing ? "" : pane.document.viewer !== "" ? pane.document.viewer : pane.showingSource || pane.document.loading ? "" : pane.document.preview
+        readonly property string kind: !pane.document || pane.comparing || pane.merging ? "" : pane.document.viewer !== "" ? pane.document.viewer : pane.showingSource || pane.document.loading ? "" : pane.document.preview
 
         anchors.top: bar.bottom
         anchors.left: parent.left
@@ -773,6 +779,32 @@ Item {
         }
     }
 
+    // A file's conflicts in the merge editor.
+    Loader {
+        id: mergeLoader
+
+        anchors.top: bar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        active: pane.merging
+        sourceComponent: MergeView {
+            merge: pane.document.merge
+            backgroundColor: textEditor.backgroundColor
+            onFinished: pane.closeDocumentRequested()
+        }
+        onLoaded: {
+            if (pane.active)
+                pane.focusEditor();
+        }
+
+        TapHandler {
+            enabled: mergeLoader.active
+            gesturePolicy: TapHandler.DragThreshold
+            onTapped: pane.activated()
+        }
+    }
+
     Label {
         anchors.centerIn: viewerLoader
         visible: viewerLoader.kind !== "" && viewerLoader.status !== Loader.Ready && viewerLoader.status !== Loader.Loading
@@ -794,7 +826,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 26
-        active: pane.document !== null && !pane.document.loading && viewerLoader.kind === "" && !pane.comparing
+        active: pane.document !== null && !pane.document.loading && viewerLoader.kind === "" && !pane.comparing && !pane.merging
 
         sourceComponent: StatusBar {
             editor: textEditor.editor

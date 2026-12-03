@@ -61,6 +61,8 @@ public:
     // docs/GIT.md, "Diffs"): one per file and titles, its texts replaced when
     // asked again.
     kode::Document *compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // `file`'s conflicts (`text`, with markers) in the merge editor; again while open: the same, as it is.
+    kode::Document *merge(const QUrl &file, const QString &text);
     // `file`'s `text` as it was (`title`: the revision), read-only; again: the same document.
     kode::Document *showText(const QUrl &file, const QString &text, const QString &title);
     // Opens each of `files` still there, silently (a restored session); those opened, in order.

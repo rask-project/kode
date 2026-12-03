@@ -3,6 +3,7 @@
 #include "Comparison.h"
 #include "Document.h"
 #include "EditorView.h"
+#include "Merge.h"
 #include "TextCodec.h"
 
 #include <QBuffer>
@@ -451,6 +452,89 @@ void TestDocument::keepsAReadOnlyTextAsItIs()
     QCOMPARE(text.text(), u"kept"_s);
     QVERIFY(!text.canUndo());
     QCOMPARE(text.lineNumberText(0), u"1"_s);
+}
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+
+const QString conflicted{
+    u"top\n<<<<<<< HEAD\nmine\n=======\ntheirs 1\ntheirs 2\n>>>>>>> feature\nmiddle\n<<<<<<< HEAD\nA\n||||||| base\nO\n=======\nB\n>>>>>>> feature\nend\n"_s
+};
+
+} // namespace
+
+void TestDocument::readsAMergesConflicts()
+{
+    kode::Merge merge;
+    merge.setText(QUrl{u"file:///a.txt"_s}, conflicted);
+    QCOMPARE(merge.count(), 2);
+    QCOMPARE(merge.remaining(), 2);
+    QVERIFY(merge.hasBase());
+    QCOMPARE(merge.currentName(), u"HEAD"_s);
+    QCOMPARE(merge.incomingName(), u"feature"_s);
+    // Lines face lines: the shorter side padded.
+    QCOMPARE(merge.current()->text(), u"top\nmine\n\nmiddle\nA\nend\n"_s);
+    QCOMPARE(merge.incoming()->text(), u"top\ntheirs 1\ntheirs 2\nmiddle\nB\nend\n"_s);
+    QCOMPARE(merge.base()->text(), u"top\n\n\nmiddle\nO\nend\n"_s);
+    QCOMPARE(merge.current()->lineNumberText(2), QString{});
+    QCOMPARE(merge.current()->lineNumberText(3), u"3"_s);
+    QCOMPARE(merge.result()->text(), conflicted);
+    QCOMPARE(merge.paneLine(1), 4);
+    QCOMPARE(merge.resultLine(1), 8);
+    QCOMPARE(merge.conflictFrom(0, true), 0);
+    QCOMPARE(merge.conflictFrom(1, true), 1);
+    QCOMPARE(merge.conflictFrom(8, true), 0);
+    QCOMPARE(merge.conflictFrom(8, false), 0);
+}
+
+void TestDocument::takesAConflictsSides()
+{
+    kode::Merge merge;
+    merge.setText(QUrl{u"file:///a.txt"_s}, conflicted);
+    merge.toggle(1, kode::Merge::Incoming);
+    merge.toggle(0, kode::Merge::Current);
+    QCOMPARE(merge.state(0), kode::Merge::CurrentTaken);
+    QCOMPARE(merge.state(1), kode::Merge::IncomingTaken);
+    QCOMPARE(merge.remaining(), 0);
+    QCOMPARE(merge.result()->text(), u"top\nmine\nmiddle\nB\nend\n"_s);
+    merge.toggle(0, kode::Merge::Incoming);
+    QCOMPARE(merge.state(0), kode::Merge::BothTaken);
+    QCOMPARE(merge.result()->text(), u"top\nmine\ntheirs 1\ntheirs 2\nmiddle\nB\nend\n"_s);
+    merge.toggle(0, kode::Merge::Current);
+    QCOMPARE(merge.state(0), kode::Merge::IncomingTaken);
+    merge.toggle(0, kode::Merge::Incoming);
+    QCOMPARE(merge.state(0), kode::Merge::Unresolved);
+    merge.acceptAll(kode::Merge::Current | kode::Merge::Incoming);
+    QCOMPARE(merge.result()->text(), u"top\nmine\ntheirs 1\ntheirs 2\nmiddle\nA\nB\nend\n"_s);
+    merge.acceptAll(0);
+    QCOMPARE(merge.result()->text(), conflicted);
+    QSignalSpy completed{&merge, &kode::Merge::completed};
+    merge.complete();
+    QCOMPARE(completed.count(), 1);
+    QCOMPARE(completed.first().at(1).toString(), conflicted);
+}
+
+void TestDocument::readsAConflictsStateFromItsText()
+{
+    kode::Merge merge;
+    merge.setText(QUrl{u"file:///a.txt"_s}, conflicted);
+    merge.toggle(0, kode::Merge::Incoming);
+    QCOMPARE(merge.state(0), kode::Merge::IncomingTaken);
+    // Undone: the markers again.
+    QVERIFY(merge.result()->undo().has_value());
+    QCOMPARE(merge.state(0), kode::Merge::Unresolved);
+    QCOMPARE(merge.remaining(), 2);
+    // Edited by hand inside it; an edit above moves the conflicts after it.
+    merge.toggle(1, kode::Merge::Current);
+    const qsizetype inMine{merge.result()->text().indexOf(u"mine"_s)};
+    merge.result()->replace(inMine, 4, u"ours"_s, false, {});
+    QCOMPARE(merge.state(0), kode::Merge::Edited);
+    merge.result()->replace(0, 0, u"new\n"_s, false, {});
+    QCOMPARE(merge.state(1), kode::Merge::CurrentTaken);
+    QCOMPARE(merge.resultLine(1), 9);
+    QCOMPARE(merge.remaining(), 0);
 }
 
 QTEST_MAIN(TestDocument)

@@ -69,6 +69,7 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
     connect(&host, &Host::activeViewChanged, this, &Workspace::activeViewChanged);
     connect(&host, &Host::activeFolderChanged, this, &Workspace::folderChanged);
     connect(&host, &Host::folderClosed, this, &Workspace::folderClosed);
+    connect(&host, &Host::mergeCompleted, this, &Workspace::mergeCompleted);
 }
 
 Workspace::~Workspace() = default;
@@ -155,6 +156,11 @@ void Workspace::compare(const QUrl &file, const QString &before, const QString &
 void Workspace::openText(const QUrl &file, const QString &text, const QString &title)
 {
     d->host->openText(file, text, title);
+}
+
+void Workspace::merge(const QUrl &file, const QString &text)
+{
+    d->host->merge(file, text);
 }
 
 } // namespace kode::sdk

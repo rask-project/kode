@@ -107,6 +107,8 @@ public:
     // `before` and `after` of `file` side by side in the active window (`titles`: each side's).
     virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
     virtual void openText(const QUrl &file, const QString &text, const QString &title) = 0;
+    // `file`'s `text`, with conflict markers, in the merge editor of the active window; mergeCompleted() then.
+    virtual void merge(const QUrl &file, const QString &text) = 0;
     // `folder` in its window, or a new one; `here`: in the active window (Workspace's, SDK 1.6).
     virtual void openFolder(const QUrl &folder, bool here) = 0;
     // The windows on `folder` and its documents closed, unsaved ones asked about; folderClosed() then.
@@ -156,6 +158,7 @@ public:
 signals:
     void settingChanged(const QString &plugin, const QString &key);
     void documentOpened(quint64 id);
+    void mergeCompleted(const QUrl &file, const QString &text);
     void documentClosed(quint64 id);
     // Its text changed (an edit, a reload).
     void documentEdited(quint64 id);

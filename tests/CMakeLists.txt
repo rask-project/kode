@@ -100,6 +100,7 @@ qt_add_executable(tst_document
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/format/TextDiff.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
@@ -230,6 +231,7 @@ qt_add_executable(tst_splits
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -266,6 +268,7 @@ qt_add_executable(tst_projectsearch
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -331,6 +334,7 @@ qt_add_executable(tst_lsp
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -369,6 +373,7 @@ qt_add_executable(tst_remote
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/FileTree.h
     ../src/FileTree.cpp
     ../src/FileSearch.h
@@ -402,6 +407,7 @@ qt_add_executable(tst_format
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -421,6 +427,7 @@ qt_add_executable(tst_lint
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -459,6 +466,7 @@ qt_add_executable(tst_sdk
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}
@@ -503,6 +511,7 @@ qt_add_executable(tst_plugins
     ../src/Document.h
     ../src/Document.cpp
     ../src/Comparison.cpp
+    ../src/Merge.cpp
     ../src/TextCodec.h
     ../src/TextCodec.cpp
     ${editor_sources}

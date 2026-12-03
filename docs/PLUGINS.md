@@ -768,6 +768,8 @@ words inside lines), `Workspace.openFolder()` (a folder in its window), `closeFo
 windows and documents closed, unsaved ones asked about; `folderClosed()`),
 `followMove()` (a folder the plugin moved: its documents and windows follow),
 `openText()` (a file's text as it was, read-only: a revision),
+`merge()` (a file's conflicts in Kode's merge editor; `mergeCompleted()`
+gives the result back),
 `activeView` (the active split's editor: its selection), `Plugin.showPage()`
 (one of its pages shown in the active window). ⬜ The rest of G0 (prompts, editor actions),
 diagnostics by source.

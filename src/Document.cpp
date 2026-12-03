@@ -82,6 +82,9 @@ QString Document::fileName() const
         return tr("%1 (%2 ↔ %3)")
             .arg(m_fileUrl.fileName(), m_comparison->titles().constFirst(), m_comparison->titles().constLast());
     }
+    if (m_merge != nullptr) {
+        return tr("%1 (Merge)").arg(m_fileUrl.fileName());
+    }
     if (!m_title.isEmpty()) {
         return tr("%1 (%2)").arg(m_fileUrl.fileName(), m_title);
     }
@@ -569,6 +572,15 @@ void Document::compare(
     }
     m_comparison->setTexts(file.fileName(), before, after, titles);
     view(key, QStringLiteral("kode/compare"));
+}
+
+void Document::merge(const QUrl &key, const QUrl &file, const QString &text)
+{
+    if (m_merge == nullptr) {
+        m_merge = std::make_unique<Merge>();
+    }
+    m_merge->setText(file, text);
+    view(key, QStringLiteral("kode/merge"));
 }
 
 void Document::showText(const QUrl &key, const QString &text, const QString &title)

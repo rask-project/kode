@@ -5,7 +5,7 @@ A plan for git in Kode: what editors' git support usually does, what the
 and what Kode gives it (`docs/PLUGINS.md`, stage P7). Git stays out of
 Kode's core (`ROADMAP.md`): everything here is the plugin, over the SDK.
 
-Status: **in progress**. Stages are marked ✅ done · 🚧 in progress · ⬜ not
+Status: **done** (G0–G7, here and on a host). Stages are marked ✅ done · 🚧 in progress · ⬜ not
 started.
 
 ---
@@ -316,7 +316,6 @@ editor):
 On a host the same: the versions read there, `git` run there.
 
 ### Worktrees
-### Worktrees
 
 A worktree is another folder checked out from the same repository, on its
 own branch (`git worktree`): working on two branches at once without
@@ -441,12 +440,12 @@ git's; they stay in P7 as planned.
 |---|---|
 | G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching, prompts | ✅ |
 | G1 — The plugin's base; blame (line, tip, file); the branch item | ✅ |
-| G2 — Changed lines in the gutter, the peek; the tree's status | 🚧 |
-| G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | 🚧 |
+| G2 — Changed lines in the gutter, the peek; the tree's status | ✅ |
+| G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | ✅ |
 | G4 — The Git page: stage, unstage, discard, commit; `DiffView` | ✅ |
-| G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | 🚧 |
-| G6 — History, commit details, line history; `openText()` | ✅ (on a host to check) |
-| G7 — Conflicts; stash; Output | ⬜ |
+| G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | ✅ |
+| G6 — History, commit details, line history; `openText()` | ✅ |
+| G7 — Conflicts; stash; Output; the merge editor | ✅ |
 
 ### G0 — Kode's side
 
@@ -499,8 +498,8 @@ Change (⌥F5, ⌥⇧F5: `EditorView::goToChange()`), Stage File in the editor's
 right-click menu (the document's text as edited: `hash-object`,
 `update-index --add`), the tree's letters, colors
 and folders' dots from `git status --porcelain=v2 -z` (`Files.decorate()`,
-`FileDecorations`); ignored files dimmed; checked by hand here. ⬜ On a
-host.
+`FileDecorations`); ignored files dimmed; checked by hand here and on a
+host (the tree read again as Kode comes back to the front).
 
 ### G3 — Worktrees
 
@@ -535,8 +534,13 @@ one after another; a summary of those synced, skipped and failed). The
 status item: the worktree's name before the branch
 when it is not the main one (`git rev-parse --git-dir --git-common-dir`),
 its menu's Worktrees ▸ (each one, to open; New Worktree…). Checked by hand
-here and on a host (created, opened, removed). ⬜ Update from
-base and Merge into base: with G7's conflicts.
+here and on a host (created, opened, removed). ✅ Each branch's base
+(`branch.<name>.kodeBase` in git's config, set when a worktree makes its
+branch: the start point, else the window's branch; else the main
+worktree's), Set Base…; Update from “base” (merge, or rebase: the
+setting) and Merge into “base” (run in the worktree where the base is
+checked out); conflicts in another worktree offer to open it. Checked by
+hand here and on a host.
 
 ### G4 — Committing
 
@@ -589,9 +593,14 @@ menu Switch, New Branch From…, Set Upstream… (`origin/<name>` offered,
 empty: none), Rename…, Delete… (`-d`; not merged: asked, `-D`). Sync (pull, then push). The status bar's branch menu: the
 local branches, New Branch…, Fetch, Pull, Push, Sync (`Remotes`: one at a
 time per repository, the page's and the status bar's alike, in Kode's
-notification while it runs). Checked by hand here. ⬜ Merge into Current,
-Rebase Current onto, Compare with Current, stashing around
-a switch with changes (G7), on a host.
+notification while it runs). Checked by hand here. ✅ Merge “X” into
+Current (`--no-edit`), Rebase Current onto “X”… (asked), Compare with
+Current (the files that differ above the branches, each a `DiffView`;
+read again as HEAD moves), a switch with changes in the way: Stash and
+Switch (stashed with new files, popped on the branch; a conflicting pop
+keeps the stash). Conflicts stop in the state bar, without an alert:
+told by the index's unmerged entries (`ls-files --unmerged`), whatever
+git's language. Checked by hand here and on a host.
 
 ### G6 — History
 
@@ -609,8 +618,8 @@ file's diff in a split; Copy Hash, Open File at This Revision, Compare
 with Current, Create Branch Here…, Checkout (detached, asked),
 Cherry-Pick, Revert Commit; Line History (`log -L`) of the selected
 lines from the editor's right-click menu and blame's tip
-(`Workspace.activeView`, `Plugin.showPage()`); checked by hand. ⬜ On a
-host.
+(`Workspace.activeView`, `Plugin.showPage()`); checked by hand here and
+on a host.
 
 ### G7 — Conflicts, stash, output
 
@@ -642,8 +651,20 @@ files included or not). ✅ The links on each block's first line
 (Accept Current / Incoming / Both Changes, as VS Code's: SDK 1.6's
 `DocumentRef.setActions()`). ✅ Stash… and Pop Latest Stash in the Commit Options menu (⋯). ✅ Git Output (`OutputLog`, a QML singleton the `Git` runner
 fills; `OutputPage`, a bottom panel page; Show Git Output in the Commit
-Options menu). ⬜ The merge editor; on a
-host.
+Options menu). ✅ The merge editor (Kode's `MergeView`, SDK 1.6's
+`Workspace.merge()` / `mergeCompleted()`; `src/Merge` tested): from the
+markers, incoming and current side by side, lines facing lines, each
+conflict's Accept above it in either (both: current first; Incoming First
+swaps them), Show Base with diff3's markers, the result editable, each
+conflict's state read from its text (undo and edits by hand count) and
+tinted; Accept All, Next/Previous Conflict; Complete Merge (asked while
+conflicts are left) gives the result to the plugin (`MergeEditor`: the
+open document edited and saved, else the file written; then staged).
+Opened from Merge Changes' row, the blocks' Merge Editor link, Edit >
+Resolve in Merge Editor, or at once (a setting). A file one side deleted:
+Keep (+) or Delete (`git rm`). ✅ The settings (Settings > Plugins > Git,
+`Options`). Checked by hand here and on a host (a merge resolved in place
+and one in the merge editor, a rebase aborted, a stash made and popped).
 
 ---
 

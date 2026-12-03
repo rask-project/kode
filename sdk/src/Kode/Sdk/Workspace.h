@@ -66,6 +66,12 @@ public:
     // SDK 1.6: `file`'s `text` as it was (`title`: the revision, as "a1b2c3d"), read-only in a
     // split, highlighted by the file's name; again for the same file and title: the same document.
     Q_INVOKABLE void openText(const QUrl &file, const QString &text, const QString &title);
+    // SDK 1.6: `file`'s `text` with conflict markers (`<<<<<<<`, `|||||||`,
+    // `=======`, `>>>>>>>`) in Kode's merge editor, in a split of the active
+    // window: incoming and current side by side, each change accepted or not,
+    // the result under them, editable. Complete Merge gives the result back
+    // (mergeCompleted()): writing it and marking it resolved is the plugin's.
+    Q_INVOKABLE void merge(const QUrl &file, const QString &text);
     // SDK 1.6: `folder` in a window's sidebar, with its session: the window
     // already on it brought forward, else a new one; `here`: the active
     // window takes it instead.
@@ -91,6 +97,8 @@ signals:
     void documentSaved(kode::sdk::DocumentRef *document);
     // closeFolder()'s end: `closed` false when the user cancelled.
     void folderClosed(const QUrl &folder, bool closed);
+    // SDK 1.6: the merge editor's Complete Merge for `file`: `text` is the result.
+    void mergeCompleted(const QUrl &file, const QString &text);
 
 private:
     std::unique_ptr<WorkspacePrivate> d;

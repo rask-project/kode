@@ -530,6 +530,16 @@ void PluginHost::compare(const QUrl &file, const QString &before, const QString 
     }
 }
 
+void PluginHost::merge(const QUrl &file, const QString &text)
+{
+    Document *const document{m_open->merge(file, text)};
+    if (document == nullptr || document->merge() == nullptr) {
+        return;
+    }
+    connect(document->merge(), &Merge::completed, this, &PluginHost::mergeCompleted, Qt::UniqueConnection);
+    emit showRequested(document);
+}
+
 void PluginHost::openText(const QUrl &file, const QString &text, const QString &title)
 {
     if (Document *const document{m_open->showText(file, text, title)}; document != nullptr) {

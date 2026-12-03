@@ -102,7 +102,14 @@ Guidance for AI agents working in this repository.
   together; Navigate > Next/Previous Change, `goToChange()`), a `Document`
   of its own (`OpenDocuments::compare()`, a `kode-compare:` URL, viewed:
   no language server, linter or plugin sees it; opened by a plugin's
-  `Workspace.compare()`, `PluginHost::showRequested`). Shows one `Document` (`document`); other splits may show the
+  `Workspace.compare()`, `PluginHost::showRequested`); a merge (`merging`)
+  shows `MergeView.qml`: a file's conflicts from its markers (`src/Merge`:
+  incoming and current read-only, lines facing lines, an Accept action above
+  each conflict; the result editable, each conflict's state read from its
+  text and tinted; Show Base with diff3's; Accept All; Complete Merge gives
+  the result back, `Merge::completed` → `Workspace.mergeCompleted()`), a
+  `Document` of its own (`OpenDocuments::merge()`, a `kode-merge:` URL,
+  `Workspace.merge()`). Shows one `Document` (`document`); other splits may show the
   same one, each with its own caret and scroll. Its `DocumentHistory` feeds
   Back and Forward (through places, not only documents: where it edited,
   where a click on another line or a jump (⌘click, F2, ⌘L) left from, the
@@ -564,7 +571,8 @@ Guidance for AI agents working in this repository.
   component), `Files::decorate()` (`FileDecoration`: the tree's letters),
   `Diff::lines()` (`LineChange`, on a worker), `Files::trash()` (the Trash
   here, `fs/trash` on a host), `Workspace.compare()` (two texts of a file in
-  Kode's `DiffView`), `Workspace.openFolder()` (a folder in its window, or
+  Kode's `DiffView`), `Workspace.merge()` (a file's conflicts in Kode's
+  `MergeView`; `mergeCompleted()`), `Workspace.openFolder()` (a folder in its window, or
   the active one: `PluginHost::folderOpenRequested`, `Main.openFolder()`),
   `Workspace.closeFolder()` (its windows and documents closed, the last
   window kept without a folder; unsaved ones reviewed, `review()`'s

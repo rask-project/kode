@@ -36,6 +36,9 @@ private slots:
     void marksTheChangedWords();
     void unifiesAComparison();
     void keepsAReadOnlyTextAsItIs();
+    void readsAMergesConflicts();
+    void takesAConflictsSides();
+    void readsAConflictsStateFromItsText();
 
 private:
     [[nodiscard]] QString path(const QString &name) const;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Comparison.h"
+#include "Merge.h"
 #include "TextCodec.h"
 #include "TextDocument.h"
 #include "remote/Connection.h"
@@ -54,6 +55,8 @@ class Document : public QObject
     Q_PROPERTY(QString preview READ preview NOTIFY fileUrlChanged)
     // Two texts of a file side by side (DiffView.qml), read-only; null for others.
     Q_PROPERTY(kode::Comparison *comparison READ comparison NOTIFY fileUrlChanged)
+    // A file's conflicts resolved in three panes (MergeView.qml); null for others.
+    Q_PROPERTY(kode::Merge *merge READ merge NOTIFY fileUrlChanged)
 public:
     explicit Document(QObject *parent = nullptr);
     ~Document() override;
@@ -76,6 +79,7 @@ public:
     [[nodiscard]] QString preview() const { return m_preview; }
     void setPreview(const QString &preview) { m_preview = preview; }
     [[nodiscard]] Comparison *comparison() const noexcept { return m_comparison.get(); }
+    [[nodiscard]] Merge *merge() const noexcept { return m_merge.get(); }
 
     // Each returns false and emits errorOccurred() when it fails (a large or
     // remote file: later, and loadFailed() too if nothing was read before).
@@ -104,6 +108,8 @@ public:
     // known by `key`: no text of its own, never modified.
     void
     compare(const QUrl &key, const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // `file`'s `text` with conflict markers in the merge editor, known by `key`: no text of its own.
+    void merge(const QUrl &key, const QUrl &file, const QString &text);
     // `text`, read-only, known by `key` (`title`: what it is, as a revision): never modified nor saved.
     void showText(const QUrl &key, const QString &text, const QString &title);
     // The file was renamed or moved to `fileUrl` (from Kode's sidebar): the text stays.
@@ -168,6 +174,7 @@ private:
 
     TextDocument m_text;
     std::unique_ptr<Comparison> m_comparison;
+    std::unique_ptr<Merge> m_merge;
     QUrl m_fileUrl;
     QString m_viewer;
     QString m_preview;
