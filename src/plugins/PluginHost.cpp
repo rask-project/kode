@@ -477,6 +477,12 @@ void PluginHost::closeFolder(const QUrl &folder)
     emit folderCloseRequested(folder);
 }
 
+void PluginHost::followMove(const QUrl &from, const QUrl &to)
+{
+    m_open->fileMoved(from, to);
+    emit folderMoved(from, to);
+}
+
 void PluginHost::finishFolderClose(const QUrl &folder, bool closed)
 {
     emit folderClosed(folder, closed);

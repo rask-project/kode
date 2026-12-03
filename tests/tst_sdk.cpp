@@ -392,6 +392,20 @@ void TestSdk::opensThroughKode()
     host.finishFolderClose(QUrl::fromLocalFile(m_files.path()), false);
     QCOMPARE(closed.count(), 1);
     QVERIFY(!closed.at(0).at(1).toBool());
+
+    // A folder moved: its documents follow, the windows are told.
+    QDir{m_files.path()}.mkpath(u"before"_s);
+    const QUrl inside{createFile(m_files, u"before/moved.txt"_s, "x")};
+    const kode::Document *const document{documents.open(inside)};
+    QVERIFY(document != nullptr);
+    QVERIFY(QDir{m_files.path()}.rename(u"before"_s, u"after"_s));
+    const QSignalSpy moved{&host, &kode::PluginHost::folderMoved};
+    Workspace::shared()->followMove(
+        QUrl::fromLocalFile(m_files.filePath(u"before"_s)),
+        QUrl::fromLocalFile(m_files.filePath(u"after"_s))
+    );
+    QCOMPARE(moved.count(), 1);
+    QCOMPARE(document->fileUrl(), QUrl::fromLocalFile(m_files.filePath(u"after/moved.txt"_s)));
 }
 
 void TestSdk::comparesThroughKode()

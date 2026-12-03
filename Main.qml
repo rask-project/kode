@@ -405,6 +405,17 @@ Item {
         value: app.lastActiveWindow ? app.lastActiveWindow.folder : ""
     }
     Connections {
+        function onFolderMoved(from: url, to: url) {
+            const folder = OpenDocuments.cleanFolder(to);
+            const followed = app.windows.filter(window => window.folder.toString() === from.toString());
+            for (const window of followed)
+                window.folder = folder;
+            // Open Recent names it where it is now.
+            RecentDocuments.remove(OpenDocuments.recentFolder(from));
+            if (followed.length > 0)
+                RecentDocuments.add(OpenDocuments.recentFolder(folder));
+        }
+
         function onFolderCloseRequested(folder: url) {
             app.closeFolder(folder);
         }

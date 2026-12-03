@@ -524,7 +524,9 @@ Guidance for AI agents working in this repository.
   `Workspace.closeFolder()` (its windows and documents closed, the last
   window kept without a folder; unsaved ones reviewed, `review()`'s
   `cancelled`; `folderCloseRequested`, `Main.closeFolder()`,
-  `finishFolderClose()` → `folderClosed()`),
+  `finishFolderClose()` → `folderClosed()`), `Workspace.followMove()` (a
+  folder a plugin moved: `OpenDocuments::fileMoved()`, the windows on it
+  and Open Recent follow: `PluginHost::folderMoved`),
   `Plugin.setBadge()` (a count on a sidebar page's
   button, by folder: `Plugins::badge()`), `FileWatch` (changes to files and folders:
   `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by

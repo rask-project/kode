@@ -85,6 +85,7 @@ public:
     void open(const QUrl &file, qint32 line, qint32 column) override;
     void openFolder(const QUrl &folder, bool here) override;
     void closeFolder(const QUrl &folder) override;
+    void followMove(const QUrl &from, const QUrl &to) override;
     // Main.qml's answer to folderCloseRequested().
     Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
@@ -117,6 +118,8 @@ signals:
     void openRequested(const QUrl &file, qint32 line, qint32 column);
     void folderOpenRequested(const QUrl &folder, bool here);
     void folderCloseRequested(const QUrl &folder);
+    // After followMove() moved the documents: the windows on `from` take `to`.
+    void folderMoved(const QUrl &from, const QUrl &to);
     // A comparison to show in the active window.
     void showRequested(kode::Document *document);
 

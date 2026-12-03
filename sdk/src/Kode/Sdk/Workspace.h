@@ -68,6 +68,10 @@ public:
     // stays, on the start page); folderClosed() tells how it ended. Before
     // the folder goes (a worktree removed).
     Q_INVOKABLE void closeFolder(const QUrl &folder);
+    // SDK 1.6: the plugin moved the file or folder `from` to `to` (a
+    // worktree moved): the documents open in it follow, and the windows on
+    // that folder take the new one.
+    Q_INVOKABLE void followMove(const QUrl &from, const QUrl &to);
 
 signals:
     void documentsChanged();

@@ -131,6 +131,11 @@ void Workspace::closeFolder(const QUrl &folder)
     d->host->closeFolder(folder);
 }
 
+void Workspace::followMove(const QUrl &from, const QUrl &to)
+{
+    d->host->followMove(from, to);
+}
+
 void Workspace::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
 {
     d->host->compare(file, before, after, titles);

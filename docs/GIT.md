@@ -513,11 +513,13 @@ pushed), updated from its base by merge and by rebase, renamed, locked and
 removed (with changes: asked), and a missing one pruned and repaired; here
 and on a host. Update from base's conflicts wait for G7 (until then git's
 message, the merge left to the terminal).
-**Status:** ✅ `Workspace.openFolder()`, `closeFolder()` (SDK 1.6). The Worktrees section
+**Status:** ✅ `Workspace.openFolder()`, `closeFolder()`, `followMove()` (SDK 1.6). The Worktrees section
 (`Worktrees`, `git worktree list --porcelain -z` read by `worktreesOf()`,
 tested): each one's folder, branch, changes, ↑ ↓, the main one and the
 window's marked, locked and missing ones; a click opens it in its window
-(a new one), Open in This Window, Sync, Pull, Push (Publish Branch
+(a new one), Open in This Window, Switch Branch ▸ (the local branches
+checked out nowhere), Move… (`git worktree move`; its windows, documents
+and Open Recent follow), Sync, Pull, Push (Publish Branch
 without an upstream; `Remotes`, a spinner on its row while it runs),
 Reveal in Finder, Copy Path, Lock…/
 Unlock, Remove… (its windows closed first, unsaved documents asked about:
@@ -530,8 +532,7 @@ Missing, Repair. The status item: the worktree's name before the branch
 when it is not the main one (`git rev-parse --git-dir --git-common-dir`),
 its menu's Worktrees ▸ (each one, to open; New Worktree…). Checked by hand
 here and on a host (created, opened, removed). ⬜ Update from
-base, Merge into base, Sync All, Switch Branch, Move, Compare with This
-Worktree.
+base, Merge into base, Sync All, Compare with This Worktree.
 
 ### G4 — Committing
 

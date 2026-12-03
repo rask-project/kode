@@ -106,6 +106,8 @@ public:
     virtual void openFolder(const QUrl &folder, bool here) = 0;
     // The windows on `folder` and its documents closed, unsaved ones asked about; folderClosed() then.
     virtual void closeFolder(const QUrl &folder) = 0;
+    // `from` was moved to `to`: open documents and windows follow (Workspace's, SDK 1.6).
+    virtual void followMove(const QUrl &from, const QUrl &to) = 0;
 
     // Files here or on a host; `done` runs on the GUI thread, unless `context` went first.
     virtual void readFile(const QUrl &file, const QObject *context, BytesRead done) = 0;
