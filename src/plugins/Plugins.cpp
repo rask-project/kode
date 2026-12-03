@@ -1047,7 +1047,14 @@ QVariantList Plugins::settingsOf(const QString &id) const
         return settings;
     }
     for (const plugins::Setting &setting : entry->manifest.settings) {
-        settings.append(QVariantMap{{u"key"_s, setting.key}, {u"title"_s, setting.title}, {u"type"_s, setting.type}});
+        settings.append(QVariantMap{
+            {u"key"_s, setting.key},
+            {u"title"_s, setting.title},
+            {u"type"_s, setting.type},
+            {u"options"_s, setting.options},
+            {u"minimum"_s, setting.minimum},
+            {u"maximum"_s, setting.maximum},
+        });
     }
     return settings;
 }

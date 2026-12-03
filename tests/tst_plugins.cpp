@@ -219,6 +219,20 @@ void TestPlugins::readsAManifest()
     QCOMPARE(manifest->commands.at(1).menu, u"View"_s);
     QCOMPARE(manifest->commands.at(1).when.size(), 2);
     QCOMPARE(manifest->settings.constFirst().defaultValue.toString(), u"Hello"_s);
+    const auto choice{kode::plugins::readManifest(
+        manifestWith(
+            u"\"commands\""_s,
+            u"\"settings\": [{\"key\": \"k\", \"title\": \"K\", \"type\": \"choice\", \"options\": "
+            u"[{\"value\": \"a\", \"title\": \"A\"}, \"b\"]}, {\"key\": \"n\", \"title\": \"N\", "
+            u"\"type\": \"int\", \"min\": 1, \"max\": 60}], \"commands\""_s
+        ),
+        1,
+        0
+    )};
+    QVERIFY2(choice.has_value(), qPrintable(choice.error()));
+    QCOMPARE(choice->settings.at(0).options.at(1).toMap().value(u"title"_s).toString(), u"b"_s);
+    QCOMPARE(choice->settings.at(0).options.at(0).toMap().value(u"title"_s).toString(), u"A"_s);
+    QCOMPARE(choice->settings.at(1).maximum, 60);
 
     // Its default menu.
     const auto demo{kode::plugins::readManifest(manifestWith({}, {}), 1, 0)};
@@ -282,6 +296,12 @@ void TestPlugins::refusesManifests_data()
       << u"status items"_s;
     QTest::newRow("settings page") << manifestWith(u"\"commands\""_s, u"\"settingsPage\": \"a page\", \"commands\""_s)
                                    << u"settingsPage"_s;
+    QTest::newRow("choice without options")
+        << manifestWith(
+               u"\"commands\""_s,
+               u"\"settings\": [{\"key\": \"k\", \"title\": \"K\", \"type\": \"choice\"}], \"commands\""_s
+           )
+        << u"options"_s;
 }
 
 void TestPlugins::refusesManifests()

@@ -133,7 +133,9 @@ the Qt libraries it uses: Kode bundles some of Qt's, not all), zipped by
       { "key": "fontSize", "title": "Font size", "type": "int", "default": 15,
         "min": 9, "max": 32 },
       { "key": "syncScroll", "title": "Scroll with the editor", "type": "bool",
-        "default": true }
+        "default": true },
+      { "key": "theme", "title": "Theme", "type": "choice", "default": "github",
+        "options": [{ "value": "github", "title": "GitHub" }, "plain"] }
     ]
   }
 }
@@ -273,7 +275,7 @@ each needs is in the last column.
 | `panelPages` | ✅ a page of the right or the bottom panel (as Apply Fixes): `{component, title, icon, at}`, an SF Symbol, `at` `"right"` (the default) or `"bottom"` where it starts; the user moves it (a right click on it: Move to Right/Bottom Panel); its segment in the title bar before the panel button (icons alone) or in the status bar | `folder`: the window's | `Panel`'s `titles`/`pages`/`icons` and a `Loader` from Kode's pages plus the plugins' (`Plugins.panelPages`, `placeComponent()`), made while shown; View > Panel Pages, ⌥⌘1… |
 | `sidebarPages` | ✅ a page of the sidebar in place of the folder's tree (as Xcode's navigators), `{component, title, icon, folderContains}`: a `SegmentedControl` under the title bar (Files the first, icons alone when narrow; hidden while Files is the only one); with `folderContains` (`[".git"]`) only for a folder holding one of them or under one that does, looked for again when Kode comes back to the front; a count on its button (✅ SDK 1.6: `Plugin.setBadge(component, folder, text)`, for the windows on that folder; a dot by the icon when the icons show alone) | `folder` | `Sidebar`'s `page` and `Loader` (`Plugins.sidebarPages` filtered by `FolderPlaces`: the page shown kept by its key), made while chosen; View > Sidebar Pages, ⌘1… |
 | `statusItems` | ✅ the window's status bar, left of the language server and the plugins' notification, `{component}`: only once its plugin is active (making it would load the plugin) | `folder` | `WindowStatusBar`'s `Repeater` over `Plugins.statusItems` (width bounded) |
-| `settings`, `settingsPage` | ✅ Settings > Plugins > the plugin's page: the manifest's `settings` as `FormRow`s (bool, int, string, choice, secret → `Secrets`), then `settingsPage`, a component of its own, made while the page shows | `Plugin.setting()`/`setSetting()` | `SettingsWindow`'s plugin page (`Plugins.settingsPageOf()`) |
+| `settings`, `settingsPage` | ✅ Settings > Plugins > the plugin's page: the manifest's `settings` as `FormRow`s (bool, int with `min`/`max`, string, choice — a pop-up of its `options`, each `{value, title}` or a value —, secret → `Secrets`), then `settingsPage`, a component of its own, made while the page shows | `Plugin.setting()`/`setSetting()` | `SettingsWindow`'s plugin page (`Plugins.settingsPageOf()`) |
 | `diagnostics` | problems in documents (waves, the status bar's count, Quick Fix) from a plugin's source (`cmake`), files not open included | `DiagnosticSet.set(url, [...])` | `TextDocument`'s diagnostics by source (the server's and the linter's are two already: generalized) |
 | `decorations` | marks in the gutter (added/changed/removed lines), a line's background, per document | `DecorationSet.set(document, [...])` | `EditorView` draws them (one geometry node, the rows in view only, as the indent guides) |
 | `fileDecorations` | ✅ SDK 1.6: the sidebar's tree: a color and a letter per file (git's M, A, U), dimmed ones (ignored), the folders above with a dot | `Files::decorate(folder, [FileDecoration])` (the folder's set replaces the last) | `FileDecorations` (singleton, `at(url)`, `revision`), `Sidebar`'s delegate |

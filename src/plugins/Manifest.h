@@ -37,6 +37,11 @@ struct Setting {
     QString title;
     QString type;
     QVariant defaultValue;
+    // A choice's, each {value, title}.
+    QVariantList options;
+    // An int's bounds.
+    qint64 minimum{0};
+    qint64 maximum{1000000};
 };
 
 // A component of the module for documents of `syntaxes`: a split's toolbar,

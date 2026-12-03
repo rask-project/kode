@@ -1723,13 +1723,21 @@ Window {
                         SpinBox {
                             visible: settingRow.type === "int"
                             editable: true
-                            from: 0
-                            to: 1000000
+                            from: settingRow.modelData.minimum
+                            to: settingRow.modelData.maximum
                             value: Number(settingRow.value)
                             onValueModified: Plugins.setSetting(pluginsPage.shown, settingRow.key, value)
                         }
+                        ComboBox {
+                            visible: settingRow.type === "choice"
+                            model: settingRow.modelData.options
+                            textRole: "title"
+                            valueRole: "value"
+                            currentIndex: settingRow.modelData.options.findIndex(option => option.value === String(settingRow.value))
+                            onActivated: index => Plugins.setSetting(pluginsPage.shown, settingRow.key, settingRow.modelData.options[index].value)
+                        }
                         FilledTextField {
-                            visible: settingRow.type !== "bool" && settingRow.type !== "int"
+                            visible: settingRow.type !== "bool" && settingRow.type !== "int" && settingRow.type !== "choice"
                             Layout.preferredWidth: 260
                             text: settingRow.value === undefined ? "" : String(settingRow.value)
                             echoMode: settingRow.type === "secret" ? TextInput.Password : TextInput.Normal

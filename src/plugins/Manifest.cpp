@@ -93,9 +93,22 @@ std::expected<QList<Setting>, QString> readSettings(const QJsonArray &array)
             .title = object.value(u"title"_s).toString(),
             .type = object.value(u"type"_s).toString(),
             .defaultValue = object.value(u"default"_s).toVariant(),
+            .options = {},
+            .minimum = object.value(u"min"_s).toInteger(0),
+            .maximum = object.value(u"max"_s).toInteger(1000000),
         };
         if (setting.key.isEmpty() || setting.title.isEmpty() || !types.contains(setting.type)) {
             return std::unexpected{tr("A setting needs a key, a title and a known type.")};
+        }
+        // A choice's options: {value, title}, or a value alone (its own title).
+        for (const auto &option : object.value(u"options"_s).toArray()) {
+            const QJsonObject pair{option.toObject()};
+            const QString value{option.isString() ? option.toString() : pair.value(u"value"_s).toString()};
+            const QString title{pair.value(u"title"_s).toString(value)};
+            setting.options.append(QVariantMap{{u"value"_s, value}, {u"title"_s, title}});
+        }
+        if (setting.type == u"choice"_s && setting.options.isEmpty()) {
+            return std::unexpected{tr("A choice setting needs its options.")};
         }
         settings.emplace_back(std::move(setting));
     }
