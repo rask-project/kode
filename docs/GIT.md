@@ -517,13 +517,15 @@ message, the merge left to the terminal).
 (`Worktrees`, `git worktree list --porcelain -z` read by `worktreesOf()`,
 tested): each one's folder, branch, changes, ↑ ↓, the main one and the
 window's marked, locked and missing ones; a click opens it in its window
-(a new one), Open in This Window, Reveal in Finder, Copy Path, Lock…/
+(a new one), Open in This Window, Sync, Pull, Push (Publish Branch
+without an upstream; `Remotes`, a spinner on its row while it runs),
+Reveal in Finder, Copy Path, Lock…/
 Unlock, Remove… (its windows closed first, unsaved documents asked about:
 Cancel keeps it; with changes: Remove Anyway, `--force`); the title's +
 New Worktree… (an existing branch, else a new one from HEAD, in
 `<repository>-worktrees/<branch>`, opened in a new window), Prune
 Missing, Repair; checked by hand here and on a host (created, opened,
-removed). ⬜ Sync, Pull, Push, Update from
+removed). ⬜ Update from
 base, Merge into base, Sync All, Switch Branch, Move, the sheet's choices
 (start point, folder), the status item's
 worktree name and menu, Compare with This Worktree.
