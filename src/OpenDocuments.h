@@ -101,6 +101,8 @@ public:
     // Where the symbol at `position` of `document` is defined: the language
     // server answers with locationsFound(ticket); 0: none to ask.
     Q_INVOKABLE qint32 findDefinition(kode::Document *document, qint64 position);
+    // Where the symbol at `position` of `document` is used: referencesFound(ticket); 0: none to ask.
+    Q_INVOKABLE qint32 findReferences(kode::Document *document, qint64 position);
     // The header of a source file or its source: locationsFound(ticket).
     Q_INVOKABLE qint32 switchHeaderSource(kode::Document *document);
     // The quick fixes and refactorings for [start, end) of `document`:
@@ -124,6 +126,8 @@ signals:
     void changedOnDisk(kode::Document *document);
     // Each {file, line, column, label}; line -1: the file only.
     void locationsFound(qint32 ticket, const QVariantList &locations);
+    // Each {file, line, column, length, label}.
+    void referencesFound(qint32 ticket, const QVariantList &locations);
     void codeActionsFound(qint32 ticket, const QStringList &titles);
 
 private:

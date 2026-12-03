@@ -249,6 +249,8 @@ qt_add_executable(tst_projectsearch
     tst_projectsearch.cpp
     ../src/ProjectSearch.h
     ../src/ProjectSearch.cpp
+    ../src/QmlLinks.h
+    ../src/QmlLinks.cpp
     ../src/FileSearch.h
     ../src/FileSearch.cpp
     ../src/FileTree.h

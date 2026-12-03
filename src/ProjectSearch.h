@@ -6,6 +6,7 @@
 #include <QList>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -66,6 +67,8 @@ public:
         // A file's matches.
         CountRole,
         IconSourceRole,
+        // Found by name (C++ used from QML), not by the language server.
+        ByNameRole,
     };
 
     // A match: its line's text, cut around it when long.
@@ -134,6 +137,14 @@ public:
     // Shows `locations` ({file, line, column, length}: the language server's)
     // under `title`, each with its line read from its document or file.
     Q_INVOKABLE void showLocations(const QString &title, const QVariantList &locations);
+    // Places under `title` are coming (searching meanwhile): showLocations() ends it.
+    Q_INVOKABLE void awaitLocations(const QString &title);
+    // A language server's references to `word` in `file`, as showLocations(),
+    // then its uses across C++ and QML found by name (docs/SEARCH.md, S3):
+    // from C++ a member or type exposed to QML in the QML files, from QML its
+    // declarations in the C++ headers.
+    Q_INVOKABLE void
+    showReferences(const QString &title, const QString &word, const QUrl &file, const QVariantList &locations);
     // The expression the query makes; invalid with an empty pattern.
     [[nodiscard]] QRegularExpression expression() const;
 
@@ -160,13 +171,20 @@ private:
     void finished();
     void setSearching(bool on);
     void reset(const QString &title);
+    // Searches the folder's files named by `includes` for `expression`, adding to the results (found by name).
+    void searchMore(const QRegularExpression &expression, const QStringList &includes);
+    void start(const QRegularExpression &expression, const QStringList &includes, const QStringList &excludes);
     void append(QList<FileResult> results);
     [[nodiscard]] QString relativeFolder(const QString &path) const;
+    // In the folder's build (or other left out) folders: moc's files, copies.
+    [[nodiscard]] bool generated(const QString &path) const;
     [[nodiscard]] QString marked(const Match &match) const;
     [[nodiscard]] bool
     replaceIn(const FileResult &result, const QRegularExpression &expression, const QString &replacement);
 
     QList<FileResult> m_results;
+    // The files only found by name.
+    QSet<QString> m_byName;
     QFutureWatcher<QList<FileResult>> m_watcher;
     QPointer<OpenDocuments> m_documents;
     QUrl m_folder;

@@ -3,6 +3,7 @@
 #include "Document.h"
 #include "OpenDocuments.h"
 #include "ProjectSearch.h"
+#include "QmlLinks.h"
 #include "editor/TextDocument.h"
 
 #include <QDir>
@@ -206,6 +207,144 @@ void TestProjectSearch::showsPlacesWithTheirLines()
     QCOMPARE(search.matchCount(), 2);
     QCOMPARE(search.results().first().matches.first().preview, QStringLiteral("int foo = 1;"));
     QCOMPARE(search.results().first().matches.last().line, 1);
+
+    const QUrl made{QUrl::fromLocalFile(m_folder.filePath(QStringLiteral("build/made.txt")))};
+    search.showLocations(
+        QStringLiteral("References to foo"),
+        {
+            QVariantMap{
+                {QStringLiteral("file"), made},
+                {QStringLiteral("line"), 0},
+                {QStringLiteral("column"), 0},
+                {QStringLiteral("length"), 3}
+            },
+            QVariantMap{
+                {QStringLiteral("file"), file},
+                {QStringLiteral("line"), 0},
+                {QStringLiteral("column"), 4},
+                {QStringLiteral("length"), 3}
+            },
+            QVariantMap{
+                {QStringLiteral("file"), file},
+                {QStringLiteral("line"), 0},
+                {QStringLiteral("column"), 4},
+                {QStringLiteral("length"), 3}
+            },
+        }
+    );
+    QCOMPARE(search.matchCount(), 1);
+    QCOMPARE(search.fileCount(), 1);
+}
+
+namespace
+{
+
+const QString header{QStringLiteral(R"(class Thing : public QObject
+{
+    QML_ELEMENT
+    Q_PROPERTY(QString fileName READ fileName WRITE setFileName NOTIFY fileNameChanged)
+public:
+    QString fileName() const;
+    void setFileName(const QString &name);
+    Q_INVOKABLE void open(const QUrl &file);
+    void plain();
+public slots:
+    void reload();
+signals:
+    void fileNameChanged();
+    void saved(bool ok);
+};
+
+class Other : public QObject
+{
+    QML_NAMED_ELEMENT(Elsewhere)
+};
+)")};
+
+qsizetype lineOf(const QString &text, const QString &part)
+{
+    return text.first(text.indexOf(part)).count(u'\n');
+}
+
+} // namespace
+
+void TestProjectSearch::namesWhatCppExposesToQml()
+{
+    using kode::qml::namesInQml;
+    const QStringList property{QStringLiteral("fileName"), QStringLiteral("onFileNameChanged")};
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("QString fileName() const")), QStringLiteral("fileName")),
+        property
+    );
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("void setFileName")), QStringLiteral("setFileName")),
+        property
+    );
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("void fileNameChanged")), QStringLiteral("fileNameChanged")),
+        property
+    );
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("void open(")), QStringLiteral("open")),
+        QStringList{QStringLiteral("open")}
+    );
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("void reload(")), QStringLiteral("reload")),
+        QStringList{QStringLiteral("reload")}
+    );
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("void saved(")), QStringLiteral("saved")),
+        (QStringList{QStringLiteral("saved"), QStringLiteral("onSaved")})
+    );
+    QVERIFY(namesInQml(header, lineOf(header, QStringLiteral("void plain(")), QStringLiteral("plain")).isEmpty());
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("class Thing")), QStringLiteral("Thing")),
+        QStringList{QStringLiteral("Thing")}
+    );
+    QCOMPARE(
+        namesInQml(header, lineOf(header, QStringLiteral("class Other")), QStringLiteral("Other")),
+        QStringList{QStringLiteral("Elsewhere")}
+    );
+}
+
+void TestProjectSearch::findsCppDeclarationsOfQmlNames()
+{
+    const QRegularExpression handler{kode::qml::declarationsInCpp(QStringLiteral("onFileNameChanged"))};
+    QVERIFY(handler.match(QStringLiteral("    Q_PROPERTY(QString fileName READ fileName NOTIFY fileNameChanged)"))
+                .hasMatch());
+    QVERIFY(handler.match(QStringLiteral("    void fileNameChanged();")).hasMatch());
+    const QRegularExpression signal{kode::qml::declarationsInCpp(QStringLiteral("onSaved"))};
+    QVERIFY(signal.match(QStringLiteral("    void saved(bool ok);")).hasMatch());
+    QVERIFY(!signal.match(QStringLiteral("    bool savedAlready;")).hasMatch());
+}
+
+void TestProjectSearch::addsQmlUsesToCppReferences()
+{
+    write(m_folder.filePath(QStringLiteral("src/Thing.h")), header.toUtf8());
+    write(
+        m_folder.filePath(QStringLiteral("qml/Main.qml")),
+        "Thing {\n    fileName: \"a\"\n    onFileNameChanged: open(fileName)\n    property string fileNames\n}\n"
+    );
+    kode::ProjectSearch search;
+    search.setFolder(QUrl::fromLocalFile(m_folder.path()));
+    const QUrl file{QUrl::fromLocalFile(m_folder.filePath(QStringLiteral("src/Thing.h")))};
+    search.showReferences(
+        QStringLiteral("References to fileName"),
+        QStringLiteral("fileName"),
+        file,
+        {QVariantMap{
+            {QStringLiteral("file"), file},
+            {QStringLiteral("line"), lineOf(header, QStringLiteral("QString fileName() const"))},
+            {QStringLiteral("column"), 12},
+            {QStringLiteral("length"), 8}
+        }}
+    );
+    QTRY_VERIFY(!search.searching());
+    QCOMPARE(names(search), (QStringList{QStringLiteral("Main.qml"), QStringLiteral("Thing.h")}));
+    QCOMPARE(search.matchCount(), 4);
+    const QModelIndex qml{search.index(1, 0)};
+    QVERIFY(search.data(qml, kode::ProjectSearch::ByNameRole).toBool());
+    QVERIFY(!search.data(search.index(0, 0), kode::ProjectSearch::ByNameRole).toBool());
 }
 
 QTEST_MAIN(TestProjectSearch)

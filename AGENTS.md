@@ -199,7 +199,8 @@ Guidance for AI agents working in this repository.
   height, into the title bar) and its debug area at the bottom (under the
   splits, not the sidebar nor the right panel); each shows one of the pages
   placed on its side (`pages`, `pageKey`): Apply Fixes ("kode/fixes"), then
-  the plugins' `Plugins.panelPages`. A page's side is the user's
+  the plugins' `Plugins.panelPages`; Search ("kode/search", at the
+  bottom). A page's side is the user's
   (`Preferences.panelPlaces`, by key: a right click on its segment or title,
   "Move to Bottom/Right Panel", `EditorWindow.movePanelPage()`, for every
   window) else the manifest's `at`; `EditorWindow` filters `rightPages`/
@@ -237,14 +238,17 @@ Guidance for AI agents working in this repository.
   field as Spotlight's (a magnifying glass, no frame) and `FileSearch`'s list: each file's name with the letters found
   marked, its path ("~"); ↑ ↓ choose, Return opens in the window's active
   split, Escape closes.
-- `SearchPage.qml` — the sidebar's Search page (`Sidebar.page` 1, after
-  Files; the plugins' pages from `builtInPages`), as Xcode's Find
-  navigator (`docs/SEARCH.md`): find and replace in the window's folder
+- `SearchPage.qml` — the Search panel page ("kode/search", at the bottom
+  unless moved; `docs/SEARCH.md`): find and replace in the window's folder
   (Edit > Find > Find in Folder…, ⇧⌘F, `EditorWindow.findInFolder()`),
-  case, whole words, regular expression, files to include and exclude; the
-  results by file (a `TreeView` over the window's `ProjectSearch`, made
-  while shown); a click goes to a match (`Sidebar.placeChosen`), × leaves
-  one out; Replace All confirmed, files left alone listed.
+  case, whole words, regular expression, files to include and exclude (at
+  the bottom beside the results: `horizontal`); the results by file (a
+  `TreeView` over the window's `ProjectSearch`, made while shown; Expand
+  and Collapse All); a click goes to a match (`Panel.locationChosen`), ×
+  leaves one out; Replace All confirmed, files left alone listed. Navigate >
+  Find References to Symbol Under Cursor (⌃⇧U, the editor's right-click
+  menu; `EditorWindow.findReferences()`: `OpenDocuments.findReferences()`,
+  `referencesFound`) shows its results there too.
 - `src/ProjectSearch.{h,cpp}` — `ProjectSearch` (one per window, in
   `EditorWindow`): the folder's files as `FileSearch::listFiles()` lists
   them, binary and over 8 MB aside, open documents' texts as they are
@@ -254,7 +258,12 @@ Guidance for AI agents working in this repository.
   an open document's in one undo step, else written as read
   (`lint::sourceText()`/`sourceBytes()`), only while its text is the one
   searched (`qHash`). `showLocations()`: a list of places (references) with
-  their lines, under a title, not replaceable.
+  their lines, under a title, not replaceable, those in build folders aside
+  (`FileSearch::leftOut()`); `showReferences()` adds C++ used from QML,
+  found by name (`byName`): `src/QmlLinks` — `namesInQml()` (a header's
+  Q_PROPERTY, Q_INVOKABLE, signal, slot or QML_ELEMENT class: its QML
+  names, `onNameChanged`, `onSignal`) searched in the .qml files, and
+  `declarationsInCpp()` (a QML name's declarations) in the headers.
 - `src/FileSearch.{h,cpp}` — `FileSearch`: a folder's files (listed on a
   worker thread while `active`, `QPromise`; .git, build, cmake-build-*,
   node_modules and links to folders left out, hidden ones with

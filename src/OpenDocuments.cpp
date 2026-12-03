@@ -69,6 +69,7 @@ OpenDocuments::OpenDocuments(QObject *parent) : QObject(parent)
     // A modified document closed (its changes discarded) counts too.
     connect(this, &OpenDocuments::documentsChanged, this, &OpenDocuments::anyModifiedChanged);
     connect(&m_languageServers, &lsp::LanguageServers::locationsFound, this, &OpenDocuments::locationsFound);
+    connect(&m_languageServers, &lsp::LanguageServers::referencesFound, this, &OpenDocuments::referencesFound);
     connect(&m_languageServers, &lsp::LanguageServers::codeActionsFound, this, &OpenDocuments::codeActionsFound);
     // An edit to a file not open (a fix across files): opened for it.
     m_languageServers.setOpener([this](const QUrl &file) { return open(file); });
@@ -135,6 +136,11 @@ qint32 OpenDocuments::requestCodeActions(Document *document, qint64 start, qint6
 void OpenDocuments::applyCodeAction(qint32 ticket, qint32 index)
 {
     m_languageServers.applyCodeAction(ticket, index);
+}
+
+qint32 OpenDocuments::findReferences(Document *document, qint64 position)
+{
+    return m_languageServers.findReferences(document, position);
 }
 
 qint32 OpenDocuments::findDefinition(Document *document, qint64 position)

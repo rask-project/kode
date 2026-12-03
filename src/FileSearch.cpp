@@ -31,13 +31,6 @@ constexpr qsizetype mostFiles{200000};
 // Score tiers apart: a better tier always wins.
 constexpr qint32 tier{10000};
 
-// Folders of what is built or fetched, not written.
-bool leftOut(const QString &name)
-{
-    static constexpr std::array names{u".git", u"node_modules", u"build"};
-    return std::ranges::contains(names, QStringView{name}) || name.startsWith(u"cmake-build-"_s);
-}
-
 // A word starts at the name's start, after a separator or at a capital after a small letter.
 bool startsWord(QStringView name, qsizetype at)
 {
@@ -83,6 +76,12 @@ FileSearch::FileSearch(QObject *parent) : QAbstractListModel(parent)
     m_filterTimer.setSingleShot(true);
     m_filterTimer.setInterval(0);
     connect(&m_filterTimer, &QTimer::timeout, this, &FileSearch::filter);
+}
+
+bool FileSearch::leftOut(const QString &name)
+{
+    static constexpr std::array names{u".git", u"node_modules", u"build"};
+    return std::ranges::contains(names, QStringView{name}) || name.startsWith(u"cmake-build-"_s);
 }
 
 qint32 FileSearch::score(QStringView name, QStringView query)

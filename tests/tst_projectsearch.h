@@ -19,6 +19,9 @@ private slots:
     void replacesInOpenDocumentsInOneUndoStep();
     void leavesFilesChangedSinceTheSearch();
     void showsPlacesWithTheirLines();
+    void namesWhatCppExposesToQml();
+    void findsCppDeclarationsOfQmlNames();
+    void addsQmlUsesToCppReferences();
 
 private:
     QTemporaryDir m_folder;

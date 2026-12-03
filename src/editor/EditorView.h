@@ -271,6 +271,8 @@ public:
     // Replaces everything: no undo history, not modified, caret at the start.
     Q_INVOKABLE void setText(const QString &text) { m_document->setText(text); }
     Q_INVOKABLE [[nodiscard]] QString selectedText() const;
+    // The word the caret is in or next to; empty when none.
+    Q_INVOKABLE [[nodiscard]] QString wordAtCursor() const;
     // Replaces the selection (or inserts at the caret), as typing does.
     Q_INVOKABLE void insert(const QString &text);
     // Makes `changes` (by position, apart) as one undo step, the caret left

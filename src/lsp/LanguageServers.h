@@ -120,6 +120,9 @@ public:
     // Where the symbol at `position` is defined; locationsFound() with the
     // ticket returned (0: no server to ask).
     qint32 findDefinition(const Document *document, qsizetype position);
+    // Where the symbol at `position` is used, its declaration included;
+    // referencesFound() with the ticket; 0: no server to ask.
+    qint32 findReferences(const Document *document, qsizetype position);
     // The header of a source or the other way round: beside it, else as
     // clangd knows it; locationsFound() with the ticket (an empty list: none).
     qint32 switchHeaderSource(const Document *document);
@@ -165,6 +168,7 @@ signals:
     void hostServersChanged();
     // Each {file, line, column (-1, 0: no place), label}.
     void locationsFound(qint32 ticket, const QVariantList &locations);
+    void referencesFound(qint32 ticket, const QVariantList &locations);
     // The actions' titles, in order.
     void codeActionsFound(qint32 ticket, const QStringList &titles);
     // The protocol's CompletionItems; `incomplete`: typing more needs asking again.

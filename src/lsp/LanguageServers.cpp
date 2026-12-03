@@ -438,12 +438,17 @@ QVariantMap location(const QJsonValue &value, const QString &destination)
 {
     const bool link{value[u"targetUri"_s].isString()};
     const QUrl file{kodeUrl(destination, QUrl{value[link ? u"targetUri"_s : u"uri"_s].toString()})};
-    const QJsonValue start{value[link ? u"targetSelectionRange"_s : u"range"_s][u"start"_s]};
+    const QJsonValue range{value[link ? u"targetSelectionRange"_s : u"range"_s]};
+    const QJsonValue start{range[u"start"_s]};
+    const QJsonValue end{range[u"end"_s]};
     const qint64 line{start[u"line"_s].toInteger()};
+    const qint64 column{start[u"character"_s].toInteger()};
     return {
         {u"file"_s, file},
         {u"line"_s, line},
-        {u"column"_s, start[u"character"_s].toInteger()},
+        {u"column"_s, column},
+        // On one line: its characters; else none.
+        {u"length"_s, end[u"line"_s].toInteger() == line ? end[u"character"_s].toInteger() - column : 0},
         {u"label"_s, u"%1:%2"_s.arg(file.fileName()).arg(line + 1)},
     };
 }
@@ -921,6 +926,33 @@ qint32 LanguageServers::findDefinition(const Document *document, qsizetype posit
         // A qint64 copy: the lambda keeps no padding.
         [this, wide = qint64{ticket}, destination = server->destination()](const QJsonValue &result) {
             emit locationsFound(static_cast<qint32>(wide), locations(result, destination));
+        }
+    );
+    return ticket;
+}
+
+qint32 LanguageServers::findReferences(const Document *document, qsizetype position)
+{
+    const auto found{m_entries.constFind(document)};
+    if (found == m_entries.cend() || found->server == nullptr || found->document == nullptr) {
+        return 0;
+    }
+    const TextBuffer &buffer{found->document->textDocument()->buffer()};
+    const qsizetype line{buffer.lineAt(position)};
+    LanguageServer *const server{find(found->server)};
+    if (server == nullptr) {
+        return 0;
+    }
+    const qint32 ticket{++m_lastTicket};
+    server->request(
+        u"textDocument/references"_s,
+        QJsonObject{
+            {u"textDocument"_s, QJsonObject{{u"uri"_s, found->uri.toString()}}},
+            {u"position"_s, protocolPosition(line, position - buffer.lineStart(line))},
+            {u"context"_s, QJsonObject{{u"includeDeclaration"_s, true}}},
+        },
+        [this, wide = qint64{ticket}, destination = server->destination()](const QJsonValue &result) {
+            emit referencesFound(static_cast<qint32>(wide), locations(result, destination));
         }
     );
     return ticket;

@@ -73,6 +73,8 @@ public:
     [[nodiscard]] static QList<qsizetype> matchedLetters(QStringView name, QStringView query);
     // The files under `folder` (relative paths), the folders search leaves
     // out aside; at most `limit`.
+    // A folder of what is built or fetched, not written: never listed.
+    [[nodiscard]] static bool leftOut(const QString &name);
     [[nodiscard]] static QStringList listFiles(const QString &folder, bool hidden, qsizetype limit);
 
 signals:

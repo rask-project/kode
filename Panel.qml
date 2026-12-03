@@ -10,7 +10,7 @@ import Rask.Window
 import Kode
 
 // One of the window's two panels, as Xcode's inspectors at the right and its
-// debug area at the bottom: the pages placed on its side (Apply Fixes, the
+// debug area at the bottom: the pages placed on its side (Search, Apply Fixes, the
 // plugins' Plugins.panelPages, each given the window's `folder`), one at a
 // time. At the right its pages are a segmented control in the title bar,
 // icons alone (a pop-up button when they do not fit); at the bottom the
@@ -23,6 +23,8 @@ Item {
 
     // The window's: Apply Fixes' list and what it acts on.
     required property Fixes fixes
+    // The window's: Find in Folder's results and references.
+    required property ProjectSearch search
     property Document document: null
     property url folder
     property bool atBottom: false
@@ -34,12 +36,25 @@ Item {
     property real trailingRoom: 0
     property NativeWindow nativeWindow: null
 
+    // focusSearch()'s text while the Search page is not made yet.
+    property var searchFocus: null
     readonly property var shownPage: pages.find(page => page.key === pageKey) ?? null
 
     signal placeChosen(url file, int line, int column, int position)
+    // A search result or reference (0-based line and column).
+    signal locationChosen(url file, int line, int column)
     signal pageChosen(string key)
     // A right click on a page: its menu (move it to the other side).
     signal pageMenuRequested(string key)
+
+    // The Search page's find field, with `text` (the editor's selection).
+    function focusSearch(text: string) {
+        const page = searchPage.item as SearchPage;
+        if (page)
+            page.focusFind(text);
+        else
+            panel.searchFocus = text;
+    }
 
     clip: true
 
@@ -179,6 +194,27 @@ Item {
         }
     }
 
+    Loader {
+        id: searchPage
+
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        active: panel.visible && panel.pageKey === "kode/search"
+        sourceComponent: SearchPage {
+            search: panel.search
+            horizontal: panel.atBottom
+            onPlaceChosen: (file, line, column) => panel.locationChosen(file, line, column)
+            Component.onCompleted: {
+                if (panel.searchFocus === null)
+                    return;
+                focusFind(panel.searchFocus);
+                panel.searchFocus = null;
+            }
+        }
+    }
+
     // A plugin's page.
     Loader {
         id: pluginPage
@@ -188,8 +224,8 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true
-        active: panel.visible && panel.shownPage !== null && panel.pageKey !== "kode/fixes"
-        sourceComponent: panel.visible && panel.shownPage !== null && panel.pageKey !== "kode/fixes" ? Plugins.placeComponent(panel.pageKey) : null
+        active: panel.visible && panel.shownPage !== null && !panel.pageKey.startsWith("kode/")
+        sourceComponent: active ? Plugins.placeComponent(panel.pageKey) : null
     }
     Binding {
         target: pluginPage.item

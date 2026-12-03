@@ -11,11 +11,12 @@ import Rask.Platform
 
 import Kode
 
-// The sidebar's Search page, as Xcode's Find navigator: find (and replace)
-// in the window's folder, the options beside the field, the files to look
-// in or leave out, the results by file (a click goes to a match, × drops
-// it from Replace All). Also a language server's references
-// (ProjectSearch.showLocations()), under their title.
+// The Search panel page, as Xcode's Find navigator: find (and replace) in
+// the window's folder, the options beside the field, the files to look in or
+// leave out, the results by file (a click goes to a match, × drops it from
+// Replace All; all expanded or collapsed). Also a language server's
+// references (ProjectSearch.showReferences()), under their title. At the
+// bottom (`horizontal`) the fields are beside the results.
 Item {
     id: page
 
@@ -24,6 +25,9 @@ Item {
     property int iconSize: 16
     property int rowHeight: 24
     property int indentation: 14
+    property bool horizontal: false
+    // New files arrive expanded until Collapse All.
+    property bool autoExpand: true
 
     // What Replace All did, until the next search.
     property string replacedText
@@ -44,6 +48,7 @@ Item {
 
     function run() {
         page.replacedText = "";
+        page.autoExpand = true;
         page.search.pattern = findField.text;
         page.search.search();
     }
@@ -86,14 +91,17 @@ Item {
     ColumnLayout {
         id: form
 
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: 10
+        x: 10
+        y: 10
+        width: page.horizontal ? Math.min(340, page.width * 0.4) : page.width - 20
         spacing: 6
 
-        RowLayout {
-            spacing: 4
+        // The fields in one column (one width), the options and Replace All in the other.
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 6
+            rowSpacing: 6
 
             FilledTextField {
                 id: findField
@@ -104,32 +112,33 @@ Item {
                 Keys.onReturnPressed: page.run()
                 Keys.onEnterPressed: page.run()
             }
-            BarButton {
-                icon.name: "textformat"
-                icon.width: 20
-                checkable: true
-                checked: page.search.caseSensitive
-                toolTip: qsTr("Match Case")
-                onToggled: page.search.caseSensitive = checked
-            }
-            BarButton {
-                icon.name: "textformat.abc.dottedunderline"
-                checkable: true
-                checked: page.search.wholeWords
-                toolTip: qsTr("Whole Words")
-                onToggled: page.search.wholeWords = checked
-            }
-            BarButton {
-                icon.name: "asterisk"
-                checkable: true
-                checked: page.search.regularExpression
-                toolTip: qsTr("Regular Expression")
-                onToggled: page.search.regularExpression = checked
-            }
-        }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: 4
 
-        RowLayout {
-            spacing: 4
+                BarButton {
+                    icon.name: "textformat"
+                    icon.width: 20
+                    checkable: true
+                    checked: page.search.caseSensitive
+                    toolTip: qsTr("Match Case")
+                    onToggled: page.search.caseSensitive = checked
+                }
+                BarButton {
+                    icon.name: "textformat.abc.dottedunderline"
+                    checkable: true
+                    checked: page.search.wholeWords
+                    toolTip: qsTr("Whole Words")
+                    onToggled: page.search.wholeWords = checked
+                }
+                BarButton {
+                    icon.name: "asterisk"
+                    checkable: true
+                    checked: page.search.regularExpression
+                    toolTip: qsTr("Regular Expression")
+                    onToggled: page.search.regularExpression = checked
+                }
+            }
 
             FilledTextField {
                 id: replaceField
@@ -139,6 +148,7 @@ Item {
                 Accessible.name: qsTr("Replace")
             }
             Button {
+                highlighted: true
                 text: qsTr("Replace All")
                 enabled: page.search.replaceable && page.search.matchCount > 0 && !page.search.searching
                 onClicked: replaceAlert.open()
@@ -194,6 +204,28 @@ Item {
                 }
             }
             BarButton {
+                icon.name: "rectangle.expand.vertical"
+                icon.width: 13
+                icon.height: 13
+                visible: page.search.fileCount > 0
+                toolTip: qsTr("Expand All")
+                onClicked: {
+                    page.autoExpand = true;
+                    results.expandRecursively();
+                }
+            }
+            BarButton {
+                icon.name: "rectangle.compress.vertical"
+                icon.width: 13
+                icon.height: 13
+                visible: page.search.fileCount > 0
+                toolTip: qsTr("Collapse All")
+                onClicked: {
+                    page.autoExpand = false;
+                    results.collapseRecursively();
+                }
+            }
+            BarButton {
                 icon.name: "xmark.circle"
                 icon.width: 13
                 icon.height: 13
@@ -207,9 +239,10 @@ Item {
     TreeView {
         id: results
 
-        anchors.top: form.bottom
-        anchors.topMargin: 4
-        anchors.left: parent.left
+        anchors.top: page.horizontal ? parent.top : form.bottom
+        anchors.topMargin: page.horizontal ? 6 : 4
+        anchors.left: page.horizontal ? form.right : parent.left
+        anchors.leftMargin: page.horizontal ? 8 : 0
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true
@@ -224,7 +257,12 @@ Item {
             target: page.search
 
             function onRowsInserted() {
-                Qt.callLater(results.expandRecursively);
+                if (page.autoExpand)
+                    Qt.callLater(results.expandRecursively);
+            }
+
+            function onModelReset() {
+                page.autoExpand = true;
             }
         }
 
@@ -243,6 +281,7 @@ Item {
             required property int column
             required property int count
             required property string iconSource
+            required property bool byName
 
             implicitWidth: results.width
             implicitHeight: page.rowHeight
@@ -318,7 +357,7 @@ Item {
                 visible: entry.isFile
                 // The end of a long path is what tells it apart.
                 elide: Text.ElideLeft
-                text: entry.path
+                text: entry.byName ? qsTr("%1 · by name").arg(entry.path) : entry.path
                 font.pixelSize: page.fontSize - 2
                 color: SystemColors.secondaryLabel
             }

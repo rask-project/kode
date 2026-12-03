@@ -1314,6 +1314,15 @@ QString EditorView::selectedText() const
     return buffer().text(selectionStart(), selectionEnd() - selectionStart());
 }
 
+QString EditorView::wordAtCursor() const
+{
+    const qsizetype line{buffer().lineAt(m_cursor)};
+    const qsizetype lineStart{buffer().lineStart(line)};
+    const QString text{buffer().text(lineStart, buffer().lineLength(line))};
+    const matching::Range word{matching::wordAt(text, m_cursor - lineStart)};
+    return text.sliced(word.start, word.end - word.start);
+}
+
 void EditorView::replace(qsizetype position, qsizetype count, const QString &text, bool mergeable)
 {
     if (m_document->readOnly()) {

@@ -50,6 +50,12 @@ ApplicationWindow {
     // Every panel page, Kode's then the plugins', and each side's: where the user put it, else where it asks to be.
     readonly property var panelPages: [
         {
+            key: "kode/search",
+            title: qsTr("Search"),
+            icon: "magnifyingglass",
+            at: "bottom"
+        },
+        {
             key: "kode/fixes",
             title: qsTr("Apply Fixes"),
             icon: "wrench.and.screwdriver",
@@ -108,11 +114,26 @@ ApplicationWindow {
             linters.analyze(root.folder);
     }
 
-    // The sidebar's Search page, its field holding the editor's selection (one line).
+    // Navigate > Find References: the language server's, on the sidebar's Search page.
+    function findReferences() {
+        const word = root.editor.wordAtCursor();
+        root.referencesWord = word;
+        root.referencesFile = root.activeDocument.fileUrl;
+        root.referencesTitle = qsTr("References to %1").arg(word !== "" ? word : qsTr("symbol"));
+        root.referencesTicket = OpenDocuments.findReferences(root.activeDocument, root.editor.cursorPosition);
+        if (root.referencesTicket === 0)
+            return;
+        windowSearch.awaitLocations(root.referencesTitle);
+        root.showPanelPage("kode/search");
+    }
+
+    // The Search panel page, its field holding the editor's selection (one line).
     function findInFolder() {
-        root.sidebarVisible = true;
+        root.showPanelPage("kode/search");
         const selected = root.editor?.selectedText() ?? "";
-        sidebar.focusSearch(selected.includes("\n") ? "" : selected);
+        const text = selected.includes("\n") ? "" : selected;
+        const page = root.panelPages.find(page => page.key === "kode/search");
+        (root.isAtBottom(page) ? bottomPanel : rightPanel).focusSearch(text);
     }
 
     // A page's shortcut: shows it, or hides the sidebar (the panel) when it is the one shown.
@@ -138,7 +159,7 @@ ApplicationWindow {
     function showPage(key: string) {
         const index = sidebar.pluginPages.findIndex(page => page.key === key);
         if (index >= 0) {
-            sidebar.page = index + sidebar.builtInPages;
+            sidebar.page = index + 1;
             root.sidebarVisible = true;
             return;
         }
@@ -398,7 +419,21 @@ ApplicationWindow {
         id: windowDocuments
     }
 
-    // Find in Folder and references: the sidebar's Search page shows them.
+    // Find in Folder and references: the Search panel page shows them (made while shown).
+    property int referencesTicket: 0
+    property string referencesTitle
+    property string referencesWord
+    property url referencesFile
+
+    Connections {
+        target: OpenDocuments
+
+        function onReferencesFound(ticket: int, locations: var) {
+            if (ticket === root.referencesTicket)
+                windowSearch.showReferences(root.referencesTitle, root.referencesWord, root.referencesFile, locations);
+        }
+    }
+
     ProjectSearch {
         id: windowSearch
 
@@ -444,6 +479,9 @@ ApplicationWindow {
 
         MenuItem {
             action: goToDefinitionAction
+        }
+        MenuItem {
+            action: findReferencesAction
         }
         MenuItem {
             action: switchHeaderSourceAction
@@ -1186,7 +1224,7 @@ ApplicationWindow {
                 title: qsTr("Sidebar Pages")
 
                 Instantiator {
-                    model: [qsTr("Files"), qsTr("Search")].concat(sidebar.pluginPages.map(page => page.title))
+                    model: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
 
                     delegate: PageMenuItem {
                         required property string modelData
@@ -1415,6 +1453,17 @@ ApplicationWindow {
                     enabled: (root.editor?.document?.languageServer ?? "") !== "" && !sidebar.treeFocused
                     shortcut: "F2"
                     onTriggered: root.activeView.goToDefinition(root.editor.cursorPosition)
+                }
+            }
+            MenuItem {
+                action: Action {
+                    id: findReferencesAction
+
+                    text: qsTr("Find References to Symbol Under Cursor")
+                    enabled: (root.editor?.document?.languageServer ?? "") !== ""
+                    // Qt Creator's ⇧⌘U is Unselect Block here.
+                    shortcut: "Meta+Shift+U"
+                    onTriggered: root.findReferences()
                 }
             }
             MenuItem {
@@ -1668,13 +1717,7 @@ ApplicationWindow {
                 copyAction: copyAction
                 pasteAction: pasteAction
                 collapseAllAction: collapseAllAction
-                search: windowSearch
                 onFileChosen: file => root.app.openFiles([file], root)
-                onPlaceChosen: (file, line, column) => root.activeView.goToLocation({
-                        file: file,
-                        line: line,
-                        column: column
-                    })
                 onOpenFolderRequested: folderDialog.open()
                 onFolderChosen: folder => root.app.openFolder(folder, root)
                 // Its documents close first (unsaved ones asked about); Cancel keeps it all.
@@ -1747,12 +1790,18 @@ ApplicationWindow {
                         pages: root.rightPages
                         pageKey: root.rightPage
                         fixes: windowFixes
+                        search: windowSearch
                         document: root.activeDocument
                         folder: root.folder
                         topInset: root.titleBarHeight
                         trailingRoom: root.width - panelButton.x + 4
                         nativeWindow: windowStyle
                         onPlaceChosen: (file, line, column, position) => root.goToPlace(file, line, column, position)
+                        onLocationChosen: (file, line, column) => root.activeView.goToLocation({
+                                file: file,
+                                line: line,
+                                column: column
+                            })
                         onPageChosen: key => root.rightPageKey = key
                         onPageMenuRequested: key => root.showPageMenu(key)
                     }
@@ -1769,9 +1818,15 @@ ApplicationWindow {
                         pages: root.bottomPages
                         pageKey: root.bottomPage
                         fixes: windowFixes
+                        search: windowSearch
                         document: root.activeDocument
                         folder: root.folder
                         onPlaceChosen: (file, line, column, position) => root.goToPlace(file, line, column, position)
+                        onLocationChosen: (file, line, column) => root.activeView.goToLocation({
+                                file: file,
+                                line: line,
+                                column: column
+                            })
                         onPageChosen: key => root.bottomPageKey = key
                         onPageMenuRequested: key => root.showPageMenu(key)
                     }
