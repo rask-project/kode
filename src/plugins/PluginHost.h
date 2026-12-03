@@ -5,6 +5,7 @@
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/Host.h>
 #include <Kode/Sdk/Notification.h>
+#include <Kode/Sdk/ViewRef.h>
 
 #include <QFileSystemWatcher>
 #include <QHash>
@@ -35,6 +36,7 @@ class PluginHost : public sdk::Host
     Q_PROPERTY(kode::Document *activeDocument READ activeDocumentObject WRITE setActiveDocument NOTIFY
                    activeDocumentChanged)
     Q_PROPERTY(QUrl activeFolder READ activeFolder WRITE setActiveFolder NOTIFY activeFolderChanged)
+    Q_PROPERTY(kode::sdk::ViewRef *activeView READ activeView WRITE setActiveView NOTIFY activeViewChanged)
     // What the status bars show of the plugins' notifications; null: none.
     Q_PROPERTY(kode::sdk::Notification *notification READ notification NOTIFY notificationChanged)
 public:
@@ -61,6 +63,8 @@ public:
 
     [[nodiscard]] QList<quint64> documents() const override;
     [[nodiscard]] quint64 activeDocument() const override { return idOf(m_active.data()); }
+    [[nodiscard]] sdk::ViewRef *activeView() const override { return m_activeView.data(); }
+    void setActiveView(sdk::ViewRef *view);
     [[nodiscard]] QUrl activeFolder() const override { return m_folder; }
     [[nodiscard]] DocumentState documentState(quint64 id) const override;
     [[nodiscard]] qint64 length(quint64 id) const override;
@@ -111,6 +115,7 @@ public:
     [[nodiscard]] QVariant setting(const QString &plugin, const QString &key) const override;
     void setSetting(const QString &plugin, const QString &key, const QVariant &value) override;
     void setBadge(const QString &place, const QUrl &folder, const QString &text) override;
+    void showPage(const QString &place) override;
     void registerCommand(sdk::Command &command) override;
     [[nodiscard]] std::unique_ptr<sdk::ProcessRun> startProcess(sdk::Process &process) override;
 
@@ -123,6 +128,8 @@ signals:
     void folderMoved(const QUrl &from, const QUrl &to);
     // A comparison to show in the active window.
     void showRequested(kode::Document *document);
+    // showPage(): the active window shows the place.
+    void pageRequested(const QString &place);
 
 private:
     // A host's watched path changed: its URLs' fileChanged().
@@ -138,6 +145,7 @@ private:
     QPointer<OpenDocuments> m_open;
     std::unique_ptr<Plugins> m_plugins;
     QPointer<Document> m_active;
+    QPointer<sdk::ViewRef> m_activeView;
     QUrl m_folder;
     QHash<quint64, QPointer<Document>> m_documents;
     QHash<const Document *, quint64> m_ids;

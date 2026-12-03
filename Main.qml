@@ -401,6 +401,11 @@ Item {
     }
     Binding {
         target: PluginHost
+        property: "activeView"
+        value: app.lastActiveWindow && app.lastActiveWindow.editor ? app.lastActiveWindow.activeView.pluginView : null
+    }
+    Binding {
+        target: PluginHost
         property: "activeFolder"
         value: app.lastActiveWindow ? app.lastActiveWindow.folder : ""
     }
@@ -435,6 +440,11 @@ Item {
                 line: line,
                 column: Math.max(0, column)
             });
+        }
+
+        function onPageRequested(place: string) {
+            if (app.lastActiveWindow)
+                app.lastActiveWindow.showPage(place);
         }
 
         function onShowRequested(document: Document) {

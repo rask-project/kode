@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Kode/Sdk/DocumentRef.h>
+#include <Kode/Sdk/ViewRef.h>
 #include <Kode/Sdk/kodesdk_export.h>
 
 #include <QList>
@@ -30,6 +31,8 @@ class KODE_SDK_EXPORT Workspace : public QObject
     Q_PROPERTY(QList<kode::sdk::DocumentRef *> documents READ documents NOTIFY documentsChanged)
     // The document in view in the active window; null: none.
     Q_PROPERTY(kode::sdk::DocumentRef *activeDocument READ activeDocument NOTIFY activeDocumentChanged)
+    // SDK 1.6: the active split's editor (its selection, edits); null: none, or not a text editor.
+    Q_PROPERTY(kode::sdk::ViewRef *activeView READ activeView NOTIFY activeViewChanged)
     // The active window's folder (file:// or ssh://), empty without one.
     Q_PROPERTY(QUrl folder READ folder NOTIFY folderChanged)
 public:
@@ -46,6 +49,7 @@ public:
 
     [[nodiscard]] QList<DocumentRef *> documents() const;
     [[nodiscard]] DocumentRef *activeDocument() const;
+    [[nodiscard]] ViewRef *activeView() const;
     [[nodiscard]] QUrl folder() const;
     // The open document of `file`, or null.
     Q_INVOKABLE [[nodiscard]] kode::sdk::DocumentRef *document(const QUrl &file) const;
@@ -79,6 +83,7 @@ public:
 signals:
     void documentsChanged();
     void activeDocumentChanged();
+    void activeViewChanged();
     void folderChanged();
     void documentOpened(kode::sdk::DocumentRef *document);
     // Before it goes.

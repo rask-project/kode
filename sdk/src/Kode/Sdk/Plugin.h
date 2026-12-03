@@ -53,6 +53,8 @@ public:
     // SDK 1.6: a short text on one of its pages' buttons (`page`: the
     // component's name; a count) for the windows on `folder`; empty: none.
     Q_INVOKABLE void setBadge(const QString &page, const QUrl &folder, const QString &text);
+    // SDK 1.6: one of its sidebar or panel pages (by component) shown in the active window.
+    Q_INVOKABLE void showPage(const QString &page);
 
 signals:
     void settingChanged(const QString &key);

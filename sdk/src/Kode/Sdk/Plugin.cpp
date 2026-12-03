@@ -88,6 +88,13 @@ void PluginAttached::setBadge(const QString &page, const QUrl &folder, const QSt
     }
 }
 
+void PluginAttached::showPage(const QString &page)
+{
+    if (d->host != nullptr && !d->info.id.isEmpty()) {
+        d->host->showPage(d->info.id + u'/' + page);
+    }
+}
+
 PluginAttached *Plugin::qmlAttachedProperties(QObject *object)
 {
     // Owned by `object`, its parent.

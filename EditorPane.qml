@@ -37,6 +37,8 @@ Item {
     readonly property EditorView editor: textEditor.editor
     // A plugin's viewer shows the document (an image, an SVG's preview); null: its text, or nothing.
     readonly property PluginViewer viewer: viewerLoader.item ? pluginViewer : null
+    // The editor as plugins see it (a toolbar's, Workspace.activeView).
+    readonly property PluginView pluginView: editorRef
     // The document is a comparison (DiffView), not text.
     readonly property bool comparing: (pane.document?.comparison ?? null) !== null
     // A document a plugin previews (an SVG) shows its text instead (View > Show Source).
@@ -564,7 +566,7 @@ Item {
 
     // The editor as a plugin's toolbar sees it.
     PluginView {
-        id: pluginView
+        id: editorRef
 
         editor: textEditor.editor
         target: pane.document
@@ -584,7 +586,7 @@ Item {
     Binding {
         target: pluginToolbar.item
         property: "view"
-        value: pluginView
+        value: editorRef
         when: pluginToolbar.item !== null
     }
 

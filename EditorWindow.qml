@@ -124,6 +124,17 @@ ApplicationWindow {
     }
 
     // On its side, that panel shown.
+    // A plugin's page (Plugin.showPage()): a sidebar page, else a panel page.
+    function showPage(key: string) {
+        const index = sidebar.pluginPages.findIndex(page => page.key === key);
+        if (index >= 0) {
+            sidebar.page = index + 1;
+            root.sidebarVisible = true;
+            return;
+        }
+        root.showPanelPage(key);
+    }
+
     function showPanelPage(key: string) {
         const page = root.panelPages.find(page => page.key === key);
         if (!page)

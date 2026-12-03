@@ -529,6 +529,9 @@ Guidance for AI agents working in this repository.
   and Open Recent follow: `PluginHost::folderMoved`), `Workspace.openText()`
   (a file's text as it was, read-only, a `kode-text:` URL:
   `Document::showText()`; no server, linter or plugin sees it),
+  `Workspace.activeView` (the active split's `PluginView`, bound from
+  `Main.qml`), `Plugin.showPage()` (`PluginHost::pageRequested`,
+  `EditorWindow.showPage()`: a sidebar page, else a panel page),
   `Plugin.setBadge()` (a count on a sidebar page's
   button, by folder: `Plugins::badge()`), `FileWatch` (changes to files and folders:
   `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by

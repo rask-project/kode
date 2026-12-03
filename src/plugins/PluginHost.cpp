@@ -188,6 +188,15 @@ void PluginHost::setActiveDocument(Document *document)
     emit activeDocumentChanged();
 }
 
+void PluginHost::setActiveView(sdk::ViewRef *view)
+{
+    if (m_activeView == view) {
+        return;
+    }
+    m_activeView = view;
+    emit activeViewChanged();
+}
+
 void PluginHost::setActiveFolder(const QUrl &folder)
 {
     if (m_folder == folder) {
@@ -751,6 +760,11 @@ QVariant PluginHost::setting(const QString &plugin, const QString &key) const
 void PluginHost::setSetting(const QString &plugin, const QString &key, const QVariant &value)
 {
     m_plugins->setSetting(plugin, key, value);
+}
+
+void PluginHost::showPage(const QString &place)
+{
+    emit pageRequested(place);
 }
 
 void PluginHost::setBadge(const QString &place, const QUrl &folder, const QString &text)

@@ -4,6 +4,7 @@
 #include "FileDecorations.h"
 #include "OpenDocuments.h"
 #include "PluginHost.h"
+#include "PluginViews.h"
 #include "TextDocument.h"
 
 #include <Kode/Sdk/Diff.h>
@@ -456,6 +457,27 @@ void TestSdk::opensTextThroughKode()
     QCOMPARE(shown.at(1).at(0).value<kode::Document *>(), old);
     QCOMPARE(old->textDocument()->text(), u"int again;\n"_s);
     QCOMPARE(documents.count(), 1);
+}
+
+void TestSdk::showsTheActiveViewAndPages()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    const QSignalSpy viewChanged{Workspace::shared(), &Workspace::activeViewChanged};
+    QCOMPARE(Workspace::shared()->activeView(), nullptr);
+    {
+        kode::PluginView view;
+        host.setActiveView(&view);
+        QCOMPARE(viewChanged.count(), 1);
+        QCOMPARE(Workspace::shared()->activeView(), &view);
+    }
+    // Gone with its split.
+    QCOMPARE(Workspace::shared()->activeView(), nullptr);
+
+    const QSignalSpy pages{&host, &kode::PluginHost::pageRequested};
+    host.showPage(u"git/GitPage"_s);
+    QCOMPARE(pages.count(), 1);
+    QCOMPARE(pages.at(0).at(0).toString(), u"git/GitPage"_s);
 }
 
 void TestSdk::watchesFilesAndFolders()

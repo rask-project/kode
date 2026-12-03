@@ -61,6 +61,7 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
         }
     });
     connect(&host, &Host::activeDocumentChanged, this, &Workspace::activeDocumentChanged);
+    connect(&host, &Host::activeViewChanged, this, &Workspace::activeViewChanged);
     connect(&host, &Host::activeFolderChanged, this, &Workspace::folderChanged);
     connect(&host, &Host::folderClosed, this, &Workspace::folderClosed);
 }
@@ -96,6 +97,11 @@ QList<DocumentRef *> Workspace::documents() const
 DocumentRef *Workspace::activeDocument() const
 {
     return d->find(d->host->activeDocument());
+}
+
+ViewRef *Workspace::activeView() const
+{
+    return d->host->activeView();
 }
 
 QUrl Workspace::folder() const

@@ -764,7 +764,9 @@ G1 (`kode-git`: blame, its tip, the branch item). ✅ `Files::decorate()`
 words inside lines), `Workspace.openFolder()` (a folder in its window), `closeFolder()` (its
 windows and documents closed, unsaved ones asked about; `folderClosed()`),
 `followMove()` (a folder the plugin moved: its documents and windows follow),
-`openText()` (a file's text as it was, read-only: a revision). ⬜ The rest of G0 (prompts, editor actions),
+`openText()` (a file's text as it was, read-only: a revision),
+`activeView` (the active split's editor: its selection), `Plugin.showPage()`
+(one of its pages shown in the active window). ⬜ The rest of G0 (prompts, editor actions),
 diagnostics by source.
 
 ### P8 — Building; CMake

@@ -20,6 +20,7 @@ class Command;
 class Notification;
 class Process;
 class ProcessRun;
+class ViewRef;
 class Workspace;
 
 // What plugins may ask of Kode, implemented by Kode itself (one per
@@ -74,6 +75,8 @@ public:
     [[nodiscard]] virtual QList<quint64> documents() const = 0;
     // The active window's document in view; 0: none.
     [[nodiscard]] virtual quint64 activeDocument() const = 0;
+    // The active window's active split's editor; null: none (SDK 1.6).
+    [[nodiscard]] virtual ViewRef *activeView() const = 0;
     // The active window's folder (file:// or ssh://), empty without one.
     [[nodiscard]] virtual QUrl activeFolder() const = 0;
     [[nodiscard]] virtual DocumentState documentState(quint64 id) const = 0;
@@ -144,6 +147,8 @@ public:
     virtual void setSetting(const QString &plugin, const QString &key, const QVariant &value) = 0;
     // A place's badge ("plugin/Component") for `folder`'s windows (Plugin's, SDK 1.6).
     virtual void setBadge(const QString &place, const QUrl &folder, const QString &text) = 0;
+    // A place ("plugin/Component", a sidebar or panel page) shown in the active window (Plugin's, SDK 1.6).
+    virtual void showPage(const QString &place) = 0;
     // A command's handler, until it is destroyed.
     virtual void registerCommand(Command &command) = 0;
 
@@ -157,6 +162,7 @@ signals:
     void documentStateChanged(quint64 id);
     void documentSaved(quint64 id);
     void activeDocumentChanged();
+    void activeViewChanged();
     void activeFolderChanged();
     void notificationChanged();
     // closeFolder()'s end: `closed` false when the user kept a document.
