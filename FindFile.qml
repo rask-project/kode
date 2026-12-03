@@ -183,6 +183,8 @@ Popup {
             height: finder.shownRows * finder.rowHeight
             clip: true
             model: search
+            // Only the rows in view: none made ahead in the background, which a new query would cancel.
+            cacheBuffer: 0
             highlightMoveDuration: 0
             boundsBehavior: Flickable.StopAtBounds
 
