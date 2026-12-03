@@ -377,6 +377,10 @@ Item {
         value: app.lastActiveWindow ? app.lastActiveWindow.folder : ""
     }
     Connections {
+        function onFolderOpenRequested(folder: url, here: bool) {
+            app.openFolder(folder, here ? app.lastActiveWindow : null);
+        }
+
         function onOpenRequested(file: url, line: int, column: int) {
             const view = app.lastActiveWindow?.activeView ?? null;
             if (!view) {

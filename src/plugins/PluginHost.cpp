@@ -467,6 +467,11 @@ void PluginHost::open(const QUrl &file, qint32 line, qint32 column)
     emit openRequested(file, line, column);
 }
 
+void PluginHost::openFolder(const QUrl &folder, bool here)
+{
+    emit folderOpenRequested(folder, here);
+}
+
 void PluginHost::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
 {
     if (Document *const document{m_open->compare(file, before, after, titles)}; document != nullptr) {

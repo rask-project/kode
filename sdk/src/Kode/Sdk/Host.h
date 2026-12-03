@@ -102,6 +102,8 @@ public:
     virtual void open(const QUrl &file, qint32 line, qint32 column) = 0;
     // `before` and `after` of `file` side by side in the active window (`titles`: each side's).
     virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
+    // `folder` in its window, or a new one; `here`: in the active window (Workspace's, SDK 1.6).
+    virtual void openFolder(const QUrl &folder, bool here) = 0;
 
     // Files here or on a host; `done` runs on the GUI thread, unless `context` went first.
     virtual void readFile(const QUrl &file, const QObject *context, BytesRead done) = 0;

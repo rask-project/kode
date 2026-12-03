@@ -59,6 +59,10 @@ public:
     // "Working Tree"). Asked again with the same file and titles, the texts
     // are replaced.
     Q_INVOKABLE void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // SDK 1.6: `folder` in a window's sidebar, with its session: the window
+    // already on it brought forward, else a new one; `here`: the active
+    // window takes it instead.
+    Q_INVOKABLE void openFolder(const QUrl &folder, bool here = false);
 
 signals:
     void documentsChanged();

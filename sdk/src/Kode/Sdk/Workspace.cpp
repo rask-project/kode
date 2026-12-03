@@ -120,6 +120,11 @@ void Workspace::open(const QUrl &file, qint32 line, qint32 column)
     d->host->open(file, line, column);
 }
 
+void Workspace::openFolder(const QUrl &folder, bool here)
+{
+    d->host->openFolder(folder, here);
+}
+
 void Workspace::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
 {
     d->host->compare(file, before, after, titles);

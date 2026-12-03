@@ -760,8 +760,8 @@ column widening the gutter; from a plugin through `PluginHost`). ✅ Git's
 G1 (`kode-git`: blame, its tip, the branch item). ✅ `Files::decorate()`
 (`FileDecorations`), `Diff::lines()`, a mark's tip (`setMarks(marks, tip)`,
 `LineMark::RemovedBelow`), Next/Previous Change, `DiffView`
-(`Workspace.compare()`: side by side, read-only; inline and the changed
-words inside lines to come). ⬜ The rest of G0 (prompts, editor actions),
+(`Workspace.compare()`: side by side, read-only, or inline; the changed
+words inside lines), `Workspace.openFolder()` (a folder in its window). ⬜ The rest of G0 (prompts, editor actions),
 diagnostics by source.
 
 ### P8 — Building; CMake

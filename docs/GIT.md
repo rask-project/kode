@@ -442,7 +442,7 @@ git's; they stay in P7 as planned.
 | G0 — Kode's side: decorations, tips, file decorations, `Diff`, watching, prompts | ✅ |
 | G1 — The plugin's base; blame (line, tip, file); the branch item | ✅ |
 | G2 — Changed lines in the gutter, the peek; the tree's status | 🚧 |
-| G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | ⬜ |
+| G3 — Worktrees: list, open, create, update, remove, prune, lock; `openFolder()` | 🚧 |
 | G4 — The Git page: stage, unstage, discard, commit; `DiffView` | ✅ |
 | G5 — Branches and remotes: switch, create, fetch, pull, push; prompts | 🚧 |
 | G6 — History, commit details, line history; `openText()` | ⬜ |
@@ -513,6 +513,18 @@ pushed), updated from its base by merge and by rebase, renamed, locked and
 removed (with changes: asked), and a missing one pruned and repaired; here
 and on a host. Update from base's conflicts wait for G7 (until then git's
 message, the merge left to the terminal).
+**Status:** ✅ `Workspace.openFolder()` (SDK 1.6). The Worktrees section
+(`Worktrees`, `git worktree list --porcelain -z` read by `worktreesOf()`,
+tested): each one's folder, branch, changes, ↑ ↓, the main one and the
+window's marked, locked and missing ones; a click opens it in its window
+(a new one), Open in This Window, Reveal in Finder, Copy Path, Lock…/
+Unlock, Remove… (with changes: Remove Anyway, `--force`); the title's +
+New Worktree… (an existing branch, else a new one from HEAD, in
+`<repository>-worktrees/<branch>`, opened in a new window), Prune
+Missing, Repair; checked by hand here. ⬜ Sync, Pull, Push, Update from
+base, Merge into base, Sync All, Switch Branch, Move, the sheet's choices
+(start point, folder), windows on a removed one closed, the status item's
+worktree name and menu, Compare with This Worktree, on a host.
 
 ### G4 — Committing
 

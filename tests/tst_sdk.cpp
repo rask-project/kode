@@ -376,6 +376,13 @@ void TestSdk::opensThroughKode()
     QCOMPARE(requested.at(0).at(0).toUrl(), file);
     QCOMPARE(requested.at(0).at(1).toInt(), 4);
     QCOMPARE(requested.at(0).at(2).toInt(), 2);
+
+    // A folder: its window, or the active one.
+    const QSignalSpy folders{&host, &kode::PluginHost::folderOpenRequested};
+    Workspace::shared()->openFolder(QUrl::fromLocalFile(m_files.path()), true);
+    QCOMPARE(folders.count(), 1);
+    QCOMPARE(folders.at(0).at(0).toUrl(), QUrl::fromLocalFile(m_files.path()));
+    QVERIFY(folders.at(0).at(1).toBool());
 }
 
 void TestSdk::comparesThroughKode()
