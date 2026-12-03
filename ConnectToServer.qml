@@ -43,9 +43,13 @@ Sheet {
     }
 
     function connectHost() {
+        // Read first: a new host changes the list, which puts its current item in the field.
+        const destination = hostField.editText.trim();
         // Listed in Settings > Remote from now on.
-        Preferences.addRemoteHost(hostField.editText);
-        root.host = Hosts.host(hostField.editText);
+        Preferences.addRemoteHost(destination);
+        hostField.currentIndex = root.hosts.indexOf(destination);
+        hostField.editText = destination;
+        root.host = Hosts.host(destination);
         root.host.connectToHost();
     }
 
