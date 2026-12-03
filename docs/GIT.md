@@ -629,9 +629,13 @@ main", "Rebasing topic onto a1b2c3d — 1 of 2", the files with conflicts
 left), Continue (`-c core.editor=true <op> --continue`: git's message
 kept) once none is left, Skip (not a merge's), Abort (asked); the status
 item's badge (`MERGING`, `REBASING 1/2`); checked by hand on a merge, a
-rebase (Skip) and a cherry-pick (Abort). ⬜ The status item's menu
-(Continue, Skip, Abort), the conflicts in place, the merge editor, stash,
-Output; on a host.
+rebase (Skip) and a cherry-pick (Abort). ✅ The conflicts in place
+(`Conflicts`, `conflictsIn()`/`resolve()` tested): the active document's
+blocks as bands (current, base, incoming, the markers), Edit > Accept
+Current / Incoming / Both Changes at the caret (one undo step), Navigate >
+Next / Previous Conflict; staging the file marks it resolved. ⬜ The
+links over each block (an SDK addition), the status item's menu
+(Continue, Skip, Abort), the merge editor, stash, Output; on a host.
 
 ---
 
