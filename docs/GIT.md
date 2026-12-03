@@ -517,7 +517,9 @@ message, the merge left to the terminal).
 (`Worktrees`, `git worktree list --porcelain -z` read by `worktreesOf()`,
 tested): each one's folder, branch, changes, ↑ ↓, the main one and the
 window's marked, locked and missing ones; a click opens it in its window
-(a new one), Open in This Window, Switch Branch ▸ (the local branches
+(a new one), Open in This Window, Compare Document with This Worktree
+(the window's document against the same file there, `Workspace.compare()`;
+missing there: an empty side), Switch Branch ▸ (the local branches
 checked out nowhere), Move… (`git worktree move`; its windows, documents
 and Open Recent follow), Sync, Pull, Push (Publish Branch
 without an upstream; `Remotes`, a spinner on its row while it runs),
@@ -528,11 +530,13 @@ New Worktree… (a sheet: a new branch from HEAD, a branch or a commit
 typed, or an existing one — a local branch checked out nowhere, a remote's
 tracked by a new local one —; the folder, `<repository>-worktrees/<branch>`
 until typed; opened in a new window or not), Prune
-Missing, Repair. The status item: the worktree's name before the branch
+Missing, Repair, Sync All (each worktree with an upstream and no changes,
+one after another; a summary of those synced, skipped and failed). The
+status item: the worktree's name before the branch
 when it is not the main one (`git rev-parse --git-dir --git-common-dir`),
 its menu's Worktrees ▸ (each one, to open; New Worktree…). Checked by hand
 here and on a host (created, opened, removed). ⬜ Update from
-base, Merge into base, Sync All, Compare with This Worktree.
+base and Merge into base: with G7's conflicts.
 
 ### G4 — Committing
 
