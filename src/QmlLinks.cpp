@@ -22,11 +22,6 @@ QString capitalized(const QString &name)
     return name.isEmpty() ? name : name.first(1).toUpper() + name.sliced(1);
 }
 
-QString uncapitalized(const QString &name)
-{
-    return name.isEmpty() ? name : name.first(1).toLower() + name.sliced(1);
-}
-
 // A Q_PROPERTY's identifiers, in order.
 QStringList identifiers(const QString &text)
 {
@@ -44,8 +39,8 @@ QStringList propertyNames(const QString &name)
     return {name, u"on%1Changed"_s.arg(capitalized(name))};
 }
 
-// The Q_PROPERTY of `lines` that `word` names, by its name or a member: its QML names.
-QStringList propertyFor(const QStringList &lines, const QString &word)
+// The Q_PROPERTY of `lines` that `word` names, by its name or a member: its QML names and line.
+Exposed propertyFor(const QStringList &lines, const QString &word)
 {
     static constexpr std::array keywords{
         u"READ",
@@ -63,7 +58,8 @@ QStringList propertyFor(const QStringList &lines, const QString &word)
         u"FINAL",
         u"REQUIRED",
     };
-    for (const QString &line : lines) {
+    for (qsizetype at{0}; at < lines.size(); ++at) {
+        const QString &line{lines.at(at)};
         const qsizetype open{line.indexOf(u"Q_PROPERTY("_s)};
         if (open < 0 || !line.contains(word)) {
             continue;
@@ -82,7 +78,7 @@ QStringList propertyFor(const QStringList &lines, const QString &word)
                     *std::next(at) == word;
         }
         if (named) {
-            return propertyNames(name);
+            return {.names = propertyNames(name), .lines = {at}};
         }
     }
     return {};
@@ -138,41 +134,54 @@ QStringList methodFor(const QStringList &lines, qsizetype line, const QString &w
 
 } // namespace
 
-QStringList namesInQml(const QString &text, qsizetype line, const QString &word)
+Exposed exposedAt(const QString &text, qsizetype line, const QString &word)
 {
     if (word.isEmpty()) {
         return {};
     }
     const QStringList lines{text.split(u'\n')};
-    if (QStringList names{propertyFor(lines, word)}; !names.isEmpty()) {
-        return names;
-    }
+    Exposed exposed{propertyFor(lines, word)};
     if (line < 0 || line >= lines.size()) {
-        return {};
+        return exposed;
+    }
+    if (!exposed.names.isEmpty()) {
+        exposed.lines.append(line);
+        return exposed;
     }
     if (QStringList names{classFor(lines, line, word)}; !names.isEmpty()) {
-        return names;
+        return {.names = std::move(names), .lines = {line}};
     }
-    return lines.at(line).contains(word + u'(') || lines.at(line).contains(word + u" (") ? methodFor(lines, line, word)
-                                                                                         : QStringList{};
+    const bool method{lines.at(line).contains(word + u'(') || lines.at(line).contains(word + u" (")};
+    QStringList names{method ? methodFor(lines, line, word) : QStringList{}};
+    return names.isEmpty() ? Exposed{} : Exposed{.names = std::move(names), .lines = {line}};
 }
 
-QString declarationsInCpp(const QString &word)
+std::optional<Anchor> cppAnchor(const QString &text, qsizetype line, const QString &word)
 {
-    static const QRegularExpression changedHandler{u"^on([A-Z]\\w*)Changed$"_s};
-    static const QRegularExpression handler{u"^on([A-Z]\\w*)$"_s};
-    QStringList names{word};
-    if (const QRegularExpressionMatch match{changedHandler.match(word)}; match.hasMatch()) {
-        const QString property{uncapitalized(match.captured(1))};
-        names.append({property, property + u"Changed"_s});
-    } else if (const QRegularExpressionMatch signal{handler.match(word)}; signal.hasMatch()) {
-        names.append(uncapitalized(signal.captured(1)));
+    const QStringList lines{text.split(u'\n')};
+    if (line < 0 || line >= lines.size()) {
+        return std::nullopt;
     }
-    for (QString &name : names) {
-        name = QRegularExpression::escape(name);
+    const QString &pointed{lines.at(line)};
+    static const QRegularExpression member{u"\\b(?:READ|MEMBER)\\s+(\\w+)"_s};
+    if (const QRegularExpressionMatch match{member.match(pointed)};
+        pointed.contains(u"Q_PROPERTY("_s) && match.hasMatch()) {
+        const QString name{match.captured(1)};
+        const QRegularExpression declared{u"\\b%1\\s*(?:\\(|[;{=])"_s.arg(name)};
+        for (qsizetype at{0}; at < lines.size(); ++at) {
+            const QRegularExpressionMatch found{declared.match(lines.at(at))};
+            if (at != line && found.hasMatch() && !lines.at(at).contains(u"Q_PROPERTY("_s)) {
+                return Anchor{.line = at, .column = found.capturedStart(), .name = name};
+            }
+        }
+        return std::nullopt;
     }
-    const QString any{names.join(u'|')};
-    return u"Q_PROPERTY\\([^)]*\\b(?:%1)\\b|\\b(?:%1)\\s*\\("_s.arg(any);
+    const QRegularExpression named{u"\\b%1\\b"_s.arg(QRegularExpression::escape(word))};
+    const QRegularExpressionMatch found{named.match(pointed)};
+    if (!found.hasMatch()) {
+        return std::nullopt;
+    }
+    return Anchor{.line = line, .column = found.capturedStart(), .name = word};
 }
 
 } // namespace kode::qml

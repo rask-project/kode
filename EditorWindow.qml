@@ -119,6 +119,8 @@ ApplicationWindow {
         const word = root.editor.wordAtCursor();
         root.referencesWord = word;
         root.referencesFile = root.activeDocument.fileUrl;
+        root.referencesLine = root.editor.cursorLine;
+        root.referencesColumn = root.editor.cursorColumn;
         root.referencesTitle = qsTr("References to %1").arg(word !== "" ? word : qsTr("symbol"));
         root.referencesTicket = OpenDocuments.findReferences(root.activeDocument, root.editor.cursorPosition);
         if (root.referencesTicket === 0)
@@ -424,13 +426,15 @@ ApplicationWindow {
     property string referencesTitle
     property string referencesWord
     property url referencesFile
+    property int referencesLine
+    property int referencesColumn
 
     Connections {
         target: OpenDocuments
 
         function onReferencesFound(ticket: int, locations: var) {
             if (ticket === root.referencesTicket)
-                windowSearch.showReferences(root.referencesTitle, root.referencesWord, root.referencesFile, locations);
+                windowSearch.showReferences(root.referencesTitle, root.referencesWord, root.referencesFile, root.referencesLine, root.referencesColumn, locations);
         }
     }
 

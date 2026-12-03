@@ -54,9 +54,12 @@ those in build folders, as moc's, aside).
 
 ### S3 — C++ used from QML ✅
 
-clangd knows no QML and qmlls knows C++ only as types. For a C++ symbol
-exposed to QML, the references add its uses in the folder's QML files,
-found by name:
+clangd knows no QML. For a C++ symbol exposed to QML, the references add
+its uses in the folder's QML files: found by name, then each asked of
+qmlls (`textDocument/definition`, the files opened on it for the while)
+and kept only where it is that C++ declaration (the member's line or its
+`Q_PROPERTY`'s) — not a string, a comment, nor another object's member of
+the same name. The names:
 
 - a `Q_PROPERTY`'s name (also from its READ, WRITE or NOTIFY member):
   `name`, and `onNameChanged`;
@@ -64,11 +67,12 @@ found by name:
 - a `Q_INVOKABLE` method's or a slot's: `name(`;
 - a class's QML name (`QML_ELEMENT`, `QML_NAMED_ELEMENT(Name)`).
 
-They are marked "by name" (`src/QmlLinks`): a QML property of the same
-name is found too.
+From QML: qmlls's references, then its definition at the caret; in a C++
+header, clangd's references from there (a `Q_PROPERTY`'s READ member) and
+the other QML uses, confirmed the same way.
 
-From QML, a name qmlls cannot follow is looked for in the C++ headers'
-`Q_PROPERTY`, `Q_INVOKABLE`, signal and slot declarations.
+A handler qmlls does not resolve (`onNameChanged` in a `Connections`) is
+not listed.
 
 ### S4 — On a host
 

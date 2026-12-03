@@ -7,11 +7,13 @@
 #include "TextCodec.h"
 #include "editor/TextDocument.h"
 #include "lint/LintOutput.h"
+#include "lsp/LanguageServers.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonObject>
 #include <QPromise>
 #include <QSaveFile>
 #include <QThreadPool>
@@ -40,6 +42,8 @@ constexpr qsizetype previewLead{40};
 constexpr qint64 batchMs{100};
 // Rows of files: their internal id; a match's is its file's row + 1.
 constexpr quintptr fileId{0};
+// QML uses asked of qmlls at most.
+constexpr qsizetype mostConfirmed{2000};
 
 struct Query {
     QHash<QString, QString> texts;
@@ -157,6 +161,12 @@ void searchFolder(QPromise<QList<ProjectSearch::FileResult>> &promise, const Que
 }
 
 // The text a place is in: its open document's, else its file's.
+bool isHeader(const QString &name)
+{
+    static const QStringList headers{u"*.h"_s, u"*.hh"_s, u"*.hpp"_s, u"*.hxx"_s};
+    return std::ranges::any_of(headers, [&name](const QString &pattern) { return QDir::match(pattern, name); });
+}
+
 QString textAt(const OpenDocuments *documents, const QUrl &file)
 {
     Document *const document{documents != nullptr ? documents->find(file) : nullptr};
@@ -289,8 +299,7 @@ QVariant ProjectSearch::data(const QModelIndex &index, qint32 role) const
         return static_cast<qint32>(file.matches.size());
     case IconSourceRole:
         return u"image://fileicon/"_s + file.path;
-    case ByNameRole:
-        return m_byName.contains(file.path);
+
     default:
         return {};
     }
@@ -308,7 +317,7 @@ QHash<qint32, QByteArray> ProjectSearch::roleNames() const
         {ColumnRole, "column"},
         {CountRole, "count"},
         {IconSourceRole, "iconSource"},
-        {ByNameRole, "byName"},
+
     };
 }
 
@@ -413,18 +422,11 @@ void ProjectSearch::search()
 {
     cancel();
     reset({});
-    const QRegularExpression made{expression()};
-    if (m_pattern.isEmpty() || !made.isValid()) {
+    m_searched = expression();
+    if (m_pattern.isEmpty() || !m_searched.isValid()) {
         return;
     }
-    start(made, patternsOf(m_includes), patternsOf(m_excludes));
-}
-
-void ProjectSearch::searchMore(const QRegularExpression &expression, const QStringList &includes)
-{
-    if (expression.isValid()) {
-        start(expression, includes, {});
-    }
+    start(m_searched, patternsOf(m_includes), patternsOf(m_excludes));
 }
 
 void ProjectSearch::start(
@@ -454,6 +456,9 @@ void ProjectSearch::start(
 
 void ProjectSearch::cancel()
 {
+    m_flags &= ~Steps;
+    m_askTicket = 0;
+    m_candidates.clear();
     m_watcher.cancel();
     // A new future: the cancelled one's results no longer arrive.
     m_watcher.setFuture(QFuture<QList<FileResult>>{});
@@ -470,7 +475,6 @@ void ProjectSearch::reset(const QString &title)
 {
     beginResetModel();
     m_results.clear();
-    m_byName.clear();
     m_matchCount = 0;
     m_title = title;
     m_flags &= ~Capped;
@@ -480,21 +484,12 @@ void ProjectSearch::reset(const QString &title)
 
 void ProjectSearch::received(qint32 first, qint32 end)
 {
-    // Results by name (title set) join the references.
-    const bool byName{!m_title.isEmpty()};
     for (qint32 at{first}; at < end; ++at) {
-        QList<FileResult> results{m_watcher.resultAt(at)};
-        if (byName) {
-            for (const FileResult &result : std::as_const(results)) {
-                const bool known{std::ranges::any_of(m_results, [&result](const FileResult &each) {
-                    return each.path == result.path;
-                })};
-                if (!known) {
-                    m_byName.insert(result.path);
-                }
-            }
+        if ((m_flags & Gathering) != 0U) {
+            m_candidates.append(m_watcher.resultAt(at));
+        } else {
+            append(m_watcher.resultAt(at));
         }
-        append(std::move(results));
     }
 }
 
@@ -545,6 +540,37 @@ void ProjectSearch::append(QList<FileResult> results)
 
 void ProjectSearch::finished()
 {
+    if ((m_flags & Gathering) != 0U) {
+        m_flags &= ~Gathering;
+        confirmQmlUses();
+        return;
+    }
+    if ((m_flags & Steps) == 0U) {
+        setSearching(false);
+    }
+}
+
+void ProjectSearch::setDocuments(OpenDocuments *documents)
+{
+    if (documents == m_documents) {
+        return;
+    }
+    if (m_documents != nullptr) {
+        disconnect(m_documents->languageServers(), nullptr, this, nullptr);
+    }
+    m_documents = documents;
+    if (m_documents != nullptr) {
+        connect(m_documents->languageServers(), &lsp::LanguageServers::placesAnswered, this, &ProjectSearch::answered);
+    }
+    emit documentsChanged();
+}
+
+void ProjectSearch::stopSteps()
+{
+    m_flags &= ~Steps;
+    m_askTicket = 0;
+    m_candidates.clear();
+    m_targets.clear();
     setSearching(false);
 }
 
@@ -587,7 +613,8 @@ QStringList ProjectSearch::replaceAll(const QString &replacement)
     if (!replaceable() || searching()) {
         return {};
     }
-    const QRegularExpression made{expression()};
+    // The matches listed, as searched (options changed since aside): nothing is searched again.
+    const QRegularExpression made{m_searched};
     QStringList failed;
     qint32 count{0};
     qint32 files{0};
@@ -673,6 +700,11 @@ void ProjectSearch::showLocations(const QString &title, const QVariantList &loca
 {
     cancel();
     reset(title);
+    addLocations(locations);
+}
+
+void ProjectSearch::addLocations(const QVariantList &locations)
+{
     QList<FileResult> results;
     QHash<QString, qsizetype> byPath;
     QHash<QString, QString> texts;
@@ -709,41 +741,163 @@ void ProjectSearch::showReferences(
     const QString &title,
     const QString &word,
     const QUrl &file,
+    qint32 line,
+    qint32 column,
     const QVariantList &locations
 )
 {
     showLocations(title, locations);
-    static const QStringList headers{u"*.h"_s, u"*.hh"_s, u"*.hpp"_s, u"*.hxx"_s};
-    const QString name{file.fileName()};
-    if (name.endsWith(u".qml"_s)) {
-        searchMore(QRegularExpression{qml::declarationsInCpp(word)}, headers);
+    if (m_documents == nullptr || !file.isLocalFile()) {
         return;
     }
-    if (!matchesAny(headers + QStringList{u"*.c"_s, u"*.cc"_s, u"*.cpp"_s, u"*.cxx"_s, u"*.mm"_s}, name)) {
+    if (file.fileName().endsWith(u".qml"_s)) {
+        m_word = word;
+        m_askTicket = m_documents->languageServers()->requestAt(
+            u"QML"_s,
+            u"textDocument/definition"_s,
+            {{.file = file, .line = line, .column = column}}
+        );
+        if (m_askTicket != 0) {
+            m_flags |= AskingDefinition;
+            setSearching(true);
+        }
         return;
     }
-    // Where the server found it in a header: is it exposed there?
+    gatherQmlUses(word, locations);
+}
+
+void ProjectSearch::gatherQmlUses(const QString &word, const QVariantList &locations)
+{
     QStringList names;
+    m_targets.clear();
     for (const QVariant &item : locations) {
         const QVariantMap location{item.toMap()};
         const QUrl place{location.value(u"file"_s).toUrl()};
-        if (!matchesAny(headers, place.fileName())) {
+        if (!place.isLocalFile() || !isHeader(place.fileName())) {
             continue;
         }
-        for (const QString &each :
-             qml::namesInQml(textAt(m_documents, place), location.value(u"line"_s).toLongLong(), word)) {
-            if (!names.contains(each)) {
-                names.append(each);
+        const qml::Exposed exposed{
+            qml::exposedAt(textAt(m_documents, place), location.value(u"line"_s).toLongLong(), word)
+        };
+        for (const QString &name : exposed.names) {
+            if (const QString escaped{QRegularExpression::escape(name)}; !names.contains(escaped)) {
+                names.append(escaped);
             }
+        }
+        for (const qsizetype line : exposed.lines) {
+            m_targets[QDir::cleanPath(place.toLocalFile())].insert(line);
         }
     }
     if (names.isEmpty()) {
+        stopSteps();
         return;
     }
-    for (QString &each : names) {
-        each = QRegularExpression::escape(each);
+    m_flags |= Gathering;
+    start(QRegularExpression{u"(?<!\\w)(?:%1)(?!\\w)"_s.arg(names.join(u'|'))}, {u"*.qml"_s}, {});
+}
+
+void ProjectSearch::confirmQmlUses()
+{
+    QList<lsp::LanguageServers::Place> places;
+    for (const FileResult &result : std::as_const(m_candidates)) {
+        for (const Match &match : result.matches) {
+            places.append({.file = QUrl::fromLocalFile(result.path), .line = match.line, .column = match.column});
+        }
     }
-    searchMore(QRegularExpression{u"(?<!\\w)(?:%1)(?!\\w)"_s.arg(names.join(u'|'))}, {u"*.qml"_s});
+    places.resize(std::min(places.size(), mostConfirmed));
+    m_askTicket = places.isEmpty() || m_documents == nullptr
+                      ? 0
+                      : m_documents->languageServers()->requestAt(u"QML"_s, u"textDocument/definition"_s, places);
+    if (m_askTicket == 0) {
+        stopSteps();
+        return;
+    }
+    m_flags |= Confirming;
+    setSearching(true);
+}
+
+void ProjectSearch::answered(qint32 ticket, const QList<QVariantList> &answers)
+{
+    if (ticket != m_askTicket || answers.isEmpty()) {
+        return;
+    }
+    m_askTicket = 0;
+    if ((m_flags & AskingDefinition) != 0U) {
+        m_flags &= ~AskingDefinition;
+        definitionFound(answers.first());
+        return;
+    }
+    if ((m_flags & AskingCppReferences) != 0U) {
+        m_flags &= ~AskingCppReferences;
+        addLocations(answers.first());
+        gatherQmlUses(m_word, answers.first());
+        return;
+    }
+    if ((m_flags & Confirming) != 0U) {
+        m_flags &= ~Confirming;
+        confirmed(answers);
+    }
+}
+
+void ProjectSearch::definitionFound(const QVariantList &found)
+{
+    const auto header{std::ranges::find_if(found, [](const QVariant &item) {
+        const QUrl file{item.toMap().value(u"file"_s).toUrl()};
+        return file.isLocalFile() && isHeader(file.fileName());
+    })};
+    if (header == found.end()) {
+        stopSteps();
+        return;
+    }
+    const QVariantMap location{header->toMap()};
+    const QUrl file{location.value(u"file"_s).toUrl()};
+    const std::optional<qml::Anchor> anchor{
+        qml::cppAnchor(textAt(m_documents, file), location.value(u"line"_s).toLongLong(), m_word)
+    };
+    if (!anchor.has_value()) {
+        stopSteps();
+        return;
+    }
+    m_word = anchor->name;
+    m_askTicket = m_documents->languageServers()->requestAt(
+        u"C++"_s,
+        u"textDocument/references"_s,
+        {{.file = file, .line = anchor->line, .column = anchor->column}},
+        QJsonObject{{u"context"_s, QJsonObject{{u"includeDeclaration"_s, true}}}}
+    );
+    if (m_askTicket == 0) {
+        stopSteps();
+        return;
+    }
+    m_flags |= AskingCppReferences;
+}
+
+void ProjectSearch::confirmed(const QList<QVariantList> &answers)
+{
+    // The same order as the places asked.
+    qsizetype at{0};
+    QList<FileResult> kept;
+    for (const FileResult &result : std::as_const(m_candidates)) {
+        FileResult confirmed{.path = result.path, .matches = {}, .hash = result.hash};
+        for (const Match &match : result.matches) {
+            // Parentheses: braces would make a list holding the list.
+            const QVariantList found(at < answers.size() ? answers.at(at) : QVariantList{});
+            ++at;
+            const bool member{std::ranges::any_of(found, [this](const QVariant &item) {
+                const QVariantMap location{item.toMap()};
+                const QString path{QDir::cleanPath(location.value(u"file"_s).toUrl().toLocalFile())};
+                return m_targets.value(path).contains(location.value(u"line"_s).toLongLong());
+            })};
+            if (member) {
+                confirmed.matches.append(match);
+            }
+        }
+        if (!confirmed.matches.isEmpty()) {
+            kept.append(std::move(confirmed));
+        }
+    }
+    append(std::move(kept));
+    stopSteps();
 }
 
 QString ProjectSearch::relativeFolder(const QString &path) const

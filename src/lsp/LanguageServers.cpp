@@ -13,9 +13,11 @@
 
 #include <QClipboard>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonObject>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantMap>
@@ -956,6 +958,104 @@ qint32 LanguageServers::findReferences(const Document *document, qsizetype posit
         }
     );
     return ticket;
+}
+
+qint32 LanguageServers::requestAt(
+    const QString &syntax,
+    const QString &method,
+    const QList<Place> &places,
+    const QJsonObject &extra
+)
+{
+    if (!enabled() || m_shellPath.isEmpty() || places.isEmpty() || !places.first().file.isLocalFile()) {
+        return 0;
+    }
+    const std::optional<Choice> choice{serverFor(syntax)};
+    if (!choice.has_value()) {
+        return 0;
+    }
+    const QUrl root{rootFor(places.first().file.toLocalFile())};
+    Program program{.path = choice->path, .arguments = choice->arguments};
+    if (QFileInfo{program.path}.fileName() == u"qmlls"_s && !program.arguments.contains(u"-b"_s)) {
+        program.arguments << qmllsArguments(root.toLocalFile());
+    }
+    LanguageServer *const server{this->server(program.path, program.arguments, serverOptions(program, root), root)};
+    QSet<QUrl> open;
+    for (const Entry &entry : std::as_const(m_entries)) {
+        if (entry.server == server) {
+            open.insert(entry.uri);
+        }
+    }
+    const qint32 ticket{++m_lastTicket};
+    Asking asking{.answers = QList<QVariantList>(places.size()), .opened = {}, .server = server, .left = places.size()};
+    for (const Place &place : places) {
+        if (open.contains(place.file) || asking.opened.contains(place.file)) {
+            continue;
+        }
+        QFile file{place.file.toLocalFile()};
+        if (!file.open(QIODevice::ReadOnly) || file.size() > maxLength) {
+            continue;
+        }
+        server->notify(
+            u"textDocument/didOpen"_s,
+            QJsonObject{
+                {u"textDocument"_s,
+                 QJsonObject{
+                     {u"uri"_s, place.file.toString()},
+                     {u"languageId"_s, choice->languageId},
+                     {u"version"_s, 1},
+                     {u"text"_s, QString::fromUtf8(file.readAll())},
+                 }}
+            }
+        );
+        asking.opened.append(place.file);
+    }
+    m_asking.insert(ticket, std::move(asking));
+    for (qsizetype index{0}; index < places.size(); ++index) {
+        QJsonObject params{extra};
+        params.insert(u"textDocument"_s, QJsonObject{{u"uri"_s, places.at(index).file.toString()}});
+        params.insert(u"position"_s, protocolPosition(places.at(index).line, places.at(index).column));
+        server->request(
+            method,
+            params,
+            [this, wide = qint64{ticket}, index, destination = server->destination()](const QJsonValue &result) {
+                answered(static_cast<qint32>(wide), index, locations(result, destination));
+            }
+        );
+    }
+    QTimer::singleShot(std::chrono::seconds{10}, this, [this, wide = qint64{ticket}] {
+        finishAsking(static_cast<qint32>(wide));
+    });
+    return ticket;
+}
+
+void LanguageServers::answered(qint32 ticket, qsizetype index, QVariantList found)
+{
+    const auto asking{m_asking.find(ticket)};
+    if (asking == m_asking.end()) {
+        return;
+    }
+    asking->answers[index] = std::move(found);
+    if (--asking->left == 0) {
+        finishAsking(ticket);
+    }
+}
+
+void LanguageServers::finishAsking(qint32 ticket)
+{
+    if (!m_asking.contains(ticket)) {
+        return;
+    }
+    const Asking asking{m_asking.take(ticket)};
+    if (LanguageServer *const server{find(asking.server)}; server != nullptr) {
+        for (const QUrl &file : asking.opened) {
+            server->notify(
+                u"textDocument/didClose"_s,
+                QJsonObject{{u"textDocument"_s, QJsonObject{{u"uri"_s, file.toString()}}}}
+            );
+        }
+    }
+    emit placesAnswered(ticket, asking.answers);
 }
 
 qint32 LanguageServers::requestCompletion(const Document *document, qsizetype position, const QString &trigger)

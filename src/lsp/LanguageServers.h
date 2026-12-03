@@ -123,6 +123,19 @@ public:
     // Where the symbol at `position` is used, its declaration included;
     // referencesFound() with the ticket; 0: no server to ask.
     qint32 findReferences(const Document *document, qsizetype position);
+    // A place in a local file, 0-based (columns in UTF-16 units).
+    struct Place {
+        QUrl file;
+        qint64 line{0};
+        qint64 column{0};
+    };
+    // Asks `method` (with `extra` in its params) at each of `places` of the
+    // server for `syntax` at the first one's root, the files it does not
+    // have open opened on it meanwhile: placesAnswered() with the ticket,
+    // each place's locations in order (empty: none, or no answer in 10 s);
+    // 0: no server.
+    qint32
+    requestAt(const QString &syntax, const QString &method, const QList<Place> &places, const QJsonObject &extra = {});
     // The header of a source or the other way round: beside it, else as
     // clangd knows it; locationsFound() with the ticket (an empty list: none).
     qint32 switchHeaderSource(const Document *document);
@@ -169,6 +182,7 @@ signals:
     // Each {file, line, column (-1, 0: no place), label}.
     void locationsFound(qint32 ticket, const QVariantList &locations);
     void referencesFound(qint32 ticket, const QVariantList &locations);
+    void placesAnswered(qint32 ticket, const QList<QVariantList> &answers);
     // The actions' titles, in order.
     void codeActionsFound(qint32 ticket, const QStringList &titles);
     // The protocol's CompletionItems; `incomplete`: typing more needs asking again.
@@ -281,9 +295,19 @@ private:
     static void applyTextEdits(Document &document, const QJsonArray &edits);
     // Stops the servers and opens the documents again with the settings.
     void restart();
+    // requestAt()'s answers so far, and the files it opened.
+    struct Asking {
+        QList<QVariantList> answers;
+        QList<QUrl> opened;
+        const LanguageServer *server{nullptr};
+        qsizetype left{0};
+    };
+    void answered(qint32 ticket, qsizetype index, QVariantList found);
+    void finishAsking(qint32 ticket);
 
     std::vector<std::unique_ptr<LanguageServer>> m_servers;
     QHash<const Document *, Entry> m_entries;
+    QHash<qint32, Asking> m_asking;
     QSet<const Document *> m_toBind;
     QProcess m_shell;
     QTimer m_bindTimer;

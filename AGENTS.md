@@ -240,12 +240,13 @@ Guidance for AI agents working in this repository.
   split, Escape closes.
 - `SearchPage.qml` — the Search panel page ("kode/search", at the bottom
   unless moved; `docs/SEARCH.md`): find and replace in the window's folder
-  (Edit > Find > Find in Folder…, ⇧⌘F, `EditorWindow.findInFolder()`),
-  case, whole words, regular expression, files to include and exclude (at
+  (Edit > Find > Find in Folder…, ⇧⌘F, `EditorWindow.findInFolder()`: the
+  editor's selection searched for at once; Find All), case, whole words, regular expression, files to include and exclude (at
   the bottom beside the results: `horizontal`); the results by file (a
   `TreeView` over the window's `ProjectSearch`, made while shown; Expand
   and Collapse All); a click goes to a match (`Panel.locationChosen`), ×
-  leaves one out; Replace All confirmed, files left alone listed. Navigate >
+  leaves one out; Replace All (confirmed) replaces the matches listed, not
+  searched again, files left alone listed. Navigate >
   Find References to Symbol Under Cursor (⌃⇧U, the editor's right-click
   menu; `EditorWindow.findReferences()`: `OpenDocuments.findReferences()`,
   `referencesFound`) shows its results there too.
@@ -259,11 +260,15 @@ Guidance for AI agents working in this repository.
   (`lint::sourceText()`/`sourceBytes()`), only while its text is the one
   searched (`qHash`). `showLocations()`: a list of places (references) with
   their lines, under a title, not replaceable, those in build folders aside
-  (`FileSearch::leftOut()`); `showReferences()` adds C++ used from QML,
-  found by name (`byName`): `src/QmlLinks` — `namesInQml()` (a header's
-  Q_PROPERTY, Q_INVOKABLE, signal, slot or QML_ELEMENT class: its QML
-  names, `onNameChanged`, `onSignal`) searched in the .qml files, and
-  `declarationsInCpp()` (a QML name's declarations) in the headers.
+  (`FileSearch::leftOut()`); `showReferences()` adds C++ used from QML:
+  the QML files' uses by name (`src/QmlLinks`' `exposedAt()`: a header's
+  Q_PROPERTY, Q_INVOKABLE, signal, slot or QML_ELEMENT class, its QML
+  names and declaration lines) gathered, then each kept only where qmlls's
+  definition is that declaration (`LanguageServers::requestAt()`: a request
+  at places of files a server does not have open, opened meanwhile,
+  `placesAnswered`); from QML, qmlls's definition at the caret
+  (`cppAnchor()`: a Q_PROPERTY's READ member) gives clangd's references,
+  then the same.
 - `src/FileSearch.{h,cpp}` — `FileSearch`: a folder's files (listed on a
   worker thread while `active`, `QPromise`; .git, build, cmake-build-*,
   node_modules and links to folders left out, hidden ones with

@@ -38,11 +38,13 @@ Item {
         return (count === 1 ? one : many).arg(count);
     }
 
-    // Focuses the find field with `text` (the editor's selection), selected.
+    // Focuses the find field with `text` (the editor's selection), selected; searched for at once.
     function focusFind(text: string) {
-        if (text !== "")
-            findField.text = text;
         findField.forceActiveFocus();
+        if (text !== "") {
+            findField.text = text;
+            page.run();
+        }
         findField.selectAll();
     }
 
@@ -59,7 +61,7 @@ Item {
         window: page.Window.window
         style: Alert.Warning
         text: page.counted(page.search.matchCount, qsTr("Replace %1 match?"), qsTr("Replace %1 matches?"))
-        informativeText: page.counted(page.search.fileCount, qsTr("In %1 file."), qsTr("In %1 files.")) + " " + qsTr("Open documents can be undone; the others are written now.")
+        informativeText: page.counted(page.search.fileCount, qsTr("In %1 file."), qsTr("In %1 files.")) + " " + qsTr("Only the matches listed are replaced. Open documents can be undone; the others are written now.")
         buttons: [qsTr("Replace All"), qsTr("Cancel")]
         onFinished: button => {
             if (button !== 0)
@@ -93,13 +95,13 @@ Item {
 
         x: 10
         y: 10
-        width: page.horizontal ? Math.min(340, page.width * 0.4) : page.width - 20
+        width: page.horizontal ? Math.min(420, page.width * 0.45) : page.width - 20
         spacing: 6
 
-        // The fields in one column (one width), the options and Replace All in the other.
+        // The fields in one column (one width), then the options, then Find All and Replace All (one width).
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: 3
             columnSpacing: 6
             rowSpacing: 6
 
@@ -140,6 +142,17 @@ Item {
                 }
             }
 
+            Button {
+                id: findAllButton
+
+                Layout.preferredWidth: Math.max(implicitWidth, replaceAllButton.implicitWidth)
+                // The native style draws `highlighted` once: both stay so, Replace All dimmed until there are matches.
+                highlighted: true
+                text: qsTr("Find All")
+                enabled: findField.text !== ""
+                onClicked: page.run()
+            }
+
             FilledTextField {
                 id: replaceField
 
@@ -147,7 +160,13 @@ Item {
                 placeholderText: qsTr("Replace")
                 Accessible.name: qsTr("Replace")
             }
+            Item {
+                Layout.preferredWidth: 1
+            }
             Button {
+                id: replaceAllButton
+
+                Layout.preferredWidth: Math.max(implicitWidth, findAllButton.implicitWidth)
                 highlighted: true
                 text: qsTr("Replace All")
                 enabled: page.search.replaceable && page.search.matchCount > 0 && !page.search.searching
@@ -281,7 +300,6 @@ Item {
             required property int column
             required property int count
             required property string iconSource
-            required property bool byName
 
             implicitWidth: results.width
             implicitHeight: page.rowHeight
@@ -357,7 +375,7 @@ Item {
                 visible: entry.isFile
                 // The end of a long path is what tells it apart.
                 elide: Text.ElideLeft
-                text: entry.byName ? qsTr("%1 · by name").arg(entry.path) : entry.path
+                text: entry.path
                 font.pixelSize: page.fontSize - 2
                 color: SystemColors.secondaryLabel
             }

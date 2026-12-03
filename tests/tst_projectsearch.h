@@ -16,12 +16,12 @@ private slots:
     void leavesFilesOut();
     void searchesOpenDocumentsAsTheyAre();
     void replacesOnDiskAsFilesWere();
+    void replacesOnlyWhatIsListed();
     void replacesInOpenDocumentsInOneUndoStep();
     void leavesFilesChangedSinceTheSearch();
     void showsPlacesWithTheirLines();
     void namesWhatCppExposesToQml();
-    void findsCppDeclarationsOfQmlNames();
-    void addsQmlUsesToCppReferences();
+    void anchorsQmlDefinitionsInCpp();
 
 private:
     QTemporaryDir m_folder;
