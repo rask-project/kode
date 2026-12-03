@@ -816,7 +816,7 @@ bool Formatters::formatOnHost(Document &document, const QList<TextDocument::Line
         const QPointer<Document> target{&document};
         detectHost(destination, [this, target, ranges]() {
             if (target != nullptr && !continueOnHost(*target, ranges)) {
-                finish(target.data(), target->textDocument()->syntax(), tr("Nothing formats it on its host."));
+                nothingOnHost(*target);
             }
         });
         return true;
@@ -919,7 +919,7 @@ void Formatters::readNext(
             plan(document.textDocument()->syntax(), file, folder, m_hostFound.value(destination), ranges, files)
         };
         if (!planned) {
-            finish(&document, document.textDocument()->syntax(), tr("Nothing formats it on its host."));
+            nothingOnHost(document);
             return;
         }
         startRun(
@@ -1108,9 +1108,19 @@ void Formatters::finish(Document *document, const QString &name, const QString &
     if (error.isEmpty()) {
         emit formatted(document);
     } else {
-        emit formatFailed(document, tr("%1: %2").arg(name, error));
+        emit formatFailed(document, name.isEmpty() ? error : tr("%1: %2").arg(name, error));
     }
     readyToSave(document);
+}
+
+void Formatters::nothingOnHost(Document &document)
+{
+    // Saving formats only what something formats, as here: saved as it is, nothing said.
+    if (m_saving.contains(&document)) {
+        readyToSave(&document);
+        return;
+    }
+    finish(&document, document.textDocument()->syntax(), tr("Nothing formats it on its host."));
 }
 
 QString Formatters::hostOf(const QUrl &url)

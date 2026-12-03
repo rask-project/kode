@@ -169,6 +169,8 @@ private:
     void readOsRelease(const QString &destination, const QJsonObject &found);
     void hostToolsFound(const QString &destination, const QJsonObject &found, QByteArrayView osRelease);
     void finish(Document *document, const QString &name, const QString &error);
+    // Nothing formats `document` on its host: an error, unless it is being saved.
+    void nothingOnHost(Document &document);
     void remove(const Formatter *formatter);
 
     std::vector<std::unique_ptr<Formatter>> m_running;
