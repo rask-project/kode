@@ -246,6 +246,13 @@ void Splits::setActiveView(QObject *view)
 
 void Splits::treeChanged()
 {
+    for (SplitNode *node : postorder(m_root.get())) {
+        if (!node->leaf()) {
+            const qint32 first{node->first()->columns()};
+            const qint32 second{node->second()->columns()};
+            node->m_columns = node->m_orientation == Qt::Horizontal ? first + second : std::max(first, second);
+        }
+    }
     emit rootChanged();
     for (SplitNode *node : preorder(m_root.get())) {
         if (!node->leaf()) {

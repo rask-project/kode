@@ -21,6 +21,13 @@ Item {
     // At its right: the panel button's room.
     property real trailingInset: 0
     property NativeWindow nativeWindow: null
+    // Each view side by side at least 200 wide (a 1-pixel handle between), the whole at least 240.
+    readonly property real minimumWidth: Math.max(240, layout.columnsWidth(layout.splits.root))
+
+    function columnsWidth(node: SplitNode): real {
+        const columns = node ? node.columns : 1;
+        return columns * 201 - 1;
+    }
 
     signal documentChosen(EditorPane view, Document document)
     signal reviewRequested(Document document, var action)
@@ -177,7 +184,7 @@ Item {
                     atLeft: splitItem.atLeft
                     atRight: splitItem.atRight && splitView.orientation === Qt.Vertical
 
-                    SplitView.minimumWidth: 200
+                    SplitView.minimumWidth: layout.columnsWidth(node)
                     SplitView.minimumHeight: 120
                     SplitView.preferredWidth: splitView.width / 2
                     SplitView.preferredHeight: splitView.height / 2
@@ -190,7 +197,7 @@ Item {
                     atLeft: splitItem.atLeft && splitView.orientation === Qt.Vertical
                     atRight: splitItem.atRight
 
-                    SplitView.minimumWidth: 200
+                    SplitView.minimumWidth: layout.columnsWidth(node)
                     SplitView.minimumHeight: 120
                     SplitView.fillWidth: true
                     SplitView.fillHeight: true

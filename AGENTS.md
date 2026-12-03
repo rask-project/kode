@@ -67,7 +67,9 @@ Guidance for AI agents working in this repository.
   app-wide Settings and About windows (Settings made when shown, gone
   when closed: `settingsLoader`).
 - `EditorWindow.qml` — a window without a title (its splits at least 240
-  wide: the sidebar gives way first): the `Sidebar` with the
+  wide, 200 for each side by side — `SplitNode.columns`, `PaneLayout.minimumWidth`:
+  the sidebar gives way first, the right panel gets what is left; the
+  window's minimum width fits splits, panel and sidebar, none under another): the `Sidebar` with the
   window's `folder` (hidden without one; the sidebar button after the
   window buttons, ⌃⌘S; View > Sidebar Pages, ⌘1…⌘9, and Panel Pages,
   ⌥⌘1…⌥⌘9, as Xcode's navigators and inspectors: a page's shortcut shows
@@ -283,7 +285,7 @@ Guidance for AI agents working in this repository.
   shown first, by name for the menu; a split adds what it shows; `remove()`
   emits `removed()`, which its splits move off; `files()` for the session.
 - `src/Splits.{h,cpp}` — `Splits` (one per window) and `SplitNode`: the
-  binary split tree; leaves own their view (`deleteLater`: a view may go
+  binary split tree (each node's `columns`, views side by side); leaves own their view (`deleteLater`: a view may go
   from its own signal); split, remove a split (the last view stays),
   activate; `state()`/`restore()` save the tree with each view's file
   (post-order, no recursion); `viewProperties` given to every view made. Views are `Kode.EditorPane`, made from the

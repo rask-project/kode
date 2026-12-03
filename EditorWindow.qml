@@ -328,7 +328,8 @@ ApplicationWindow {
 
     width: 1024
     height: 768
-    minimumWidth: 400
+    // Room for the splits side by side, the right panel and the sidebar: none of them goes under another.
+    minimumWidth: Math.max(400, editorColumn.SplitView.minimumWidth + (root.sidebarVisible ? sidebar.SplitView.minimumWidth + 1 : 0))
     minimumHeight: 240
     // Feeds the Window menu and the window switcher; the title bar shows none.
     title: activeDocument ? activeDocument.fileName : (folder.toString() !== "" ? decodeURIComponent(folder.toString().split("/").pop()) : "Kode")
@@ -1659,9 +1660,11 @@ ApplicationWindow {
 
             // Beside the sidebar: the splits and the panel, the status bar under them (the sidebar goes to the bottom).
             Item {
+                id: editorColumn
+
                 SplitView.fillWidth: true
                 // The sidebar gives way before the editor (and the panel beside it) gets too narrow.
-                SplitView.minimumWidth: 240 + (root.rightShown ? 260 : 0)
+                SplitView.minimumWidth: paneLayout.minimumWidth + (root.rightShown ? 260 : 0)
 
                 // The splits and the panels, one at their right, one under them.
                 Item {
@@ -1670,7 +1673,7 @@ ApplicationWindow {
                     // 0 hidden … 1 shown: each panel slides in and out.
                     property real rightReveal: 0
                     property real bottomReveal: 0
-                    readonly property real rightExtent: Math.max(0, Math.min(root.panelWidth, width - 240))
+                    readonly property real rightExtent: Math.max(0, Math.min(root.panelWidth, width - paneLayout.minimumWidth))
                     readonly property real bottomExtent: Math.max(0, Math.min(root.panelHeight, height - 120))
 
                     anchors.top: parent.top
@@ -1679,6 +1682,8 @@ ApplicationWindow {
                     anchors.bottom: statusBar.top
 
                     PaneLayout {
+                        id: paneLayout
+
                         width: rightPanel.x
                         height: bottomPanel.y
                         splits: windowSplits
@@ -1748,7 +1753,7 @@ ApplicationWindow {
                         height: workArea.height
                         vertical: false
                         extent: workArea.rightExtent
-                        onResized: extent => root.panelWidth = Math.max(260, Math.min(extent, workArea.width - 240))
+                        onResized: extent => root.panelWidth = Math.max(260, Math.min(extent, workArea.width - paneLayout.minimumWidth))
                         onFinished: {
                             Preferences.panelWidth = Math.round(root.panelWidth);
                             root.panelWidth = Qt.binding(() => Preferences.panelWidth);

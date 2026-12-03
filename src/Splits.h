@@ -31,6 +31,8 @@ class SplitNode : public QObject
     Q_PROPERTY(kode::SplitNode *first READ first NOTIFY changed)
     Q_PROPERTY(kode::SplitNode *second READ second NOTIFY changed)
     Q_PROPERTY(QObject *view READ view CONSTANT)
+    // Views side by side across its widest row: what its minimum width counts.
+    Q_PROPERTY(qint32 columns READ columns NOTIFY changed)
 public:
     using ViewPointer = std::unique_ptr<QObject, DeleteLater>;
     using Pointer = std::unique_ptr<SplitNode>;
@@ -43,6 +45,7 @@ public:
     [[nodiscard]] SplitNode *first() const noexcept { return m_first.get(); }
     [[nodiscard]] SplitNode *second() const noexcept { return m_second.get(); }
     [[nodiscard]] QObject *view() const noexcept { return m_view.get(); }
+    [[nodiscard]] qint32 columns() const noexcept { return m_columns; }
 
 signals:
     void changed();
@@ -53,8 +56,8 @@ private:
     Pointer m_first;
     Pointer m_second;
     ViewPointer m_view;
-    // qint64 for the layout (-Wpadded).
-    qint64 m_orientation{Qt::Horizontal};
+    qint32 m_orientation{Qt::Horizontal};
+    qint32 m_columns{1};
 };
 
 // A window's editor splits, as in Qt Creator: a binary tree of views (made
