@@ -108,6 +108,13 @@ ApplicationWindow {
             linters.analyze(root.folder);
     }
 
+    // The sidebar's Search page, its field holding the editor's selection (one line).
+    function findInFolder() {
+        root.sidebarVisible = true;
+        const selected = root.editor?.selectedText() ?? "";
+        sidebar.focusSearch(selected.includes("\n") ? "" : selected);
+    }
+
     // A page's shortcut: shows it, or hides the sidebar (the panel) when it is the one shown.
     function toggleSidebarPage(index: int) {
         if (root.sidebarVisible && sidebar.page === index) {
@@ -131,7 +138,7 @@ ApplicationWindow {
     function showPage(key: string) {
         const index = sidebar.pluginPages.findIndex(page => page.key === key);
         if (index >= 0) {
-            sidebar.page = index + 1;
+            sidebar.page = index + sidebar.builtInPages;
             root.sidebarVisible = true;
             return;
         }
@@ -389,6 +396,15 @@ ApplicationWindow {
 
     WindowDocuments {
         id: windowDocuments
+    }
+
+    // Find in Folder and references: the sidebar's Search page shows them.
+    ProjectSearch {
+        id: windowSearch
+
+        folder: root.folder
+        documents: OpenDocuments
+        markColor: Qt.alpha(SystemColors.findHighlight, 0.55)
     }
 
     Connections {
@@ -1079,6 +1095,15 @@ ApplicationWindow {
                 }
                 MenuItem {
                     action: Action {
+                        text: qsTr("Find in Folder…")
+                        enabled: root.folder.toString() !== ""
+                        // ⇧⌘F, as Xcode's Find in Workspace.
+                        shortcut: "Ctrl+Shift+F"
+                        onTriggered: root.findInFolder()
+                    }
+                }
+                MenuItem {
+                    action: Action {
                         text: qsTr("Find Next")
                         enabled: (root.editor?.searchMatchCount ?? 0) > 0
                         shortcut: StandardKey.FindNext
@@ -1161,7 +1186,7 @@ ApplicationWindow {
                 title: qsTr("Sidebar Pages")
 
                 Instantiator {
-                    model: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
+                    model: [qsTr("Files"), qsTr("Search")].concat(sidebar.pluginPages.map(page => page.title))
 
                     delegate: PageMenuItem {
                         required property string modelData
@@ -1643,7 +1668,13 @@ ApplicationWindow {
                 copyAction: copyAction
                 pasteAction: pasteAction
                 collapseAllAction: collapseAllAction
+                search: windowSearch
                 onFileChosen: file => root.app.openFiles([file], root)
+                onPlaceChosen: (file, line, column) => root.activeView.goToLocation({
+                        file: file,
+                        line: line,
+                        column: column
+                    })
                 onOpenFolderRequested: folderDialog.open()
                 onFolderChosen: folder => root.app.openFolder(folder, root)
                 // Its documents close first (unsaved ones asked about); Cancel keeps it all.

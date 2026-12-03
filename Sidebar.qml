@@ -26,8 +26,11 @@ import Kode
 Item {
     id: sidebar
 
-    // 0: the folder's tree; then the plugins' pages.
+    // 0: the folder's tree, 1: Search; then the plugins' pages.
     property int page: 0
+    readonly property int builtInPages: 2
+    // The window's Find in Files and references (the Search page's).
+    property ProjectSearch search
     // Those the folder shows (git's only in a repository).
     readonly property var pluginPages: folderPlaces.shown
 
@@ -70,6 +73,8 @@ Item {
     property int iconVersion: 0
 
     signal fileChosen(url file)
+    // A search result or reference (0-based line and column).
+    signal placeChosen(url file, int line, int column)
     // The magnifying glass: find a file of the folder (⌘K).
     signal findFileRequested
     signal openFolderRequested
@@ -154,6 +159,12 @@ Item {
     // For the editor's menu too: any file, in the folder or not.
     function copyPath(url: url) {
         fileTree.copyPath(url);
+    }
+
+    // The Search page, its field focused with `text` (the editor's selection).
+    function focusSearch(text: string) {
+        sidebar.page = 1;
+        (searchPage.item as SearchPage)?.focusFind(text);
     }
 
     function revealInFinder(url: url) {
@@ -454,16 +465,16 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         height: visible ? 38 : 0
-        visible: sidebar.folder.toString() !== "" && sidebar.pluginPages.length > 0
+        visible: sidebar.folder.toString() !== ""
 
         SegmentedControl {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, parent.width - 16)
             font.pixelSize: 12
-            segments: [qsTr("Files")].concat(sidebar.pluginPages.map(page => page.title))
-            icons: ["folder"].concat(sidebar.pluginPages.map(page => page.icon))
+            segments: [qsTr("Files"), qsTr("Search")].concat(sidebar.pluginPages.map(page => page.title))
+            icons: ["folder", "magnifyingglass"].concat(sidebar.pluginPages.map(page => page.icon))
             // A plugin's count on its page (git's changed files).
-            badges: Plugins.badgeRevision, [""].concat(sidebar.pluginPages.map(page => Plugins.badge(page.key, sidebar.folder)))
+            badges: Plugins.badgeRevision, ["", ""].concat(sidebar.pluginPages.map(page => Plugins.badge(page.key, sidebar.folder)))
             currentIndex: sidebar.page
             onActivated: index => sidebar.page = index
         }
@@ -478,12 +489,14 @@ Item {
         folder: sidebar.folder
         places: Plugins.sidebarPages
         onShownChanged: {
+            if (sidebar.page < sidebar.builtInPages)
+                return;
             const index = shown.findIndex(page => page.key === shownKey);
-            sidebar.page = index < 0 ? 0 : index + 1;
+            sidebar.page = index < 0 ? 0 : index + sidebar.builtInPages;
         }
     }
     Binding {
-        folderPlaces.shownKey: sidebar.page > 0 ? (sidebar.pluginPages[sidebar.page - 1]?.key ?? "") : ""
+        folderPlaces.shownKey: sidebar.page >= sidebar.builtInPages ? (sidebar.pluginPages[sidebar.page - sidebar.builtInPages]?.key ?? "") : ""
         delayed: true
     }
 
@@ -496,8 +509,28 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true
-        active: pageRow.visible && sidebar.page > 0
-        sourceComponent: pageRow.visible && sidebar.page > 0 ? Plugins.placeComponent(sidebar.pluginPages[sidebar.page - 1]?.key ?? "") : null
+        active: pageRow.visible && sidebar.page >= sidebar.builtInPages
+        sourceComponent: active ? Plugins.placeComponent(sidebar.pluginPages[sidebar.page - sidebar.builtInPages]?.key ?? "") : null
+    }
+
+    // The Search page: made while shown (the results stay in `search`).
+    Loader {
+        id: searchPage
+
+        anchors.top: pageRow.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        active: pageRow.visible && sidebar.page === 1 && sidebar.search !== null
+
+        sourceComponent: SearchPage {
+            search: sidebar.search
+            fontSize: sidebar.fontSize
+            iconSize: sidebar.iconSize
+            rowHeight: sidebar.rowHeight
+            indentation: sidebar.indentation
+            onPlaceChosen: (file, line, column) => sidebar.placeChosen(file, line, column)
+        }
     }
     Binding {
         target: pluginPage.item
@@ -510,7 +543,7 @@ Item {
     Item {
         id: header
 
-        visible: sidebar.folder.toString() !== "" && !pluginPage.active
+        visible: sidebar.folder.toString() !== "" && sidebar.page === 0
         anchors.top: pageRow.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -594,7 +627,7 @@ Item {
     TreeView {
         id: tree
 
-        visible: sidebar.folder.toString() !== "" && !pluginPage.active
+        visible: sidebar.folder.toString() !== "" && sidebar.page === 0
         anchors.top: header.bottom
         anchors.left: parent.left
         anchors.right: parent.right

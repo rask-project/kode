@@ -166,6 +166,21 @@ QVariantList OpenDocuments::sortedDocuments() const
     return toList(documents);
 }
 
+QHash<QString, QString> OpenDocuments::textsUnder(const QString &folder) const
+{
+    const QString prefix{QDir::cleanPath(folder) + u'/'};
+    QHash<QString, QString> texts;
+    for (const Pointer &document : m_documents) {
+        const QUrl file{document->fileUrl()};
+        const QString path{file.isLocalFile() ? QDir::cleanPath(file.toLocalFile()) : QString{}};
+        if (!path.startsWith(prefix) || document->loading()) {
+            continue;
+        }
+        texts.insert(path, document->textDocument()->text());
+    }
+    return texts;
+}
+
 Document *OpenDocuments::find(const QUrl &file) const
 {
     const auto found{std::ranges::find_if(m_documents, [&file](const Pointer &document) {

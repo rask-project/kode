@@ -96,6 +96,8 @@ public:
     [[nodiscard]] lsp::LanguageServers *languageServers() noexcept { return &m_languageServers; }
     [[nodiscard]] format::Formatters *formatters() noexcept { return &m_formatters; }
     [[nodiscard]] lint::Linters *linters() noexcept { return &m_linters; }
+    // The texts of the documents open on files under `folder`, by path (those still loading aside).
+    [[nodiscard]] QHash<QString, QString> textsUnder(const QString &folder) const;
     // Where the symbol at `position` of `document` is defined: the language
     // server answers with locationsFound(ticket); 0: none to ask.
     Q_INVOKABLE qint32 findDefinition(kode::Document *document, qint64 position);

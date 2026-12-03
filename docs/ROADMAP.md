@@ -542,6 +542,9 @@ folder (the project's own types found), its tokens refined by their text.
   hand replacing it), the linters' findings (clang-tidy by `.clang-tidy`)
   fixed many at once, here and on a host; the plan is
   `docs/FORMAT-AND-LINT.md`.
+- **Searching the project**: Find in Folder with Replace All, Find
+  References (the language server's, and C++ used from QML); the plan is
+  `docs/SEARCH.md`.
 - Compare mode (diff), Quick Look and Spotlight integration,
   AppleScript/Shortcuts support.
 

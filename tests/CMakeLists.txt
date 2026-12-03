@@ -244,6 +244,40 @@ set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_splits PROP
 add_test(NAME tst_splits COMMAND tst_splits)
 set_tests_properties(tst_splits PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+qt_add_executable(tst_projectsearch
+    tst_projectsearch.h
+    tst_projectsearch.cpp
+    ../src/ProjectSearch.h
+    ../src/ProjectSearch.cpp
+    ../src/FileSearch.h
+    ../src/FileSearch.cpp
+    ../src/FileTree.h
+    ../src/FileTree.cpp
+    ../src/FileOperations.h
+    ../src/FileOperations.cpp
+    ../src/FileKinds.h
+    ../src/FileKinds.cpp
+    ../src/OpenDocuments.h
+    ../src/OpenDocuments.cpp
+    ../src/FileTypes.h
+    ../src/FileTypes.mm
+    ../src/Document.h
+    ../src/Document.cpp
+    ../src/Comparison.cpp
+    ../src/TextCodec.h
+    ../src/TextCodec.cpp
+    ${editor_sources}
+    ${format_sources}
+    ${lsp_sources}
+    ${remote_sources}
+)
+target_include_directories(tst_projectsearch PRIVATE ../src ../src/editor ../src/format ../src/lint ../src/lsp)
+target_link_libraries(tst_projectsearch PRIVATE Qt6::Network Qt6::Quick Qt6::Test KF6::SyntaxHighlighting "-framework CoreFoundation" "-framework Foundation" "-framework UniformTypeIdentifiers")
+target_compile_definitions(tst_projectsearch PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
+set_source_files_properties(../src/FileTypes.mm TARGET_DIRECTORY tst_projectsearch PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+add_test(NAME tst_projectsearch COMMAND tst_projectsearch)
+set_tests_properties(tst_projectsearch PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 qt_add_executable(tst_folding
     tst_folding.h
     tst_folding.cpp

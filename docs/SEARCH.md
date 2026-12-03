@@ -1,0 +1,73 @@
+# Searching the project
+
+Finding text across a folder (and replacing it), and finding where a symbol
+is used, as Qt Creator's Advanced Find and "Find References to Symbol Under
+Cursor", Xcode's Find navigator and VS Code's Search view do. One place
+shows both: the sidebar's Search page.
+
+## What editors do
+
+- **Qt Creator** — Advanced Find (⇧⌘F): a scope (project, folder, open
+  documents), case, whole words, regular expression, file patterns;
+  results in the Search Results pane, by file, each match's line; Replace
+  with a preview, matches unchecked to skip them. Find References (⇧⌘U):
+  the C++ model's or clangd's references in the same pane; for a C++ symbol
+  exposed to QML (a `Q_PROPERTY`, a `Q_INVOKABLE`), its uses in QML too.
+- **Xcode** — the Find navigator (⇧⌘F): text, references or regular
+  expression; replace; results by file; Find Selected Symbol in Workspace.
+- **VS Code** — the Search view: include/exclude globs, results by file,
+  a match dismissed with ×; references in the peek view or the References
+  view.
+
+## Stages
+
+### S1 — Find in Folder, Replace All ✅
+
+The sidebar's Search page (the second built-in page, after Files: ⌘2; the
+plugins' pages after it), Edit > Find > Find in Folder… (⇧⌘F, the
+editor's selection taken). `ProjectSearch` (C++, one per window: the
+results outlive the page, made while shown):
+
+- The folder's files listed as Find File lists them (`.git`, build
+  folders, `node_modules` aside), binary files (a NUL in the first 8000
+  bytes) and those over 8 MB aside; an open document's text as it is,
+  unsaved edits included (`OpenDocuments::textsUnder()`).
+- Line by line on a worker, results reaching the page every 100 ms, by
+  file; at most 20 000 matches.
+- Case, whole words, regular expression; files to include and to exclude
+  (comma-separated patterns, on the name or the path).
+- A match's line shown around it, the match marked; a click goes there in
+  the active split; × leaves a match or a file out.
+- Replace All, confirmed: an open document's replacements in one undo
+  step (left unsaved), the other files written as they were read
+  (encoding, line ends, byte order mark), only while their text is the one
+  searched (else listed as left alone); `$0`…`$9` with a regular
+  expression.
+
+### S2 — Find References
+
+Navigate > Find References to Symbol Under Cursor (⌃⇧U: ⇧⌘U is Unselect
+Block) and the editor's right-click menu: the document's language server's
+`textDocument/references` (the declaration included), shown on the Search
+page under "References to name", each with its line (`showLocations()`).
+
+### S3 — C++ used from QML
+
+clangd knows no QML and qmlls knows C++ only as types. For a C++ symbol
+exposed to QML, the references add its uses in the folder's QML files,
+found by name:
+
+- a `Q_PROPERTY`'s name (also from its READ, WRITE or NOTIFY member):
+  `name`, and `onNameChanged`;
+- a signal's: `name()`, and its handler `onName`;
+- a `Q_INVOKABLE` method's or a slot's: `name(`;
+- a class's QML name (`QML_ELEMENT`, `QML_NAMED_ELEMENT(Name)`).
+
+From QML, a name qmlls cannot follow is looked for in the C++ headers'
+`Q_PROPERTY`, `Q_INVOKABLE`, signal and slot declarations.
+
+### S4 — On a host
+
+An ssh:// folder searched by its host's agent (a `search/text` method:
+the same files, matches streamed on a channel), replaced through
+`fs/write` with the version read.

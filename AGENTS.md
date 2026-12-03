@@ -237,6 +237,24 @@ Guidance for AI agents working in this repository.
   field as Spotlight's (a magnifying glass, no frame) and `FileSearch`'s list: each file's name with the letters found
   marked, its path ("~"); ↑ ↓ choose, Return opens in the window's active
   split, Escape closes.
+- `SearchPage.qml` — the sidebar's Search page (`Sidebar.page` 1, after
+  Files; the plugins' pages from `builtInPages`), as Xcode's Find
+  navigator (`docs/SEARCH.md`): find and replace in the window's folder
+  (Edit > Find > Find in Folder…, ⇧⌘F, `EditorWindow.findInFolder()`),
+  case, whole words, regular expression, files to include and exclude; the
+  results by file (a `TreeView` over the window's `ProjectSearch`, made
+  while shown); a click goes to a match (`Sidebar.placeChosen`), × leaves
+  one out; Replace All confirmed, files left alone listed.
+- `src/ProjectSearch.{h,cpp}` — `ProjectSearch` (one per window, in
+  `EditorWindow`): the folder's files as `FileSearch::listFiles()` lists
+  them, binary and over 8 MB aside, open documents' texts as they are
+  (`OpenDocuments::textsUnder()`), searched line by line on a worker
+  (`QPromise`, results every 100 ms, at most 20 000); a tree model (files,
+  then their matches: the line around it, the match marked). `replaceAll()`:
+  an open document's in one undo step, else written as read
+  (`lint::sourceText()`/`sourceBytes()`), only while its text is the one
+  searched (`qHash`). `showLocations()`: a list of places (references) with
+  their lines, under a title, not replaceable.
 - `src/FileSearch.{h,cpp}` — `FileSearch`: a folder's files (listed on a
   worker thread while `active`, `QPromise`; .git, build, cmake-build-*,
   node_modules and links to folders left out, hidden ones with
@@ -893,7 +911,7 @@ Guidance for AI agents working in this repository.
 - `tests/` — QtTest (`tst_document`, `tst_textbuffer` with randomized edits
   against a `QString`, `tst_editorview`, `tst_syntaxhighlighter` with
   randomized edits against highlighting from scratch, `tst_matching`, `tst_textsearch`, `tst_indentation`, `tst_commenting`, `tst_wrapindex`, `tst_folding`,
-  `tst_preferences`, `tst_filetree`, `tst_lint` (each linter's output read, Analyze Project with stand-in
+  `tst_preferences`, `tst_filetree`, `tst_projectsearch` (Find in Folder: options, files left out, open documents' text, Replace All on disk and in open documents, a file changed since left alone), `tst_lint` (each linter's output read, Analyze Project with stand-in
   linters and the real ones installed), `tst_format` (`TextDiff` randomized,
   `Formatters` with stand-in formatters, the project's configuration
   choosing, clang-format's style and range when installed), `tst_lsp` (framing, diagnostics
@@ -934,7 +952,7 @@ Guidance for AI agents working in this repository.
   then the Sparkle appcast on the `appcast` branch, signed with the
   `SPARKLE_ED_PRIVATE_KEY` secret: `tools/update-appcast.py`)
   and `pages.yml` (the site).
-- `docs/` — `ROADMAP.md`, `FORMAT-AND-LINT.md` (formatting and linting:
+- `docs/` — `ROADMAP.md`, `SEARCH.md` (Find in Folder and Find References: the stages), `FORMAT-AND-LINT.md` (formatting and linting:
   the plan, its stages marked as done), `PLUGINS.md` (plugins: the SDK,
   what they access and contribute, packaging, the stages), `GIT.md` (the
   Git plugin: what editors do, blame first, the stages), `RELEASE.md` (releasing; the bundle; Developer
