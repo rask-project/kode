@@ -640,7 +640,9 @@ message, branch and age; a click shows its patch (`Workspace.openText()`,
 named by its commit); Apply, Pop, Drop (asked); + Stash… (a message; New
 files included or not). ✅ The links on each block's first line
 (Accept Current / Incoming / Both Changes, as VS Code's: SDK 1.6's
-`DocumentRef.setActions()`). ✅ Stash… and Pop Latest Stash in the Commit Options menu (⋯). ⬜ The merge editor, Output; on a
+`DocumentRef.setActions()`). ✅ Stash… and Pop Latest Stash in the Commit Options menu (⋯). ✅ Git Output (`OutputLog`, a QML singleton the `Git` runner
+fills; `OutputPage`, a bottom panel page; Show Git Output in the Commit
+Options menu). ⬜ The merge editor; on a
 host.
 
 ---
