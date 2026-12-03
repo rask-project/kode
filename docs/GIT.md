@@ -556,7 +556,15 @@ set, and pulled, here and on a host.
 Branch without an upstream: `push --set-upstream` to the first remote) in
 the page's options menu; what runs, with a spinner, else "2 to pull, 1 to
 push" with ↓ and ↑; failures in an alert with git's message; checked by
-hand here. ⬜ The Branches section, New Branch, switching, Sync.
+hand here. The Branches section (`Branches`, `git for-each-ref`: the
+local ones, the current first and checked, ↑ ↓ against the upstream,
+"worktree" for one checked out elsewhere, "gone"; then Remote Branches,
+shown by their title): a click switches (a remote's tracked by a new
+local branch), the title's + New Branch… (checked out), the right-click
+menu Switch, New Branch From…, Rename…, Delete… (`-d`; not merged:
+asked, `-D`); checked by hand here. ⬜ Sync, Merge into Current, Rebase
+Current onto, Set Upstream…, Compare with Current, the status bar's menu,
+stashing around a switch with changes (G7), on a host.
 
 ### G6 — History
 
