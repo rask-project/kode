@@ -599,6 +599,17 @@ The Git page's History section, commit details, a file at a revision, Line Histo
 commits' actions.
 **Done when:** a file's history is browsed and an old version compared with
 the current one.
+**Status:** ✅ `Workspace.openText()` (SDK 1.6). The History section
+(`History`; `git log` read by `commitsOf()`, tested): the repository's
+commits or the file in view's (`--follow`; the last one while Kode's own
+document is in view), 50 at a time, filtered by message or "@author"
+(git ANDs `--grep` with `--author`); a commit opened in place (`show -s
+--format=%B`, `diff-tree --name-status` against its first parent), a
+file's diff in a split; Copy Hash, Open File at This Revision, Compare
+with Current, Create Branch Here…, Checkout (detached, asked),
+Cherry-Pick, Revert Commit; checked by hand. ⬜ Line History (`log -L`:
+`History.showLines()` is there; Kode has to give a plugin the active
+view's selection and show its sidebar page), from blame's tip too.
 
 ### G7 — Conflicts, stash, output
 
