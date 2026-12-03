@@ -526,10 +526,12 @@ New Worktree… (a sheet: a new branch from HEAD, a branch or a commit
 typed, or an existing one — a local branch checked out nowhere, a remote's
 tracked by a new local one —; the folder, `<repository>-worktrees/<branch>`
 until typed; opened in a new window or not), Prune
-Missing, Repair; checked by hand here and on a host (created, opened,
-removed). ⬜ Update from
-base, Merge into base, Sync All, Switch Branch, Move, the status item's
-worktree name and menu, Compare with This Worktree.
+Missing, Repair. The status item: the worktree's name before the branch
+when it is not the main one (`git rev-parse --git-dir --git-common-dir`),
+its menu's Worktrees ▸ (each one, to open; New Worktree…). Checked by hand
+here and on a host (created, opened, removed). ⬜ Update from
+base, Merge into base, Sync All, Switch Branch, Move, Compare with This
+Worktree.
 
 ### G4 — Committing
 
