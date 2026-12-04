@@ -80,6 +80,12 @@ Item {
         function onReplaced(count: int, files: int) {
             page.replacedText = page.counted(count, qsTr("%1 match replaced"), qsTr("%1 matches replaced")) + " " + page.counted(files, qsTr("in %1 file"), qsTr("in %1 files"));
         }
+
+        // A host's file, written after Replace All answered.
+        function onNotReplaced(files: list<string>) {
+            failedAlert.informativeText = files.join("\n");
+            failedAlert.open();
+        }
     }
 
     Alert {

@@ -74,8 +74,16 @@ the other QML uses, confirmed the same way.
 A handler qmlls does not resolve (`onNameChanged` in a `Connections`) is
 not listed.
 
-### S4 — On a host
+### S4 — On a host ✅
 
-An ssh:// folder searched by its host's agent (a `search/text` method:
-the same files, matches streamed on a channel), replaced through
-`fs/write` with the version read.
+An ssh:// folder: its files listed by the host's agent (`search/files`,
+the folders left out as here), stat-ed 256 at a time (over 8 MB aside),
+read through it eight at a time (`fs/read`; binary ones aside, open
+documents' texts as they are) and searched in Kode with the same
+expression, results arriving file by file. Replace All: an open document
+in one undo step; a closed file read again, replaced only while its text
+is the one searched, written over the version read (`fs/write`); one
+that changed meanwhile or could not be written is told after
+(`notReplaced`). Checked on a host. Later, if reading every file proves
+slow on large projects: a `search/text` method in the agent, matches
+streamed on a channel.

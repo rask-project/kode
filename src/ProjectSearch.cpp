@@ -2,12 +2,18 @@
 
 #include "Document.h"
 #include "FileSearch.h"
+#include "FileTree.h"
 #include "OpenDocuments.h"
 #include "QmlLinks.h"
 #include "TextCodec.h"
 #include "editor/TextDocument.h"
 #include "lint/LintOutput.h"
 #include "lsp/LanguageServers.h"
+#include "remote/Connection.h"
+#include "remote/Files.h"
+#include "remote/Host.h"
+#include "remote/Hosts.h"
+#include "remote/Ssh.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -44,6 +50,9 @@ constexpr qint64 batchMs{100};
 constexpr quintptr fileId{0};
 // QML uses asked of qmlls at most.
 constexpr qsizetype mostConfirmed{2000};
+// A host search's steps under way.
+constexpr quint32 hostListing{1U << 0U};
+constexpr quint32 hostStating{1U << 1U};
 
 struct Query {
     QHash<QString, QString> texts;
@@ -202,6 +211,40 @@ QList<qsizetype> lineStarts(const QString &text)
 
 // What `replacement` turns the match at `start` of `line` into: $0…$9 are its captures.
 QString
+replacementFor(const QString &line, qsizetype start, const QRegularExpression &expression, const QString &replacement);
+
+// `matches` of `text` replaced: one change each.
+QList<TextDocument::Change> changesFor(
+    const QString &text,
+    const QList<ProjectSearch::Match> &matches,
+    const QRegularExpression &expression,
+    const QString &replacement
+)
+{
+    const QList<qsizetype> starts{lineStarts(text)};
+    QList<TextDocument::Change> changes;
+    changes.reserve(matches.size());
+    for (const ProjectSearch::Match &match : matches) {
+        const qsizetype start{starts.at(match.line)};
+        const qsizetype end{match.line + 1 < starts.size() ? starts.at(match.line + 1) - 1 : text.size()};
+        const QString line{text.sliced(start, end - start)};
+        changes.append({
+            .range = {.position = start + match.column, .count = match.length},
+            .text = replacementFor(line, match.column, expression, replacement),
+        });
+    }
+    return changes;
+}
+
+QString applied(QString text, const QList<TextDocument::Change> &changes)
+{
+    for (const TextDocument::Change &change : std::views::reverse(changes)) {
+        text.replace(change.range.position, change.range.count, change.text);
+    }
+    return text;
+}
+
+QString
 replacementFor(const QString &line, qsizetype start, const QRegularExpression &expression, const QString &replacement)
 {
     if (!replacement.contains(u'$')) {
@@ -224,6 +267,16 @@ replacementFor(const QString &line, qsizetype start, const QRegularExpression &e
 }
 
 } // namespace
+
+struct ProjectSearch::HostSearch {
+    QRegularExpression expression;
+    QPointer<remote::Connection> connection;
+    QStringList toStat;
+    QStringList toRead;
+    qsizetype room{ProjectSearch::mostMatches};
+    qint32 reading{0};
+    quint32 flags{hostListing};
+};
 
 ProjectSearch::ProjectSearch(QObject *parent) : QAbstractItemModel(parent)
 {
@@ -290,7 +343,7 @@ QVariant ProjectSearch::data(const QModelIndex &index, qint32 role) const
     case PathRole:
         return relativeFolder(file.path);
     case FileUrlRole:
-        return QUrl::fromLocalFile(file.path);
+        return urlOf(file.path);
     case LineRole:
         return match != nullptr ? match->line : qsizetype{-1};
     case ColumnRole:
@@ -298,7 +351,7 @@ QVariant ProjectSearch::data(const QModelIndex &index, qint32 role) const
     case CountRole:
         return static_cast<qint32>(file.matches.size());
     case IconSourceRole:
-        return u"image://fileicon/"_s + file.path;
+        return FileTree::iconSource(file.path, false);
 
     default:
         return {};
@@ -435,6 +488,10 @@ void ProjectSearch::start(
     const QStringList &excludes
 )
 {
+    if (onHost()) {
+        startOnHost(expression, includes, excludes);
+        return;
+    }
     if (!m_folder.isLocalFile()) {
         setSearching(false);
         return;
@@ -456,6 +513,8 @@ void ProjectSearch::start(
 
 void ProjectSearch::cancel()
 {
+    ++m_hostRun;
+    m_host.reset();
     m_flags &= ~Steps;
     m_askTicket = 0;
     m_candidates.clear();
@@ -637,9 +696,11 @@ bool ProjectSearch::replaceIn(
     const QString &replacement
 )
 {
-    const QUrl url{QUrl::fromLocalFile(result.path)};
-    Document *const document{m_documents != nullptr ? m_documents->find(url) : nullptr};
+    Document *const document{m_documents != nullptr ? m_documents->find(urlOf(result.path)) : nullptr};
     const bool open{document != nullptr && !document->loading()};
+    if (!open && onHost()) {
+        return replaceOnHost(result, expression, replacement);
+    }
     lint::SourceText source;
     if (open) {
         source.text = document->textDocument()->text();
@@ -653,28 +714,13 @@ bool ProjectSearch::replaceIn(
     if (qHash(source.text.toUtf8()) != result.hash) {
         return false;
     }
-    const QList<qsizetype> starts{lineStarts(source.text)};
-    QList<TextDocument::Change> changes;
-    changes.reserve(result.matches.size());
-    for (const Match &match : result.matches) {
-        const qsizetype start{starts.at(match.line)};
-        const qsizetype end{match.line + 1 < starts.size() ? starts.at(match.line + 1) - 1 : source.text.size()};
-        const QString line{source.text.sliced(start, end - start)};
-        changes.append({
-            .range = {.position = start + match.column, .count = match.length},
-            .text = replacementFor(line, match.column, expression, replacement),
-        });
-    }
+    const QList<TextDocument::Change> changes{changesFor(source.text, result.matches, expression, replacement)};
     if (open) {
         TextDocument *const text{document->textDocument()};
         text->replaceEach(changes, text->place().caret);
         return true;
     }
-    QString text{source.text};
-    for (const TextDocument::Change &change : std::views::reverse(changes)) {
-        text.replace(change.range.position, change.range.count, change.text);
-    }
-    const std::optional<QByteArray> bytes{lint::sourceBytes(text, source)};
+    const std::optional<QByteArray> bytes{lint::sourceBytes(applied(source.text, changes), source)};
     QSaveFile saved{result.path};
     return bytes && saved.open(QIODevice::WriteOnly) && saved.write(*bytes) == bytes->size() && saved.commit();
 }
@@ -688,7 +734,7 @@ void ProjectSearch::awaitLocations(const QString &title)
 
 bool ProjectSearch::generated(const QString &path) const
 {
-    const QString folder{QDir::cleanPath(m_folder.toLocalFile())};
+    const QString folder{folderPath()};
     if (folder.isEmpty() || !path.startsWith(folder + u'/')) {
         return false;
     }
@@ -902,13 +948,13 @@ void ProjectSearch::confirmed(const QList<QVariantList> &answers)
 
 QString ProjectSearch::relativeFolder(const QString &path) const
 {
-    const QString folder{QDir::cleanPath(m_folder.toLocalFile())};
+    const QString folder{folderPath()};
     const QString parent{QFileInfo{path}.path()};
     if (!folder.isEmpty() && (parent == folder || parent.startsWith(folder + u'/'))) {
         return parent.mid(folder.size() + 1);
     }
     const QString home{QDir::homePath()};
-    return parent.startsWith(home) ? u"~"_s + parent.mid(home.size()) : parent;
+    return !onHost() && parent.startsWith(home) ? u"~"_s + parent.mid(home.size()) : parent;
 }
 
 QString ProjectSearch::marked(const Match &match) const
@@ -919,6 +965,255 @@ QString ProjectSearch::marked(const Match &match) const
     return text.first(start).toHtmlEscaped() +
            u"<span style=\"background-color:%1\">"_s.arg(m_markColor.name(QColor::HexArgb)) +
            text.sliced(start, end - start).toHtmlEscaped() + u"</span>"_s + text.sliced(end).toHtmlEscaped();
+}
+
+// --- On a host ---------------------------------------------------------------
+
+namespace
+{
+
+// Paths stat-ed in one request; files read at once.
+constexpr qsizetype statBatch{256};
+constexpr qint32 mostReading{8};
+
+remote::Connection *connectionOf(const QUrl &folder)
+{
+    const remote::Host *const host{remote::Hosts::shared().host(remote::ssh::destinationOf(folder))};
+    return host != nullptr ? host->connection() : nullptr;
+}
+
+bool isFile(const remote::files::Entry &entry)
+{
+    return entry.type == "file"_L1 || (entry.type == "link"_L1 && entry.targetType == "file"_L1);
+}
+
+} // namespace
+
+bool ProjectSearch::onHost() const
+{
+    return m_folder.scheme() == "ssh"_L1;
+}
+
+QString ProjectSearch::folderPath() const
+{
+    return QDir::cleanPath(onHost() ? m_folder.path() : m_folder.toLocalFile());
+}
+
+QUrl ProjectSearch::urlOf(const QString &path) const
+{
+    return onHost() ? remote::ssh::fileUrl(remote::ssh::destinationOf(m_folder), path) : QUrl::fromLocalFile(path);
+}
+
+void ProjectSearch::startOnHost(
+    const QRegularExpression &expression,
+    const QStringList &includes,
+    const QStringList &excludes
+)
+{
+    remote::Connection *const connection{connectionOf(m_folder)};
+    if (connection == nullptr) {
+        setSearching(false);
+        return;
+    }
+    m_host = std::make_unique<HostSearch>();
+    m_host->expression = expression;
+    m_host->connection = connection;
+    const quint64 run{++m_hostRun};
+    setSearching(true);
+    const QPointer<ProjectSearch> self{this};
+    const QPointer<remote::Connection> link{connection};
+    connection->request(
+        u"search/files"_s,
+        {{u"path"_s, folderPath()}, {u"showHidden"_s, false}},
+        [self, link, run, includes, excludes](const remote::Connection::Result &result) {
+            const auto channel{result ? static_cast<quint32>(result->toObject().value(u"channel"_s).toInteger()) : 0U};
+            if (self == nullptr) {
+                return;
+            }
+            if (link == nullptr || channel == 0U) {
+                self->hostListed(run, {}, includes, excludes);
+                return;
+            }
+            // Taken now: the paths follow the answer at once.
+            link->receive(
+                channel,
+                [self, run, includes, excludes, bytes = QByteArray{}](
+                    QByteArrayView piece,
+                    remote::ChannelEnd end
+                ) mutable {
+                    if (end == remote::ChannelEnd::More) {
+                        bytes.append(piece);
+                        return;
+                    }
+                    if (self != nullptr) {
+                        self->hostListed(
+                            run,
+                            QString::fromUtf8(bytes).split(u'\n', Qt::SkipEmptyParts),
+                            includes,
+                            excludes
+                        );
+                    }
+                }
+            );
+        }
+    );
+}
+
+void ProjectSearch::hostListed(
+    quint64 run,
+    const QStringList &relatives,
+    const QStringList &includes,
+    const QStringList &excludes
+)
+{
+    if (m_host == nullptr || run != m_hostRun) {
+        return;
+    }
+    const QString root{folderPath()};
+    for (const QString &relative : relatives) {
+        if (m_host->toStat.size() == mostFiles) {
+            break;
+        }
+        if ((includes.isEmpty() || matchesAny(includes, relative)) && !matchesAny(excludes, relative)) {
+            m_host->toStat.append(root + u'/' + relative);
+        }
+    }
+    m_host->flags &= ~hostListing;
+    statOnHost(run);
+}
+
+void ProjectSearch::statOnHost(quint64 run)
+{
+    if (m_host == nullptr || run != m_hostRun) {
+        return;
+    }
+    HostSearch &host{*m_host};
+    if ((host.flags & hostStating) != 0U || host.toStat.isEmpty() || host.room == 0 || host.connection == nullptr) {
+        hostStepDone(run);
+        return;
+    }
+    const QStringList batch{host.toStat.first(std::min(statBatch, host.toStat.size()))};
+    host.toStat.remove(0, batch.size());
+    host.flags |= hostStating;
+    const QPointer<ProjectSearch> self{this};
+    remote::files::stat(*host.connection, batch, [self, run, batch](const auto &entries) {
+        if (self == nullptr || self->m_host == nullptr || run != self->m_hostRun) {
+            return;
+        }
+        HostSearch &found{*self->m_host};
+        found.flags &= ~hostStating;
+        const QList<remote::files::Entry> each{entries.value_or(QList<remote::files::Entry>{})};
+        for (qsizetype at{0}; at < each.size() && at < batch.size(); ++at) {
+            // Larger files are logs and data, as here.
+            if (isFile(each.at(at)) && each.at(at).version.size <= largestFile) {
+                found.toRead.append(batch.at(at));
+            }
+        }
+        self->readOnHost(run);
+        self->statOnHost(run);
+    });
+}
+
+void ProjectSearch::readOnHost(quint64 run)
+{
+    if (m_host == nullptr || run != m_hostRun) {
+        return;
+    }
+    HostSearch &host{*m_host};
+    while (host.reading < mostReading && !host.toRead.isEmpty() && host.room > 0 && host.connection != nullptr) {
+        const QString path{host.toRead.takeFirst()};
+        // An open document's text as it is, unsaved edits included.
+        Document *const document{m_documents != nullptr ? m_documents->find(urlOf(path)) : nullptr};
+        if (document != nullptr && !document->loading()) {
+            searchHostText(path, document->textDocument()->text());
+            continue;
+        }
+        ++host.reading;
+        const QPointer<ProjectSearch> self{this};
+        remote::files::read(*host.connection, path, [self, run, path](const auto &read) {
+            if (self == nullptr || self->m_host == nullptr || run != self->m_hostRun) {
+                return;
+            }
+            --self->m_host->reading;
+            if (read && !codec::isBinary(read->bytes.first(std::min(headBytes, read->bytes.size())))) {
+                self->searchHostText(path, lint::sourceText(read->bytes).text);
+            }
+            self->readOnHost(run);
+        });
+    }
+    hostStepDone(run);
+}
+
+void ProjectSearch::searchHostText(const QString &path, const QString &text)
+{
+    QList<Match> matches{matchesIn(text, m_host->expression, m_host->room)};
+    if (matches.isEmpty()) {
+        return;
+    }
+    m_host->room -= matches.size();
+    append({{.path = path, .matches = std::move(matches), .hash = qHash(text.toUtf8())}});
+}
+
+void ProjectSearch::hostStepDone(quint64 run)
+{
+    if (m_host == nullptr || run != m_hostRun) {
+        return;
+    }
+    const HostSearch &host{*m_host};
+    const bool more{host.room > 0 && host.connection != nullptr};
+    const bool listing{(host.flags & (hostListing | hostStating)) != 0U || (more && !host.toStat.isEmpty())};
+    if (host.reading > 0 || listing || (more && !host.toRead.isEmpty())) {
+        return;
+    }
+    m_host.reset();
+    setSearching(false);
+}
+
+bool ProjectSearch::replaceOnHost(
+    const FileResult &result,
+    const QRegularExpression &expression,
+    const QString &replacement
+)
+{
+    remote::Connection *const connection{connectionOf(m_folder)};
+    if (connection == nullptr) {
+        return false;
+    }
+    const QPointer<ProjectSearch> self{this};
+    const QPointer<remote::Connection> link{connection};
+    remote::files::read(*connection, result.path, [self, link, result, expression, replacement](const auto &read) {
+        if (self == nullptr) {
+            return;
+        }
+        const lint::SourceText source{read ? lint::sourceText(read->bytes) : lint::SourceText{}};
+        // Only a file still as it was searched.
+        if (link == nullptr || !read || qHash(source.text.toUtf8()) != result.hash) {
+            emit self->notReplaced({result.path});
+            return;
+        }
+        const std::optional<QByteArray> bytes{lint::sourceBytes(
+            applied(source.text, changesFor(source.text, result.matches, expression, replacement)),
+            source
+        )};
+        if (!bytes) {
+            emit self->notReplaced({result.path});
+            return;
+        }
+        // Written over the version read, and only that one.
+        remote::files::write(
+            *link,
+            result.path,
+            *bytes,
+            read->version,
+            false,
+            [self, path = result.path](const auto &written) {
+                if (self != nullptr && !written) {
+                    emit self->notReplaced({path});
+                }
+            }
+        );
+    });
+    return true;
 }
 
 } // namespace kode

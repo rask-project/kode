@@ -13,6 +13,8 @@
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include <memory>
+
 namespace kode
 {
 
@@ -23,7 +25,9 @@ class OpenDocuments;
 // files over 8 MB too; an open document's text as it is, unsaved edits
 // included), results arriving as they are found, by file. Replace All makes
 // each file's replacements in one undo step where it is open, else on disk,
-// only in files still as they were searched. Also a list of places
+// only in files still as they were searched. A host's folder (ssh://) is
+// listed there (search/files), its files read through its agent and searched
+// here, the same way (ProjectSearchHost.cpp). Also a list of places
 // (showLocations(): a language server's references), each with its line.
 class ProjectSearch : public QAbstractItemModel
 {
@@ -79,6 +83,7 @@ public:
         qsizetype previewColumn{0};
     };
     struct FileResult {
+        // A file here; on a host, its path there.
         QString path;
         QList<Match> matches;
         // The text searched (qHash of its UTF-8): replaced only while it is the same.
@@ -164,6 +169,8 @@ signals:
     void markColorChanged();
     // Replace All changed `count` matches in `files` files.
     void replaced(qint32 count, qint32 files);
+    // A host's files Replace All could not write after all (changed since the search, or not writable).
+    void notReplaced(const QStringList &files);
 
 private:
     static constexpr quint64 CaseSensitive{1U << 0U};
@@ -201,12 +208,29 @@ private:
     [[nodiscard]] QString marked(const Match &match) const;
     [[nodiscard]] bool
     replaceIn(const FileResult &result, const QRegularExpression &expression, const QString &replacement);
+    // The folder's path: here, or on its host.
+    [[nodiscard]] QString folderPath() const;
+    [[nodiscard]] bool onHost() const;
+    [[nodiscard]] QUrl urlOf(const QString &path) const;
+
+    // A search on a host: its files listed, stat-ed (the large ones aside) and read a few at a time.
+    struct HostSearch;
+    void startOnHost(const QRegularExpression &expression, const QStringList &includes, const QStringList &excludes);
+    void
+    hostListed(quint64 run, const QStringList &relatives, const QStringList &includes, const QStringList &excludes);
+    void statOnHost(quint64 run);
+    void readOnHost(quint64 run);
+    void searchHostText(const QString &path, const QString &text);
+    void hostStepDone(quint64 run);
+    [[nodiscard]] bool
+    replaceOnHost(const FileResult &result, const QRegularExpression &expression, const QString &replacement);
 
     QList<FileResult> m_results;
     // QML uses by name, until qmlls confirms them; the lines (by file) that count as the member's declaration.
     QList<FileResult> m_candidates;
     QHash<QString, QSet<qsizetype>> m_targets;
     QFutureWatcher<QList<FileResult>> m_watcher;
+    std::unique_ptr<HostSearch> m_host;
     // The expression the results were searched with (Replace All's captures).
     QRegularExpression m_searched;
     QPointer<OpenDocuments> m_documents;
@@ -222,6 +246,8 @@ private:
     quint64 m_flags{0U};
     // The language servers' request under way (LanguageServers::requestAt()).
     qint64 m_askTicket{0};
+    // The host search under way: its callbacks after a new one or a cancel are dropped.
+    quint64 m_hostRun{0};
 };
 
 } // namespace kode

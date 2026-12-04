@@ -265,7 +265,12 @@ Guidance for AI agents working in this repository.
   then their matches: the line around it, the match marked). `replaceAll()`:
   an open document's in one undo step, else written as read
   (`lint::sourceText()`/`sourceBytes()`), only while its text is the one
-  searched (`qHash`). `showLocations()`: a list of places (references) with
+  searched (`qHash`). An ssh:// folder: listed by its agent
+  (`search/files`), stat-ed and read through it a few at a time
+  (`HostSearch`, `m_hostRun` drops a cancelled run's answers), searched
+  here the same way; Replace All writes a closed file over the version read,
+  only while its text is the one searched, else `notReplaced()`.
+  `showLocations()`: a list of places (references) with
   their lines, under a title, not replaceable, those in build folders aside
   (`FileSearch::leftOut()`); `showReferences()` adds C++ used from QML:
   the QML files' uses by name (`src/QmlLinks`' `exposedAt()`: a header's
