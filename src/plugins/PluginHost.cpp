@@ -808,6 +808,11 @@ void PluginHost::setBadge(const QString &place, const QUrl &folder, const QStrin
     m_plugins->setBadge(place, folder, text);
 }
 
+void PluginHost::setContext(const QString &key, const QString &value)
+{
+    m_plugins->setContext(key, value);
+}
+
 void PluginHost::registerCommand(sdk::Command &command)
 {
     m_plugins->registerCommand(command);

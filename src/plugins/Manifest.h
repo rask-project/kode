@@ -115,6 +115,12 @@ struct Manifest {
 // The component of `viewers` for `fileName`; empty: none.
 [[nodiscard]] QString viewerFor(const QList<Viewer> &viewers, const QString &fileName);
 // `when` holds for a document of `syntax` and `scheme`.
-[[nodiscard]] bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme);
+// `context`: the plugins' keys (`<id>.<key>`, Plugin.setContext()); one not set is empty.
+[[nodiscard]] bool holds(
+    const QList<Condition> &when,
+    const QString &syntax,
+    const QString &scheme,
+    const QHash<QString, QString> &context = {}
+);
 
 } // namespace kode::plugins

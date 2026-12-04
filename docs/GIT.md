@@ -8,7 +8,8 @@ Kode's core (`ROADMAP.md`): everything here is the plugin, over the SDK.
 How to use it: the plugin's guide,
 <https://github.com/rask-project/kode-git/blob/main/docs/GUIDE.md>.
 
-Status: **done** (G0–G7, here and on a host). Stages are marked ✅ done · 🚧 in progress · ⬜ not
+Status: **done** (G0–G7, here and on a host; what this plan asked for and
+the SDK allows — the few things it does not are said where they are). Stages are marked ✅ done · 🚧 in progress · ⬜ not
 started.
 
 ---
@@ -113,10 +114,11 @@ the problems' tip: selectable text, stays while the pointer is on it):
 - the author's name and email, the date (absolute and relative), the
   commit's full message, its short hash (Copy);
 - what that commit changed in these lines (a small diff);
-- Show Commit (its details: files and diffs), Blame Previous Revision (the
-  file as it was before that commit, blamed again), Line History (`log -L`
-  for the line), and, when the remote is GitHub, GitLab or Bitbucket, Open
-  Commit on the site / Copy Link to the Line.
+- Show Commit (its details: files and diffs), Previous Revision (who
+  changed the line before that commit — the line blamed at the commit's
+  parent —, in the same tip; Back returns), Line History (`log -L` for the
+  line), and, when the remote is GitHub, GitLab or Bitbucket, Open Commit
+  on the site / Copy Link to the Line.
 
 **The whole file** — View > Toggle File Blame (⌃⌥⌘B): a column at
 the gutter's left for every line, as JetBrains' Annotate:
@@ -124,8 +126,9 @@ the gutter's left for every line, as JetBrains' Annotate:
 - consecutive lines of the same commit as one block: on its first line the
   author (short) and the date; a thin bar beside it colored by age (the
   newest warm, the oldest cold, as GitLens' heatmap);
-- a click on a block selects that commit (its lines marked) and shows its
-  tip; the column closes with Escape or the toggle.
+- a click on a block selects that commit (its lines tinted while its tip
+  is open) and shows its tip; the column closes with the toggle or Escape
+  (`ViewRef.escapePressed()`, SDK 1.7: Escape the editor left unused).
 
 **How it is computed**
 
@@ -143,7 +146,8 @@ the gutter's left for every line, as JetBrains' Annotate:
   count) and the commits' details once each; the line annotation reads it,
   nothing is asked per caret move.
 - A file over 20 000 lines: the current line only (`-L n,n`), asked as the
-  caret rests; the whole-file column asks per screenful.
+  caret rests (300 ms); no whole-file column (the SDK does not tell a
+  plugin which lines are in view).
 - Untracked or ignored files, and files outside the repository: nothing.
 
 ---
@@ -162,7 +166,9 @@ the gutter's left for every line, as JetBrains' Annotate:
   the old text (highlighted, removed lines struck), and Revert Change (the
   old lines back, one undo step), Stage Change (`git apply --cached` with
   that hunk), Previous / Next Change.
-- Navigate > Next Change / Previous Change (⌃⌥↓ / ⌃⌥↑).
+- Navigate > Next Change / Previous Change (⌥F5 / ⌥⇧F5).
+- Stage Selected Lines (the editor's right-click menu): only the changed
+  lines selected, the rest of each change left unstaged.
 
 ### The file tree
 
@@ -231,7 +237,9 @@ there.
 
 - Commit… opens the message in a native sheet on the window (`TextPrompt`
   with `multiline`: an `NSTextView`, Return breaks the line, ⌘↩ commits;
-  what was typed kept when it is cancelled or the commit fails); a menu
+  what was typed kept when it is cancelled or the commit fails; the first
+  line's length under the field, `end/50`, orange past 50 and the
+  characters past it tinted: `TextPrompt.firstLineLimit`, rask); a menu
   beside it: Amend (the last message filled in), Sign Off, Commit All
   (stages tracked changes first; asked when nothing is staged). Hooks run as git
   runs them; a failing hook's output in an alert.
@@ -273,10 +281,12 @@ MERGE_HEAD`, `rebase-merge/`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`):
   *a1b2c3d*"), the conflicts left (`2 files, 5 conflicts`), and Continue
   (enabled once none is left: `git merge --continue`, `rebase
   --continue`…), Skip (rebase, cherry-pick) and Abort (asks: `--abort`).
-- The Git page's Merge Changes group first: the conflicted files, each
-  with its count of conflicts, red in the tree and in the documents' menu.
-- The status item shows the state (`main | MERGING 2`); its menu has the
-  same Continue, Skip and Abort.
+- The Git page's Merge Changes group first: the conflicted files, red in
+  the tree; their letter (!) in the split's documents pop-up and, in its
+  color, in Ctrl+Tab's switcher (Kode reads `FileDecorations` there too).
+- The status item shows the state (`main ↑1  2 conflicts  MERGING`: the
+  document's conflicts, a click goes to the next); its menu has the same
+  Continue, Skip and Abort.
 
 **In place** — in a document with markers:
 
@@ -286,15 +296,20 @@ MERGE_HEAD`, `rebase-merge/`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`):
   Change | Accept Incoming Change | Accept Both Changes | Compare
   Changes**; each one edit, one undo step. Compare opens the two sides in
   `DiffView`.
-- Edit > Conflicts ▸ (and the editor's right-click menu inside a block):
-  the same four for the block at the caret; Accept All Current, Accept All
-  Incoming, Accept All Both for the file; Next Conflict / Previous Conflict
-  (Navigate, ⌥F8 / ⇧⌥F8 as VS Code's).
-- The gutter marks each block and the minimap shows them; the status bar
-  counts the conflicts left in the document.
-- When the last block goes, a bar over the editor offers **Mark as
-  Resolved** (`git add <file>`); saving with markers left asks first
-  (Save Anyway).
+- Edit, and the editor's right-click menu while the caret is in a block
+  (`"when": "git.atConflict == true"`: `Plugin.setContext()`, SDK 1.7):
+  Accept Current / Incoming / Both Changes for the block at the caret; Accept All Current, Accept All Incoming, Accept All Both for the
+  file (one undo step); Next Conflict / Previous Conflict (Navigate, ⌥F8 /
+  ⌥⇧F8 as VS Code's).
+- The blocks are tinted (bands) and marked, from the first marker to the
+  last, in the gutter and the minimap (`LineMark::Conflict`, SDK 1.7, in
+  the error color); the status bar counts the conflicts left in the
+  document.
+- When the last block goes, a button above the first line offers **Mark
+  as Resolved** (the document saved, then `git add <file>`), while git
+  still lists the file as unmerged. The SDK has no hook into saving, so
+  the markers are checked when staging instead: staging a file with
+  markers left (Merge Changes' +, Stage All) asks first (Stage Anyway).
 
 **The merge editor** (a file's Resolve in Merge Editor, from its block bar,
 its row in Merge Changes or Edit > Conflicts; as VS Code's three-way
@@ -355,17 +370,17 @@ the section's title: + and a menu):
 |---|---|
 | New Worktree… | a sheet: the branch — a new one (its name, from HEAD or a branch/commit chosen) or an existing one not checked out elsewhere, a remote one making its tracking branch —, the folder (default `<repository>-worktrees/<branch>` beside the repository, `/` in a branch as `-`), Open after creating (on: in a new window); `git worktree add [-b <new>] <folder> <start>` |
 | Open / Open in This Window / Open in New Window | Kode's folder opening (`Workspace.openFolder()`) |
-| Reveal in Finder, Copy Path, Open in Terminal | the system's |
+| Reveal in Finder, Copy Path, Open in Terminal | the system's (Terminal: Konsoll when installed, else Terminal) |
 | Sync | its branch with its upstream, as VS Code's Sync: `git -C <worktree> pull` (`--ff-only`, or `--rebase` per the setting) then `push`; without an upstream, **Publish Branch** (`push -u origin <branch>`) instead; with local changes, asks to stash them around it |
 | Pull / Push | each half of Sync alone |
-| Update from *base*… | brings the base branch's new commits in: Merge (`git -C <worktree> merge <base>`) or Rebase (`rebase <base>`), chosen in the sheet (the setting's default); fetches first when the base has an upstream; conflicts go to the resolution above, in that worktree's window |
-| Merge into *base*… | the other way, when the work is done: in the base's worktree, `git merge <branch>` (or squash); then offers Remove Worktree |
+| Update from *base*… | brings the base branch's new commits in: Merge (`git -C <worktree> merge <base>`) or Rebase (`rebase <base>`), chosen in the sheet (the setting's default); the base fetched first when it has an upstream (checked out nowhere: `fetch <remote> <ref>:<base>`; else `fetch <remote>` and `merge --ff-only @{upstream}` where it is), left as it is here when it cannot move (offline, diverged: Git Output tells why); conflicts go to the resolution above, in that worktree's window |
+| Merge into *base* / Squash into *base* | the other way, when the work is done: in the base's worktree, `git merge <branch>` (or `merge --squash`, then a commit with git's prepared message); then offers to remove the worktree, with its branch or not |
 | Fetch | `git fetch --prune` (shared by all worktrees: the repository's) |
 | Sync All | Sync for each worktree with an upstream and no changes, one after another; a summary of what moved and what was skipped |
 | Switch Branch… | `git -C <worktree> switch <branch>`, as Branches' switch, for that worktree |
 | Rename… / Move… | `git worktree move <worktree> <new folder>`; an open window on it follows the new folder |
 | Lock… / Unlock | `git worktree lock --reason <text>` / `unlock` (a lock keeps prune and remove away, e.g. a worktree on a removable disk) |
-| Remove… | asks; with changes or untracked files, says so and offers Remove Anyway (`--force`); windows on it are closed first (their documents saved or the review asked, as closing a window); then `git worktree remove [--force] <worktree>`; Delete Branch Too (a checkbox, off: `git branch -d`, refused unless merged) |
+| Remove… | asks; with changes or untracked files, says so and offers Remove Anyway (`--force`); windows on it are closed first (their documents saved or the review asked, as closing a window); then `git worktree remove [--force] <worktree>`; Remove with Its Branch (a button beside Remove: then `git branch -d`, refused unless merged) |
 | Prune | `git worktree prune` for the missing ones (listed first, asked) |
 | Repair | `git worktree repair`: links fixed after a worktree or the repository was moved outside Kode |
 | Compare with This Worktree | the window's document against the same file in another worktree, in `DiffView` |
@@ -379,7 +394,8 @@ the section's title: + and a menu):
   cannot be switched to here) and offers Open Its Worktree instead.
 - The start page's recent folders are Kode's; nothing changes there.
 - On a host: the same, the folders on the host; Reveal in Finder and Open
-  in Terminal hidden.
+  in Terminal hidden (left out of the menu: a native menu ignores an
+  item's `visible`).
 
 ### Stash
 
@@ -466,8 +482,8 @@ the tree and is told of a file's change.
 annotation; `LabelTip.qml` over a label, on hover or click). ✅
 `FileDecorations`, `Diff.lines()`, editor actions (`editor/context`,
 Next/Previous Change), `FileWatch` (a file's or folder's change, here;
-the host's side through the agent's `watch/set`, not yet checked on a
-host), `Workspace.compare()` (`DiffView`), prompts (a plugin's
+the host's side through the agent's `watch/set`; on a host the plugin
+also reads the repository again as Kode comes back to the front), `Workspace.compare()` (`DiffView`), prompts (a plugin's
 programs run with `kode-askpass` as `GIT_ASKPASS` and `SSH_ASKPASS`: git's
 username and password, a key's passphrase, a host key's question, as
 Kode's sheets; checked against a server asking for Basic authentication).
@@ -483,8 +499,19 @@ line tells who changed it and when, its tip shows the commit, and the
 file's column shows every line's.
 **Status:** ✅ on this Mac (View > Toggle File Blame ⌃⌥⌘B, Toggle Line
 Blame; the tip's message, hash and link; the branch, ahead/behind and a dot
-for changes in the status bar), here and on a host; documents over
-20 000 lines not blamed.
+for changes in the status bar), here and on a host. ✅ The tip's whole
+plan: what the commit changed around the line (`git show -U0`, the hunk
+holding it: `hunkAround()`, tested), Show Commit (`git show --stat
+--patch` in `Workspace.openText()`), Previous Revision (`git blame -L o,o
+hash^ -- <path at the commit>`, the line's origin from the porcelain:
+runs split where origins are not consecutive), Copy Link to the Line
+(`lineLink()`, tested), the file column's commit tinted while its tip is
+open (`Decorations`, merged with the conflicts' and the changes'); documents over 20 000 lines:
+the caret's line alone (`-L n,n`, with `--contents -` only when
+modified). The git version checked once per machine (`git version`; under
+2.25: a warning on the status item). Checked by hand here. ✅ Escape
+closes the file's column (`ViewRef.escapePressed()`, SDK 1.7). Checked
+here and on a host (the column, its tip with the commit's hunk, Escape).
 
 ### G2 — Changes in place
 
@@ -493,7 +520,7 @@ Change, Next/Previous Change, the tree's letters and colors.
 **Done when:** editing a file marks its lines as one types, a change is
 reverted or staged from its peek, and the tree shows what `git status`
 does.
-**Status:** 🚧 on this Mac: the marks against the index (`Changes`: `git
+**Status:** ✅ on this Mac: the marks against the index (`Changes`: `git
 show :path`, `Diff.lines()` 250 ms after an edit; added, changed, removed
 above and below), a mark's tip (`ChangeTip`: the index's lines, Revert,
 Stage with `git apply --cached --unidiff-zero`), Navigate > Next/Previous
@@ -502,7 +529,10 @@ right-click menu (the document's text as edited: `hash-object`,
 `update-index --add`), the tree's letters, colors
 and folders' dots from `git status --porcelain=v2 -z` (`Files.decorate()`,
 `FileDecorations`); ignored files dimmed; checked by hand here and on a
-host (the tree read again as Kode comes back to the front).
+host (the tree read again as Kode comes back to the front). ✅ The peek's
+Previous / Next Change (the tip moves to that change), Stage Selected
+Lines (`stagedText()`, tested: the index's text with the selected lines of
+each change; written with `hash-object -w`, `update-index --cacheinfo`).
 
 ### G3 — Worktrees
 
@@ -543,7 +573,12 @@ branch: the start point, else the window's branch; else the main
 worktree's), Set Base…; Update from “base” (merge, or rebase: the
 setting) and Merge into “base” (run in the worktree where the base is
 checked out); conflicts in another worktree offer to open it. Checked by
-hand here and on a host.
+hand here and on a host. ✅ Squash into “base”, Open in Terminal, Remove
+with Its Branch (`branch -d` after the removal), and the offer to remove
+the worktree once its branch is merged into its base. ✅ Update from
+“base” fetches the base first when it has an upstream (checked here: the
+remote's commit reached the base and the worktree); Reveal in Finder and
+Open in Terminal left out of a host's worktree menu (checked on a host).
 
 ### G4 — Committing
 
@@ -556,7 +591,7 @@ Staged, Changes, Untracked; collapsed by their title), stage, unstage
 (`rm --cached` before the first commit), discard (asked; untracked files
 to the Trash: `Files.trash()`, SDK 1.6) by file and by group, paths on
 stdin (`--pathspec-from-file`, literal), Commit… (the message in a native
-sheet; nothing staged: asked, Commit All), Amend (the last message filled in), Sign Off; a click opens
+sheet, the first line's length counted against 50; nothing staged: asked, Commit All), Amend (the last message filled in), Sign Off; a click opens
 the file's diff in `DiffView` (`Workspace.compare()`: staged, HEAD against
 the index; not staged, the index against the work tree; untracked and
 conflicted files open as they are; Open File on hover), side by side,
@@ -570,7 +605,8 @@ sharing no word tinted whole). Compare With… (the editor's right-click
 menu: a branch, tag or commit asked in a sheet, HEAD~1 first, the last
 one again). The inline view (the bar's button, `Preferences.unifiedDiff`:
 one text, each change's removed lines before its added ones, numbered by
-the after side). Checked by hand here. Changes made outside Kode (the
+the after side). Checked by hand here and on a host (side by side and
+inline). Changes made outside Kode (the
 terminal's add, commit, checkout) show at once: each repository shown is
 watched (`FileWatch`, SDK 1.6: its git folder and `logs/HEAD`; reads run
 with `--no-optional-locks`, so they never write the index themselves);
@@ -583,7 +619,7 @@ The Git page's Branches section, New Branch, Fetch/Pull/Push with notifications,
 answered by Kode.
 **Done when:** a branch is created, switched to, pushed with its upstream
 set, and pulled, here and on a host.
-**Status:** 🚧 Fetch (`--prune`), Pull (`--ff-only`), Push (Publish
+**Status:** ✅ Fetch (`--prune`), Pull (`--ff-only`), Push (Publish
 Branch without an upstream: `push --set-upstream` to the first remote) in
 the page's options menu; what runs, with a spinner, else "2 to pull, 1 to
 push" with ↓ and ↑; failures in an alert with git's message; checked by
@@ -596,14 +632,20 @@ menu Switch, New Branch From…, Set Upstream… (`origin/<name>` offered,
 empty: none), Rename…, Delete… (`-d`; not merged: asked, `-D`). Sync (pull, then push). The status bar's branch menu: the
 local branches, New Branch…, Fetch, Pull, Push, Sync (`Remotes`: one at a
 time per repository, the page's and the status bar's alike, in Kode's
-notification while it runs). Checked by hand here. ✅ Merge “X” into
+notification while it runs). Checked by hand here and on a host (a
+click switches, Delete… asked, Fetch, Pull, Push, a commit from the
+prompt). ✅ Merge “X” into
 Current (`--no-edit`), Rebase Current onto “X”… (asked), Compare with
 Current (the files that differ above the branches, each a `DiffView`;
 read again as HEAD moves), a switch with changes in the way: Stash and
 Switch (stashed with new files, popped on the branch; a conflicting pop
 keeps the stash). Conflicts stop in the state bar, without an alert:
 told by the index's unmerged entries (`ls-files --unmerged`), whatever
-git's language. Checked by hand here and on a host.
+git's language. Checked by hand here and on a host. ✅ The branch menu's
+Pull and Push for a branch not checked out (`fetch <remote>
+<branch>:<branch>`, fast-forward only; `push <remote> <branch>:<branch>`,
+Publish without an upstream; checked out in another worktree: run there)
+and Open Its Worktree (a click on such a branch opens it too).
 
 ### G6 — History
 
@@ -622,13 +664,14 @@ with Current, Create Branch Here…, Checkout (detached, asked),
 Cherry-Pick, Revert Commit; Line History (`log -L`) of the selected
 lines from the editor's right-click menu and blame's tip
 (`Workspace.activeView`, `Plugin.showPage()`); checked by hand here and
-on a host.
+on a host. ✅ The filter's paths (`/path`, from the repository's top:
+`-- :(top)path`, tested) and Open Commit on the Web.
 
 ### G7 — Conflicts, stash, output
 
 The repository's state bar (Continue, Skip, Abort), Merge Changes, the
-conflicts in place (tints, the block bar, Edit > Conflicts, Next/Previous,
-Mark as Resolved), the merge editor (`MergeView` in Kode); stash; Output.
+conflicts in place (tints, the block bar, Edit's Accept and Accept All,
+Next/Previous, Mark as Resolved), the merge editor (`MergeView` in Kode); stash; Output.
 
 **Done when:** a merge with conflicts is resolved in place and one in the
 merge editor, and continued from Kode; a rebase's conflicts resolved step
@@ -668,6 +711,19 @@ Resolve in Merge Editor, or at once (a setting). A file one side deleted:
 Keep (+) or Delete (`git rm`). ✅ The settings (Settings > Plugins > Git,
 `Options`). Checked by hand here and on a host (a merge resolved in place
 and one in the merge editor, a rebase aborted, a stash made and popped).
+✅ Compare Changes on each block (its two sides in `DiffView`), Accept All
+Current / Incoming / Both (Edit; one undo step), ⌥F8 / ⌥⇧F8, the
+document's conflicts counted on the status item (a click: the next), Mark
+as Resolved above the first line (`ls-files --unmerged`: both sides
+there), staging a file with markers left asked first (`git grep
+--no-index`; Stage Anyway). Checked by hand here. ✅ SDK 1.7: each block
+marked in the gutter and the minimap (`LineMark::Conflict`); Accept
+Current / Incoming / Both in the editor's right-click menu while the caret
+is in a block (`Conflicts.atConflict` → `Plugin.setContext("atConflict")`,
+the commands' `"when": "git.atConflict == true"`); the conflicted file's
+letter in the documents pop-up and Ctrl+Tab. Checked by hand here and on
+a host (the marks, Compare Changes, Accept Incoming from the right-click
+menu, Mark as Resolved, Continue).
 
 ---
 
@@ -680,6 +736,14 @@ and one in the merge editor, a rebase aborted, a stash made and popped).
   only for Git Output.
 - Conflicts as VS Code: in place by default, the merge editor on request
   (Resolve in Merge Editor); Continue only when none is left.
+- What the plugin needs of the editor goes into the SDK as a general
+  piece, not a git-only one: a command's `when` on the plugin's own state
+  (`Plugin.setContext()`), Escape the editor left unused
+  (`ViewRef.escapePressed()`), a conflict's mark (`LineMark::Conflict`,
+  the minimap showing every mark), the documents pop-up and Ctrl+Tab
+  reading `FileDecorations` (SDK 1.7). Where there is still no hook
+  (saving, the lines in view) it does without: markers checked when
+  staging, large files blamed by the caret's line.
 - A worktree's base branch is kept in git's config (`branch.<name>.
   kodeBase`), so the terminal and other worktrees see it; Update from base
   merges or rebases per a setting (merge by default).

@@ -137,11 +137,11 @@ void PluginCommands::reset(QList<Entry> entries)
     }
 }
 
-void PluginCommands::evaluate(const QString &syntax, const QString &scheme)
+void PluginCommands::evaluate(const QString &syntax, const QString &scheme, const QHash<QString, QString> &context)
 {
     QList<qsizetype> shown;
     for (qsizetype at{0}; at < m_entries.size(); ++at) {
-        if (plugins::holds(m_entries.at(at).command.when, syntax, scheme)) {
+        if (plugins::holds(m_entries.at(at).command.when, syntax, scheme, context)) {
             shown.emplace_back(at);
         }
     }
@@ -491,7 +491,7 @@ void Plugins::evaluateCommands()
     const sdk::Host::DocumentState state{m_host->documentState(m_host->activeDocument())};
     const QString scheme{state.url.isEmpty() ? QString{} : state.url.scheme()};
     for (const QPointer<PluginCommands> &commands : std::as_const(m_commands)) {
-        commands->evaluate(state.syntax, scheme);
+        commands->evaluate(state.syntax, scheme, m_context);
     }
 }
 
@@ -707,6 +707,19 @@ void Plugins::setBadge(const QString &place, const QUrl &folder, const QString &
     }
     ++m_badgeRevision;
     emit badgesChanged();
+}
+
+void Plugins::setContext(const QString &key, const QString &value)
+{
+    if (m_context.value(key) == value) {
+        return;
+    }
+    if (value.isEmpty()) {
+        m_context.remove(key);
+    } else {
+        m_context.insert(key, value);
+    }
+    evaluateCommands();
 }
 
 void Plugins::updatePlaces()

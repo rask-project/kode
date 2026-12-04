@@ -79,6 +79,8 @@ private:
         KSyntaxHighlighting::State state;
         QList<Block> blocks;
         qint64 kind{Missing};
+        // Its gutter mark's color (a plugin's: git's changes, conflicts); 0: none.
+        QRgb mark{0U};
     };
 
     static constexpr quint32 Hovered{1U << 0U};
@@ -90,6 +92,9 @@ private:
     void documentReplaced(qsizetype position, const QString &removed, const QString &inserted);
     // Every line drawn again (colors or tab stops changed).
     void invalidate();
+    // The gutter's marks read again for the lines kept.
+    void readMarks();
+    [[nodiscard]] QRgb markOf(qsizetype index) const;
     // The first line shown, fractional: past the minimap's height it scrolls
     // with the view, its top at the same fraction of the text.
     [[nodiscard]] qreal firstShown() const;

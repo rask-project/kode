@@ -42,6 +42,8 @@ constexpr qreal linePitch{2.0};
 constexpr qreal blockHeight{1.5};
 constexpr qreal columnWidth{1.0};
 constexpr qreal leftMargin{4.0};
+// A line's gutter mark, at the left.
+constexpr qreal markWidth{2.0};
 constexpr qsizetype chunkLines{64};
 constexpr std::chrono::milliseconds fillSlice{2};
 
@@ -149,6 +151,7 @@ void Minimap::attach()
         });
         connect(m_document, &TextDocument::highlightingChanged, this, &Minimap::invalidate);
         connect(m_document, &TextDocument::indentationChanged, this, &Minimap::invalidate);
+        connect(m_document, &TextDocument::decorationsChanged, this, &Minimap::readMarks);
     }
     polish();
 }
@@ -180,6 +183,27 @@ void Minimap::invalidate()
         line.kind = Missing;
     }
     polish();
+}
+
+QRgb Minimap::markOf(qsizetype index) const
+{
+    const quint32 mark{m_document->decorations().mark(index)};
+    return mark != 0U ? m_view->markColor(mark) : 0U;
+}
+
+void Minimap::readMarks()
+{
+    for (qsizetype i{0}; i < m_lines.size(); ++i) {
+        Line &line{m_lines[i]};
+        if (line.kind == Missing) {
+            continue;
+        }
+        if (const QRgb mark{markOf(m_linesFirst + i)}; mark != line.mark) {
+            line.mark = mark;
+            m_dirtyChunks.insert(chunkOf(m_linesFirst + i));
+        }
+    }
+    update();
 }
 
 qreal Minimap::firstShown() const
@@ -293,6 +317,7 @@ Minimap::Line Minimap::measure(qsizetype index) const
     }
     const auto columns{static_cast<qsizetype>(std::floor((width() - leftMargin) / columnWidth))};
     appendBlocks(line.blocks, text, formats, m_textColor, m_document->indentWidth(), columns);
+    line.mark = markOf(index);
     return line;
 }
 
@@ -395,7 +420,7 @@ void Minimap::fillChunk(QSGNode *transform, qsizetype chunk) const
     const auto lines{std::span{m_lines}.subspan(static_cast<std::size_t>(from), static_cast<std::size_t>(to - from))};
     const qsizetype
         count{std::accumulate(lines.begin(), lines.end(), qsizetype{0}, [](qsizetype sum, const Line &line) {
-            return sum + line.blocks.size();
+            return sum + line.blocks.size() + (line.mark != 0U ? 1 : 0);
         })};
     QSGGeometry *const geometry{blocks->geometry()};
     geometry->allocate(static_cast<int>(count * 6));
@@ -404,19 +429,26 @@ void Minimap::fillChunk(QSGNode *transform, qsizetype chunk) const
     for (qsizetype i{from}; i < to; ++i) {
         const auto y{static_cast<float>(static_cast<qreal>(m_linesFirst + i - top) * linePitch)};
         const auto bottom{y + static_cast<float>(blockHeight)};
-        for (const Block &block : m_lines.at(i).blocks) {
-            const auto left{static_cast<float>(leftMargin + (block.column * columnWidth))};
-            const auto right{left + static_cast<float>(block.length * columnWidth)};
+        const Line &line{m_lines.at(i)};
+        const auto quad{[&vertices, &vertex, y](float left, float right, float bottom, QRgb color) {
             // Premultiplied, as the vertex color material expects.
-            const qint32 alpha{qAlpha(block.color)};
-            const auto red{static_cast<uchar>(qRed(block.color) * alpha / 255)};
-            const auto green{static_cast<uchar>(qGreen(block.color) * alpha / 255)};
-            const auto blue{static_cast<uchar>(qBlue(block.color) * alpha / 255)};
+            const qint32 alpha{qAlpha(color)};
+            const auto red{static_cast<uchar>(qRed(color) * alpha / 255)};
+            const auto green{static_cast<uchar>(qGreen(color) * alpha / 255)};
+            const auto blue{static_cast<uchar>(qBlue(color) * alpha / 255)};
             const auto opacity{static_cast<uchar>(alpha)};
             for (const auto &[x, corner] :
                  {std::pair{left, y}, {right, y}, {left, bottom}, {right, y}, {right, bottom}, {left, bottom}}) {
                 vertices[vertex++].set(x, corner, red, green, blue, opacity);
             }
+        }};
+        // The gutter's mark in the left margin, the whole pitch high: runs of lines join.
+        if (line.mark != 0U) {
+            quad(0.0F, static_cast<float>(markWidth), y + static_cast<float>(linePitch), line.mark);
+        }
+        for (const Block &block : line.blocks) {
+            const auto left{static_cast<float>(leftMargin + (block.column * columnWidth))};
+            quad(left, left + static_cast<float>(block.length * columnWidth), bottom, block.color);
         }
     }
     blocks->markDirty(QSGNode::DirtyGeometry);

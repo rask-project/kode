@@ -276,6 +276,9 @@ void TestPlugins::refusesManifests_data()
                           << u"unknown menu"_s;
     QTest::newRow("condition") << manifestWith(u"\"title\": \"Run\""_s, u"\"title\": \"Run\", \"when\": \"x > 1\""_s)
                                << u"not understood"_s;
+    QTest::newRow("another plugin's key")
+        << manifestWith(u"\"title\": \"Run\""_s, u"\"title\": \"Run\", \"when\": \"git.atConflict == true\""_s)
+        << u"another plugin's key"_s;
     QTest::newRow("viewer"
     ) << manifestWith(u"\"commands\""_s, u"\"viewers\": [{\"types\": [\"public.image\"]}], \"commands\""_s)
       << u"viewers"_s;
@@ -325,6 +328,17 @@ void TestPlugins::evaluatesConditions()
     QVERIFY(!kode::plugins::holds(markdownFile, u"C++"_s, u"file"_s));
     QVERIFY(kode::plugins::holds({{.subject = u"syntax"_s, .op = u"!="_s, .value = u"C++"_s}}, u"Python"_s, u"file"_s));
     QVERIFY(kode::plugins::holds({}, {}, {}));
+    // A plugin's own key (Plugin.setContext()): unset is empty.
+    const QList<Condition> inBlock{{.subject = u"demo.inBlock"_s, .op = u"=="_s, .value = u"true"_s}};
+    QVERIFY(!kode::plugins::holds(inBlock, {}, {}));
+    QVERIFY(kode::plugins::holds(inBlock, {}, {}, {{u"demo.inBlock"_s, u"true"_s}}));
+    QVERIFY(!kode::plugins::holds(inBlock, {}, {}, {{u"other.inBlock"_s, u"true"_s}}));
+    const auto manifest{kode::plugins::readManifest(
+        manifestWith(u"\"title\": \"Run\""_s, u"\"title\": \"Run\", \"when\": \"demo.inBlock == true\""_s),
+        1,
+        0
+    )};
+    QVERIFY2(manifest.has_value(), manifest.has_value() ? "" : qPrintable(manifest.error()));
 }
 
 void TestPlugins::listsThePluginsFound()

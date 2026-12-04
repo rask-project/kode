@@ -38,6 +38,8 @@ struct LineMark {
     static constexpr quint64 RemovedAbove{4U};
     // Lines were removed just below `line`, the last (count ignored).
     static constexpr quint64 RemovedBelow{8U};
+    // SDK 1.7: lines in conflict (git's markers), in the error color.
+    static constexpr quint64 Conflict{16U};
 
     qint64 line{0};
     qint64 count{1};

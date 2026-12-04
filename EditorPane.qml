@@ -515,8 +515,10 @@ Item {
 
                 delegate: MenuItem {
                     required property Document modelData
+                    // A plugin's letter for its file (git's M, !), after its name: a native menu has no colors.
+                    readonly property string letter: FileDecorations.revision >= 0 ? FileDecorations.at(modelData.fileUrl).letter ?? "" : ""
 
-                    text: modelData.modified ? modelData.fileName + " •" : modelData.fileName
+                    text: (modelData.modified ? modelData.fileName + " •" : modelData.fileName) + (letter !== "" ? "   " + letter : "")
                     checkable: true
                     checked: modelData === pane.document
                     onTriggered: pane.documentChosen(modelData)

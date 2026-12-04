@@ -25,6 +25,8 @@ public:
     static constexpr quint32 RemovedAbove{4U};
     // Lines were removed just below it (the last).
     static constexpr quint32 RemovedBelow{8U};
+    // In conflict (git's markers).
+    static constexpr quint32 Conflict{16U};
 
     // What lines share: the text after the caret's line, the gutter
     // column's, the column's color bar, and the plugin's key (a commit).

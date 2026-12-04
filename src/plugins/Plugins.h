@@ -68,8 +68,8 @@ public:
 
     // Every command of the menu; none shown until evaluate().
     void reset(QList<Entry> entries);
-    // Shows those whose `when` holds for a document of `syntax` and `scheme`.
-    void evaluate(const QString &syntax, const QString &scheme);
+    // Shows those whose `when` holds for a document of `syntax` and `scheme`, with the plugins' `context`.
+    void evaluate(const QString &syntax, const QString &scheme, const QHash<QString, QString> &context);
 
 signals:
     void countChanged();
@@ -167,6 +167,8 @@ public:
     // A place's badge ("plugin/Component") on `folder`'s windows; empty: none.
     Q_INVOKABLE [[nodiscard]] QString badge(const QString &place, const QUrl &folder) const;
     void setBadge(const QString &place, const QUrl &folder, const QString &text);
+    // A plugin's context key (`<id>.<key>`) for its commands' `when`; empty: unset.
+    void setContext(const QString &key, const QString &value);
     [[nodiscard]] QVariantList statusItems() const { return m_statusItems; }
     [[nodiscard]] bool readingIndex() const noexcept { return m_indexReply != nullptr || m_signatureReply != nullptr; }
     [[nodiscard]] QString indexError() const { return m_indexError; }
@@ -314,6 +316,8 @@ private:
     QVariantList m_sidebarPages;
     // Each place's badges by folder (a plugin's count).
     QHash<QString, QHash<QUrl, QString>> m_badges;
+    // The plugins' context keys (`<id>.<key>`) for their commands' `when`.
+    QHash<QString, QString> m_context;
     qint64 m_badgeRevision{0};
     QVariantList m_statusItems;
     QUrl m_indexUrl;

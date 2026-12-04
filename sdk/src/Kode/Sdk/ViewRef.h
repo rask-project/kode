@@ -45,6 +45,8 @@ signals:
     void documentChanged();
     void selectionChanged();
     void presentingChanged();
+    // SDK 1.7: Escape pressed in it with nothing of Kode's to leave (extra carets, a suggestion).
+    void escapePressed();
 };
 
 } // namespace kode::sdk

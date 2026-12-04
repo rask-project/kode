@@ -88,6 +88,13 @@ void PluginAttached::setBadge(const QString &page, const QUrl &folder, const QSt
     }
 }
 
+void PluginAttached::setContext(const QString &key, const QString &value)
+{
+    if (d->host != nullptr && !d->info.id.isEmpty()) {
+        d->host->setContext(d->info.id + u'.' + key, value);
+    }
+}
+
 void PluginAttached::showPage(const QString &page)
 {
     if (d->host != nullptr && !d->info.id.isEmpty()) {

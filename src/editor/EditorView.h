@@ -387,6 +387,8 @@ signals:
     void contextMenuRequested();
     // Text typed at the caret (a key, an input method's commit).
     void textTyped(const QString &text);
+    // Escape pressed with nothing of the view's to leave (carets, a suggestion).
+    void escapePressed();
     // A place for the split's navigation history (as Qt Creator's): where it
     // edited, once the caret leaves for another line; where a jump left from.
     void navigationPoint(qint64 line, qint64 column);
@@ -775,6 +777,8 @@ private:
     void layoutLineDecorations();
     // A change's mark by `row`, `left` in the gutter.
     void appendMarkTints(const Row &row, quint32 mark, qreal left, QList<Shape> &tints) const;
+    // A line's mark's color (a removal's: the error's).
+    [[nodiscard]] QRgb markColor(quint32 mark) const noexcept;
     [[nodiscard]] qreal markLeft() const;
     void layoutAnnotation(const Row &row, const Decorations::Label &label, std::vector<LabelText> &previous);
     void layoutActions(const Row &row, QSpan<const Decorations::Action> actions, std::vector<LabelText> &previous);

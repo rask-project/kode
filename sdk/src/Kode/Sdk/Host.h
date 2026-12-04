@@ -150,6 +150,8 @@ public:
     virtual void setSetting(const QString &plugin, const QString &key, const QVariant &value) = 0;
     // A place's badge ("plugin/Component") for `folder`'s windows (Plugin's, SDK 1.6).
     virtual void setBadge(const QString &place, const QUrl &folder, const QString &text) = 0;
+    // A plugin's context key ("plugin.key") for its commands' `when`; empty: unset (Plugin's, SDK 1.7).
+    virtual void setContext(const QString &key, const QString &value) = 0;
     // A place ("plugin/Component", a sidebar or panel page) shown in the active window (Plugin's, SDK 1.6).
     virtual void showPage(const QString &place) = 0;
     // A command's handler, until it is destroyed.

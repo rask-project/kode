@@ -93,6 +93,7 @@ void PluginView::setEditor(EditorView *editor)
         connect(editor, &EditorView::cursorChanged, this, &ViewRef::selectionChanged);
         connect(editor, &EditorView::selectionChanged, this, &ViewRef::selectionChanged);
         connect(editor, &EditorView::presenterChanged, this, &ViewRef::presentingChanged);
+        connect(editor, &EditorView::escapePressed, this, &ViewRef::escapePressed);
     }
     emit editorChanged();
     emit selectionChanged();

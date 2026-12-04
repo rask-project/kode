@@ -42,7 +42,10 @@ std::expected<QList<Condition>, QString> readCondition(const QString &when)
     if (when.trimmed().isEmpty()) {
         return conditions;
     }
-    static const QRegularExpression clause{u"^\\s*(syntax|scheme)\\s*(==|!=)\\s*(.+?)\\s*$"_s};
+    // `syntax`, `scheme`, or a key the plugin sets (`Plugin.setContext()`): `<id>.<key>`.
+    static const QRegularExpression clause{
+        u"^\\s*(syntax|scheme|[a-z0-9][a-z0-9-]*\\.[A-Za-z][A-Za-z0-9]*)\\s*(==|!=)\\s*(.+?)\\s*$"_s
+    };
     for (const QString &part : when.split(u"&&"_s)) {
         const QRegularExpressionMatch match{clause.match(part)};
         if (!match.hasMatch()) {
@@ -77,6 +80,15 @@ std::expected<Command, QString> readCommand(const QJsonObject &object, const QSt
     auto when{readCondition(object.value(u"when"_s).toString())};
     if (!when) {
         return std::unexpected{when.error()};
+    }
+    const auto foreign{std::ranges::find_if(*when, [&prefix](const Condition &condition) {
+        return condition.subject != u"syntax"_s && condition.subject != u"scheme"_s &&
+               !condition.subject.startsWith(prefix);
+    })};
+    if (foreign != when->end()) {
+        return std::unexpected{
+            tr("The command %1's condition reads another plugin's key, %2.").arg(command.id, foreign->subject)
+        };
     }
     command.when = std::move(*when);
     return command;
@@ -347,10 +359,19 @@ QString viewerFor(const QList<Viewer> &viewers, const QString &fileName)
     return found != viewers.end() ? found->component : QString{};
 }
 
-bool holds(const QList<Condition> &when, const QString &syntax, const QString &scheme)
+bool holds(
+    const QList<Condition> &when,
+    const QString &syntax,
+    const QString &scheme,
+    const QHash<QString, QString> &context
+)
 {
-    return std::ranges::all_of(when, [&syntax, &scheme](const Condition &condition) {
-        const QString &actual{condition.subject == QLatin1String("syntax") ? syntax : scheme};
+    return std::ranges::all_of(when, [&](const Condition &condition) {
+        const QString actual{
+            condition.subject == QLatin1String("syntax")
+                ? syntax
+                : (condition.subject == QLatin1String("scheme") ? scheme : context.value(condition.subject))
+        };
         return (actual == condition.value) == (condition.op == QLatin1String("=="));
     });
 }

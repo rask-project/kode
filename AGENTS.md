@@ -35,7 +35,7 @@ Guidance for AI agents working in this repository.
   `Rask.Platform` (`Appearance`, `SystemColors`), `Rask.Controls`
   (`BarButton` for the bars' buttons, `SearchBar`, `FilledTextField` for ⌘L's field, `HelpTag` for tooltips, `SegmentedControl` for Apply Fixes' scope, `Sheet` for the dialogs, `OverlayScrollBar` for the editor's
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
-  (`Alert`, `TextPrompt` for ssh's prompts (`multiline`: the Git plugin's commit message), `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
+  (`Alert`, `TextPrompt` for ssh's prompts (`multiline`, `firstLineLimit`: the Git plugin's commit message), `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
   `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `ContextMenus`:
   `systemItems` off in `Main.qml`, the context menus without macOS's AutoFill,
@@ -88,8 +88,9 @@ Guidance for AI agents working in this repository.
   window has them. `showDocument()` (not `show()`: that is the window's) puts a document in a
   split and closes the untouched new document it replaces.
 - `EditorPane.qml` — one split: a bar as in Qt Creator with Back and
-  Forward, the documents pop-up (the window's documents, by name;
-  `Popup.Native`), close document and the split buttons (`topInset`/
+  Forward, the documents pop-up (the window's documents, by name, a
+  plugin's letter for each from `FileDecorations` — a native menu has no
+  colors; `Popup.Native`), close document and the split buttons (`topInset`/
   `leadingInset` when it sits in the title bar; the window stays put while
   the pointer is on a button), then `SearchBar`, `GoToLine`, `TextEditor` and
   `StatusBar`; a comparison (`comparing`) shows `DiffView.qml` instead: two
@@ -296,7 +297,8 @@ Guidance for AI agents working in this repository.
   column, its content the view's `labelTip()` component made with the
   label's `line` and `key`, gone when it hides.
 - `DocumentSwitcher.qml` — the Ctrl+Tab popup, as in Qt Creator: every open
-  document, those the split showed first by recent use; Tab moves on while Control is held, releasing
+  document, those the split showed first by recent use, each name in its
+  `FileDecorations` color with its letter (dimmed when ignored); Tab moves on while Control is held, releasing
   it shows the one selected, Escape cancels.
 - `src/OpenDocuments.{h,cpp}` — `OpenDocuments` (QML singleton): every
   open `Document`, owned (`deleteLater`), most recently shown first, by
@@ -593,7 +595,11 @@ Guidance for AI agents working in this repository.
   `Plugin.setBadge()` (a count on a sidebar page's
   button, by folder: `Plugins::badge()`), `FileWatch` (changes to files and folders:
   `PluginHost::watch()`, a `QFileSystemWatcher` here, a file replaced by
-  renaming watched again, the agent's `watch/set` on a host) — SDK 1.6. Plugins see only these: nothing of the
+  renaming watched again, the agent's `watch/set` on a host) — SDK 1.6;
+  `Plugin.setContext()` (a value its commands' `when` reads as
+  `<id>.<key>`: `Host::setContext()`, `Plugins::setContext()`),
+  `ViewRef.escapePressed()` (`EditorView::escapePressed`),
+  `LineMark::Conflict` — SDK 1.7. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -618,7 +624,9 @@ Guidance for AI agents working in this repository.
   command, a syntax or a folder's file, loaded by `loadFromModule()`; the
   crash guard `plugins/loading`, until a plugin's library has loaded; safe mode `--safe-mode` or ⌥ held; each
   plugin's settings in `plugins/<id>/settings`; `PluginCommands`, a menu's
-  commands from the manifests whose `when` holds, Kode's shortcuts taken
+  commands from the manifests whose `when` holds (`syntax`, `scheme`, the
+  plugin's own context keys: `Manifest::holds()`, another plugin's key
+  refused when read), Kode's shortcuts taken
   away: `reserveShortcuts()`; `toolbarFor()` and `presenterFor()`, the
   manifests' toolbars and presenters by syntax, a presenter per document;
   `panelPages`, `sidebarPages`, `statusItems` (the window's places, each
@@ -741,7 +749,8 @@ Guidance for AI agents working in this repository.
     it started from a caret); ⌥↑/↓ (`addCaretVertically()`) add one on the
     row above/below at the same column (⌥⇧: with the selection's columns, a
     block); typing, deleting, pasting, ←/→ (with ⌥, ⌘, ⇧) and Home/End act at each,
-    any other move or Escape leaves one. A right click (⌃click) moves
+    any other move or Escape leaves one (an Escape nothing used emits
+    `escapePressed()`, for a plugin's `ViewRef`). A right click (⌃click) moves
     the caret there unless it lands on the selection and emits
     `contextMenuRequested()`, queued (a native menu runs its own loop). It
     sits in a `Flickable` (`contentX/Y`, `contentWidth/Height`); its edits
@@ -858,7 +867,7 @@ Guidance for AI agents working in this repository.
   - `Decorations` — a plugin's lines (SDK 1.6), the document's
     (`TextDocument::decorations()`, `decorationsChanged()`; moved by
     edits, cleared by new text): marks per line (added, changed, removed
-    above or below: the gutter's left edge; a click shows the plugin's tip
+    above or below, a conflict: the gutter's left edge, `markColor()`; a click shows the plugin's tip
     component, `markAt()`, `markTip()`, `markActivated()` for
     `LabelTip.qml`; Navigate > Next/Previous Change, ⌥F5/⌥⇧F5:
     `goToChange()`, round the end), spans (characters of a line tinted under the text: a comparison's
@@ -923,7 +932,9 @@ Guidance for AI agents working in this repository.
     fraction. Keeps only the lines it shows (each highlighted once, again
     when its start state changes; highlighting is the view's, lines it has
     not reached drawn plain until `highlightingAdvanced()`), drawn in chunks of 64 lines (one
-    vertex-colored geometry node each) that scrolling only moves.
+    vertex-colored geometry node each) that scrolling only moves; each
+    line's plugin mark (`Decorations`, `readMarks()` on
+    `decorationsChanged()`) a bar at its left edge, in the gutter's color.
   - `Matching` — free functions for the marks drawn behind the text: the
     bracket pairing with the one at the caret (bounded line scan), the
     word at the caret and its whole-word occurrences in the rows in view.

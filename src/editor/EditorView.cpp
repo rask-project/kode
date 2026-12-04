@@ -4468,9 +4468,8 @@ void EditorView::layoutLineDecorations()
 void EditorView::appendMarkTints(const Row &row, quint32 mark, qreal left, QList<Shape> &tints) const
 {
     const qreal height{static_cast<qreal>(row.rows) * m_lineHeight};
-    if ((mark & (Decorations::Added | Decorations::Changed)) != 0U) {
-        const QRgb color{(mark & Decorations::Added) != 0U ? m_colors.added : m_colors.changed};
-        tints.append({.rect = {left, row.top, markWidth, height}, .color = color});
+    if ((mark & (Decorations::Added | Decorations::Changed | Decorations::Conflict)) != 0U) {
+        tints.append({.rect = {left, row.top, markWidth, height}, .color = markColor(mark)});
     }
     // A triangle's place: a short bar across the line's edge.
     for (const auto [kind, edge] :
@@ -4482,6 +4481,17 @@ void EditorView::appendMarkTints(const Row &row, quint32 mark, qreal left, QList
             );
         }
     }
+}
+
+QRgb EditorView::markColor(quint32 mark) const noexcept
+{
+    if ((mark & Decorations::Conflict) != 0U) {
+        return m_colors.error;
+    }
+    if ((mark & Decorations::Added) != 0U) {
+        return m_colors.added;
+    }
+    return (mark & Decorations::Changed) != 0U ? m_colors.changed : m_colors.error;
 }
 
 qreal EditorView::markLeft() const
@@ -4902,6 +4912,9 @@ void EditorView::keyPressEvent(QKeyEvent *event)
         }
         emit textTyped(text);
         return;
+    }
+    if (event->key() == Qt::Key_Escape) {
+        emit escapePressed();
     }
     event->ignore();
 }

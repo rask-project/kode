@@ -55,6 +55,8 @@ public:
     Q_INVOKABLE void setBadge(const QString &page, const QUrl &folder, const QString &text);
     // SDK 1.6: one of its sidebar or panel pages (by component) shown in the active window.
     Q_INVOKABLE void showPage(const QString &page);
+    // SDK 1.7: `key`'s value for its commands' `when` ("<id>.<key> == <value>"); empty: unset.
+    Q_INVOKABLE void setContext(const QString &key, const QString &value);
 
 signals:
     void settingChanged(const QString &key);

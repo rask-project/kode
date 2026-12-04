@@ -79,19 +79,34 @@ Popup {
 
             required property Document modelData
             required property int index
+            // A plugin's letter and color for its file (git's), as the sidebar's.
+            readonly property var decoration: FileDecorations.revision >= 0 && row.modelData ? FileDecorations.at(row.modelData.fileUrl) : ({})
+            readonly property bool chosen: row.index === switcher.current
 
             width: ListView.view.width
             height: 28
 
             Label {
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.right: letter.left
                 anchors.leftMargin: 10
-                anchors.rightMargin: 10
+                anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: !row.modelData ? "" : row.modelData.modified ? row.modelData.fileName + " •" : row.modelData.fileName
-                color: row.index === switcher.current ? "white" : SystemColors.label
+                color: row.chosen ? "white" : row.decoration.color ?? SystemColors.label
+                opacity: row.decoration.dimmed ? 0.5 : 1
                 elide: Text.ElideMiddle
+            }
+
+            Label {
+                id: letter
+
+                anchors.right: parent.right
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.decoration.letter ?? ""
+                color: row.chosen ? "white" : row.decoration.color ?? SystemColors.secondaryLabel
+                font.weight: Font.DemiBold
             }
 
             TapHandler {
