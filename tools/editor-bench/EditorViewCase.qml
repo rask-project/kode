@@ -1,14 +1,20 @@
 import QtQuick
 
 // EditorView in a Flickable, kept in view as it scrolls, highlighting C++;
-// with the minimap beside it when showMinimap.
+// with the minimap beside it when showMinimap; a suggester's suggestions with one.
 Flickable {
     id: root
 
     property bool showMinimap: false
+    property InlineSuggester suggester: null
+    readonly property bool suggesting: editorView.suggesting
 
     function setText(text) {
         editorView.setText(text);
+    }
+
+    function suggest() {
+        editorView.suggest();
     }
 
     function prepareTyping() {
@@ -41,6 +47,7 @@ Flickable {
         contentY: root.contentY
         textColor: "black"
         syntax: "C++"
+        suggester: root.suggester
         font.family: "Menlo"
         font.pointSize: 13
         onCursorRectangleChanged: {

@@ -240,6 +240,31 @@ timed from there, leave layout out; they are synchronization only.
   characters in one color: ~100 KB whatever the file's size. Resident
   size moved by 0–7 MB between runs, within its noise.
 
+## Suggestions
+
+Plugins' P8: `kode-editor-bench suggester` is the `editorview` case with a
+suggestion shown through the keystrokes. A stand-in suggester answers at
+once with 400 of the letter typed and three more lines, so each keystroke
+keeps the rest and its row (the suggestion inserted into its text, three
+extra rows) is laid out again. That is the worst case: while one types
+without a pause no suggestion is asked (100 ms after the last move). Run
+with `run.sh` and `MODES="editorview suggester"`. Release build, Apple M1
+with 8 GB, macOS 27.2.1, Qt 6.12.0, on 2026-12-04.
+
+| Editor | Size (MB) | Keystroke update avg (ms) | Keystroke update max (ms) | Return update avg (ms) | Return update max (ms) | Scroll jump update avg (ms) | Scroll jump update max (ms) | Short scroll update avg (ms) | Short scroll update max (ms) | Memory (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| EditorView | 1.4 | 1.62 | 4.80 | 0.96 | 2.63 | 5.70 | 17.67 | 1.49 | 3.41 | 5 |
+| + suggestion | 1.4 | 2.09 | 5.12 | 0.98 | 3.12 | 5.65 | 13.92 | 1.40 | 2.67 | 5 |
+| EditorView | 11.2 | 3.59 | 6.02 | 0.89 | 2.11 | 5.45 | 11.12 | 1.37 | 4.77 | 12 |
+| + suggestion | 11.2 | 3.71 | 4.96 | 0.81 | 2.49 | 6.29 | 16.30 | 1.43 | 4.88 | 12 |
+| EditorView | 101.2 | 4.37 | 4.88 | 4.40 | 4.86 | 6.51 | 11.52 | 3.57 | 4.84 | 52 |
+| + suggestion | 101.2 | 4.50 | 4.95 | 4.34 | 4.63 | 6.47 | 12.42 | 3.56 | 5.47 | 52 |
+
+- A keystroke with a suggestion shown costs 0.1–0.5 ms more: its row's
+  400 characters and three rows laid out again. The rest is within the
+  runs' noise. Without a suggestion shown, typing only restarts a timer.
+- Memory is the same: the suggestion is a row's text, not kept elsewhere.
+
 ## Not covered by the prototype
 
 Selection, undo, preedit (marked text) display, soft wrap, horizontal

@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P7 done, P8 in part). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: **in progress** (P0–P8 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -611,7 +611,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P5 — The window's places: panel, sidebar, status bar, settings       | ✅     |
 | P6 — Processes, JSON-RPC, HTTP, secrets                              | ✅     |
 | P7 — Decorations, diagnostics, the diff view; Git                    | ✅     |
-| P8 — Inline completion; Sufflør                                      | 🟡     |
+| P8 — Inline completion; Sufflør                                      | ✅     |
 | P9 — Building; CMake                                                 | ⬜     |
 | P10 — Agents (ACP)                                                   | ⬜     |
 
@@ -824,7 +824,7 @@ letter, and its color in the switcher). ✅ SDK 1.8: diagnostics by source
 its own, past the text left out, moved by edits, back after new text, a file
 opened after; `reachesTheSdkFromQml` from QML).
 
-### P8 — Inline completion; Sufflør
+### P8 — Inline completion; Sufflør ✅
 
 Ghost text in `EditorView` (a row's suggestion laid out with it; Tab, ⇧Tab,
 ⌥→, Escape), the provider's request on a pause and its cancelling. The
@@ -837,7 +837,10 @@ the editor's side, Edit > Suggest, the manifest's settings in Settings >
 Plugins (a slice of P5); ✅ `rask-project/kode-sufflor` with llama.cpp;
 ✅ the API key in the Keychain (a `secret` setting, P6); ✅ the status item
 (tokens per second; the model and timings in its help tag: `Activity`); ✅
-Settings' test (`ServerTest`: the connection, the model, a field to try); ⬜ `editor-bench`;
+Settings' test (`ServerTest`: the connection, the model, a field to try); ✅ the
+chunks of other places within a slot's context (`/props`' `n_ctx`); ✅ tests
+against a stand-in server (`tst_infill`); ✅ `editor-bench` (`suggester`: a
+suggestion shown costs 0.1–0.5 ms a keystroke, `docs/editor-bench.md`);
 other providers not planned for now (none can be tested here).
 **Done when:** suggestions from a local Qwen appear as one pauses and Tab
 takes them; typing costs nothing more than before (`editor-bench`).

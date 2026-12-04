@@ -4,7 +4,8 @@
 #
 # Usage: tools/editor-bench/run.sh [BUILD_DIR]
 #        MODES="editorview minimap" tools/editor-bench/run.sh …   (some cases only)
-# Modes: textedit, editorview, minimap (EditorView with the minimap beside it).
+# Modes: textedit, editorview, minimap (EditorView with the minimap beside it),
+# suggester (EditorView with a suggestion shown while typing).
 # The files are made from Kode's and rask's sources, repeated, in
 # $TMPDIR/kode-bench. Each case runs in its own process and window.
 set -euo pipefail

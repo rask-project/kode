@@ -1,10 +1,14 @@
 // Measures one editor on one file and prints one line of results:
 //
-//   kode-editor-bench textedit|editorview|minimap FILE
+//   kode-editor-bench textedit|editorview|minimap|suggester FILE
 //       mode size_mb open_ms key_update_avg key_update_max key_frame_max
 //       return_update_avg return_update_max scroll_update_avg
 //       scroll_update_max step_update_avg step_update_max rss_delta_mb
 //   kode-editor-bench try FILE     opens FILE in EditorView to try it by hand
+//
+// "suggester" is EditorView with a suggestion shown through the keystrokes:
+// a stand-in suggester answers at once with text the keystrokes type, so the
+// suggestion's row is laid out again with each one (the rest kept).
 //
 // "open" is from handing the text to the editor to its first frame on
 // screen. For a keystroke in the middle of the text and for a jump of the
@@ -12,6 +16,8 @@
 // editor's own cost), "frame" until it is on screen (frameSwapped, which
 // waits for the display: 16.7 ms at 60 Hz when nothing is late). Reading and decoding the
 // file happen before the clock starts, the same for both editors.
+#include "InlineSuggester.h"
+
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
@@ -31,6 +37,32 @@
 
 namespace
 {
+
+// Answers every request at once: a line of what the keystrokes type, then more lines.
+class StandInSuggester : public kode::InlineSuggester
+{
+    Q_OBJECT
+public:
+    using InlineSuggester::InlineSuggester;
+
+    qint64 request(qint64 /*position*/, bool /*asked*/) override
+    {
+        const qint64 ticket{++m_ticket};
+        QMetaObject::invokeMethod(
+            this,
+            [this, ticket] {
+                emit suggested(ticket, QString(400, u'a') + QStringLiteral("\n    update();\n    return true;\n}"));
+            },
+            Qt::QueuedConnection
+        );
+        return ticket;
+    }
+    void cancel(qint64 /*ticket*/) override {}
+    void accepted(qint64 /*position*/, const QString & /*text*/) override {}
+
+private:
+    qint64 m_ticket{0};
+};
 
 constexpr qint32 keystrokes{100};
 constexpr qint32 scrollSteps{60};
@@ -162,6 +194,11 @@ int main(int argc, char *argv[])
         return 1;
     }
     root->setProperty("showMinimap", mode == QStringLiteral("minimap"));
+    StandInSuggester suggester;
+    const bool suggesting{mode == QStringLiteral("suggester")};
+    if (suggesting) {
+        root->setProperty("suggester", QVariant::fromValue(&suggester));
+    }
     view.resize(900, 700);
     view.setPosition(300, 120);
     view.show();
@@ -188,6 +225,13 @@ int main(int argc, char *argv[])
 
     QMetaObject::invokeMethod(root, "prepareTyping");
     waitForFrame(view, timer);
+    if (suggesting) {
+        QMetaObject::invokeMethod(root, "suggest");
+        for (qint32 i{0}; i < 60 && !root->property("suggesting").toBool(); ++i) {
+            waitForFrame(view, timer);
+        }
+        waitForFrame(view, timer);
+    }
     QList<qreal> keyUpdate;
     QList<qreal> keyFrame;
     for (qint32 i{0}; i < keystrokes; ++i) {
@@ -247,3 +291,5 @@ int main(int argc, char *argv[])
     );
     return 0;
 }
+
+#include "main.moc"
