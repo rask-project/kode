@@ -356,11 +356,11 @@ ApplicationWindow {
         };
     }
 
-    width: 1024
-    height: 768
+    width: 1152
+    height: 720
     // Room for the splits side by side, the right panel and the sidebar: none of them goes under another.
-    minimumWidth: Math.max(400, editorColumn.SplitView.minimumWidth + (root.sidebarVisible ? sidebar.SplitView.minimumWidth + 1 : 0))
-    minimumHeight: 240
+    minimumWidth: Math.max(640, editorColumn.SplitView.minimumWidth + (root.sidebarVisible ? sidebar.SplitView.minimumWidth + 1 : 0))
+    minimumHeight: 400
     // Feeds the Window menu and the window switcher; the title bar shows none.
     title: activeDocument ? activeDocument.fileName : (folder.toString() !== "" ? decodeURIComponent(folder.toString().split("/").pop()) : "Kode")
     flags: Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint

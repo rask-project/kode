@@ -21,12 +21,12 @@ import Kode
 Window {
     id: root
 
-    width: 720
-    height: 480
-    minimumWidth: 720
-    maximumWidth: 720
-    minimumHeight: 480
-    maximumHeight: 480
+    width: 1024
+    height: 768
+    minimumWidth: 1024
+    maximumWidth: 1024
+    minimumHeight: 768
+    maximumHeight: 768
     // Feeds the Window menu and the window switcher; the section title is drawn by QML.
     title: settings.currentTitle
     // Close and minimize only (no zoom), content under a transparent title bar.
