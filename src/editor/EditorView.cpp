@@ -59,6 +59,8 @@ constexpr qreal topPadding{6.0};
 constexpr qreal caretWidth{2.0};
 // Lines laid out above and below the view, so short scrolls need no layout.
 constexpr qsizetype overscan{4};
+// How far a presenter's joined lines are looked for around a caret.
+constexpr qsizetype joinedReach{4096};
 // The gutter's column of labels: a color bar, then the text, apart by a gap; a change's mark.
 constexpr qreal labelBar{3.0};
 constexpr qreal labelGap{6.0};
@@ -2703,9 +2705,26 @@ bool EditorView::editingLine(qsizetype line, qsizetype cursorLine) const
     if (line == cursorLine) {
         return true;
     }
-    return std::ranges::any_of(m_others, [this, line](const TextDocument::Caret &other) {
-        return buffer().lineAt(other.cursor) == line;
+    return std::ranges::any_of(m_editedLines, [line](const std::pair<qsizetype, qsizetype> &lines) {
+        return line >= lines.first && line <= lines.second;
     });
+}
+
+std::pair<qsizetype, qsizetype> EditorView::joinedLines(qsizetype line) const
+{
+    if (!presented()) {
+        return {line, line};
+    }
+    const auto joined{[this](qsizetype at) { return (m_presenter->look(at).block & sdk::LineLook::Joined) != 0U; }};
+    qsizetype first{line};
+    while (first > 0 && line - first < joinedReach && joined(first)) {
+        --first;
+    }
+    qsizetype last{line};
+    while (last + 1 < buffer().lineCount() && last - line < joinedReach && joined(last + 1)) {
+        ++last;
+    }
+    return {first, last};
 }
 
 qreal EditorView::headingScale(qint32 level) noexcept
@@ -2935,6 +2954,11 @@ qsizetype EditorView::layoutRows()
     // Folded lines between them included.
     const qsizetype count{lastVisibleLine() - first};
     const qsizetype cursorLine{buffer().lineAt(m_cursor)};
+    m_editedLines.clear();
+    m_editedLines.emplace_back(joinedLines(cursorLine));
+    for (const TextDocument::Caret &other : m_others) {
+        m_editedLines.emplace_back(joinedLines(buffer().lineAt(other.cursor)));
+    }
     const qsizetype baseRow{rowOfLine(first)};
     // Down to this row (overscan included): wrapped lines take several.
     const qsizetype lastRow{
@@ -4365,7 +4389,8 @@ void EditorView::layoutFoldMarks()
     for (const Row &row : m_rows) {
         const bool folded{m_folds.foldedUnder(row.line)};
         const bool opens{indented ? folding::opensIndentedBlock(buffer(), row.line, indentWidth()) : row.opens > 0};
-        if (!folded && !(active && opens)) {
+        // A collapsed line (no room) shows no marker over the row below it.
+        if (row.rows == 0 || (!folded && !(active && opens))) {
             continue;
         }
         m_foldMarks.append({.key = (row.line * 2) + (folded ? 1 : 0), .top = row.top});

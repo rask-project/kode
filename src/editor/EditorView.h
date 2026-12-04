@@ -640,8 +640,10 @@ private:
     [[nodiscard]] qsizetype textRow(qsizetype row, bool up) const;
     // After m_wrapIndex's reset: the lines with actions take their row.
     void countActionRows();
-    // A caret (or a composition) is on `line`: it shows its text.
+    // A caret (or a composition) is on `line`, or on a line joined to it (m_editedLines): it shows its text.
     [[nodiscard]] bool editingLine(qsizetype line, qsizetype cursorLine) const;
+    // The lines shown as typed with `line` (the presenter's Joined ones around it).
+    [[nodiscard]] std::pair<qsizetype, qsizetype> joinedLines(qsizetype line) const;
     // The presenter, or what it shows, changed: everything laid out again.
     void lookChanged();
     // Some lines look otherwise: they are counted again (m_lookLines, in updatePolish()) and laid out.
@@ -918,6 +920,8 @@ private:
     // The selections selectBlock() grew from, for unselectBlock(), and the one it made.
     QList<std::pair<qint64, qint64>> m_blockSteps;
     std::pair<qint64, qint64> m_blockSelection{-1, -1};
+    // The lines the carets show as typed (joinedLines()), set by layoutRows().
+    QList<std::pair<qsizetype, qsizetype>> m_editedLines;
     // Lines whose look changed, to count again in updatePolish(); -1: none.
     std::pair<qsizetype, qsizetype> m_lookLines{-1, -1};
     QList<QRectF> m_bracketRects;

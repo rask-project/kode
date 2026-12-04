@@ -834,7 +834,9 @@ Guidance for AI agents working in this repository.
     (kept in code blocks), a hidden span takes no room (letter spacing of
     minus its advance), pads add room, a heading is larger over
     `headingSpan()` rows (counted in the `WrapIndex`, used then even without
-    wrapping); lines with a caret show their text, syntax faint. Shapes
+    wrapping); lines with a caret show their text, syntax faint, and so do
+    the lines joined to them (`Joined`, a drawn block's: `joinedLines()`,
+    `m_editedLines`); a collapsed line takes no room nor a fold marker. Shapes
     (code and highlight bands, strikeouts — Qt Quick leaves a layout's out —,
     rules, table lines, bullets, checkboxes, quote bars) in one
     vertex-colored node (key caps too); images under a row's text (in its

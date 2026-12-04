@@ -69,11 +69,13 @@ public:
     {
         kode::sdk::LineLook look;
         look.heading = headings.value(line);
+        look.block = blocks.value(line);
         asked.append(line);
         return look;
     }
 
     QHash<qsizetype, qint32> headings;
+    QHash<qsizetype, quint32> blocks;
     QList<qsizetype> asked;
 };
 
@@ -1352,6 +1354,46 @@ void TestEditorView::presentedLinesChangeAlone()
     QCoreApplication::processEvents();
     QCOMPARE(editor.contentHeight(), plain);
     QVERIFY(heading > plain);
+}
+
+void TestEditorView::joinedLinesShowTogether()
+{
+    using Look = kode::sdk::LineLook;
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({400.0, 300.0});
+    window.resize(400, 300);
+    window.show();
+    editor.setText(QStringLiteral("a\nfence\nx\ny\nend\nb"));
+    StandInPresenter presenter;
+    // Lines 1–4 one block: 1–3 collapsed, 2–4 joined to the line above.
+    presenter.blocks = {
+        {1, Look::Collapsed},
+        {2, Look::Collapsed | Look::Joined},
+        {3, Look::Collapsed | Look::Joined},
+        {4, Look::Joined}
+    };
+    editor.setPresenter(&presenter);
+    editor.setPresenting(true);
+    editor.setCursorPosition(0);
+    QTRY_VERIFY(!presenter.asked.isEmpty());
+    QVERIFY(!window.grabWindow().isNull());
+    const qreal collapsed{editor.contentHeight()};
+
+    // The caret on the block's last line: all of it shows.
+    editor.setCursorPosition(editor.text().indexOf(QStringLiteral("end")));
+    QVERIFY(!window.grabWindow().isNull());
+    QTRY_VERIFY(editor.contentHeight() > collapsed);
+    const qreal shown{editor.contentHeight()};
+
+    // On its first line too; off it, collapsed again.
+    editor.setCursorPosition(editor.text().indexOf(QStringLiteral("fence")));
+    QVERIFY(!window.grabWindow().isNull());
+    QCOMPARE(editor.contentHeight(), shown);
+    editor.setCursorPosition(editor.text().size());
+    QVERIFY(!window.grabWindow().isNull());
+    QTRY_COMPARE(editor.contentHeight(), collapsed);
 }
 
 void TestEditorView::decorationsFollowEdits()

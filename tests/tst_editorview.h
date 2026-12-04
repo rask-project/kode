@@ -73,6 +73,7 @@ private slots:
     void staleSuggestionsAreDropped();
     void suggestionAskedOnlyOnceTypingPauses();
     void presentedLinesChangeAlone();
+    void joinedLinesShowTogether();
     void decorationsFollowEdits();
     void labelShowsAfterTheCaretsLineOnly();
     void labelColumnWidensTheGutter();

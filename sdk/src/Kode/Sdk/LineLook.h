@@ -49,6 +49,10 @@ struct LineLook {
     static constexpr quint32 Centered{1U << 5U};
     // No room unless the caret is on it (a table's delimiter row).
     static constexpr quint32 Collapsed{1U << 6U};
+    // Shown as typed with the line above whenever a caret is on either: a
+    // block written over several lines (a diagram, display math), its
+    // first line without it. SDK 1.9.
+    static constexpr quint32 Joined{1U << 7U};
 
     struct Span {
         qint32 start{0};
