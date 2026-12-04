@@ -62,6 +62,7 @@ private slots:
     void foldsTheBlockAroundTheCaret();
     void selectsGrowingBlocks();
     void togglesCommentsByTheLanguage();
+    void movesLinesUpAndDown();
     void foldsTheBlockStartingOnTheCaretsLine();
     void movesPastFoldsAndOpensThemForEdits();
     void foldsByIndentation();

@@ -2186,6 +2186,35 @@ void EditorView::toggleLineComment()
     });
 }
 
+void EditorView::moveLines(bool down)
+{
+    clearOthers();
+    const qsizetype firstLine{buffer().lineAt(selectionStart())};
+    qsizetype lastLine{buffer().lineAt(selectionEnd())};
+    // A selection ending at the start of a line leaves that line out.
+    if (hasSelection() && lastLine > firstLine && selectionEnd() == buffer().lineStart(lastLine)) {
+        --lastLine;
+    }
+    if (down ? lastLine + 1 >= buffer().lineCount() : firstLine == 0) {
+        return;
+    }
+    const qsizetype start{buffer().lineStart(firstLine)};
+    const QString lines{buffer().text(start, buffer().lineStart(lastLine) + buffer().lineLength(lastLine) - start)};
+    const qsizetype other{down ? lastLine + 1 : firstLine - 1};
+    const QString passed{buffer().line(other)};
+    const qsizetype from{down ? start : buffer().lineStart(other)};
+    const qsizetype delta{down ? passed.size() + 1 : -(passed.size() + 1)};
+    const qsizetype anchor{m_anchor + delta};
+    const qsizetype cursor{m_cursor + delta};
+    const bool selected{hasSelection()};
+    replace(from, lines.size() + passed.size() + 1, down ? passed + u'\n' + lines : lines + u'\n' + passed, false);
+    if (selected) {
+        select(anchor, cursor);
+        return;
+    }
+    moveCaret(cursor, Select::Collapse);
+}
+
 void EditorView::toggleBlockComment()
 {
     const commenting::Markers markers{commentMarkers()};
@@ -4711,6 +4740,18 @@ QQmlComponent *EditorView::markTip() const
 
 // --- input -------------------------------------------------------------------
 
+// ↑/↓: a row; with ⌘ the text's start or end; with ⌥⌘ the lines moved.
+void EditorView::moveUpOrDown(bool down, bool command, bool option, Select select)
+{
+    if (command && option) {
+        moveLines(down);
+    } else if (command) {
+        moveCaret(down ? buffer().length() : 0, select);
+    } else {
+        moveVertically(down ? 1 : -1, select);
+    }
+}
+
 bool EditorView::handleNavigation(const QKeyEvent *event)
 {
     // On macOS, ControlModifier is ⌘, AltModifier ⌥ and MetaModifier ⌃.
@@ -4744,18 +4785,8 @@ bool EditorView::handleNavigation(const QKeyEvent *event)
         }
         return true;
     case Qt::Key_Up:
-        if (command) {
-            moveCaret(0, select);
-        } else {
-            moveVertically(-1, select);
-        }
-        return true;
     case Qt::Key_Down:
-        if (command) {
-            moveCaret(buffer().length(), select);
-        } else {
-            moveVertically(1, select);
-        }
+        moveUpOrDown(event->key() == Qt::Key_Down, command, option, select);
         return true;
     case Qt::Key_Home:
         moveCaret(lineStart, select);

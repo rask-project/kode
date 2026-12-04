@@ -968,6 +968,46 @@ void TestEditorView::togglesCommentsByTheLanguage()
     QCOMPARE(editor.text(), QStringLiteral("if x:\n    # y = 1\n"));
 }
 
+void TestEditorView::movesLinesUpAndDown()
+{
+    kode::EditorView editor;
+    editor.setText(QStringLiteral("one\ntwo\nthree"));
+    // The caret's line, the caret along at its column.
+    editor.setCursorPosition(5);
+    editor.moveLines(false);
+    QCOMPARE(editor.text(), QStringLiteral("two\none\nthree"));
+    QCOMPARE(editor.cursorPosition(), 1);
+    editor.moveLines(false);
+    QCOMPARE(editor.text(), QStringLiteral("two\none\nthree"));
+    // Down past the last line, which has no line break.
+    editor.setCursorPosition(4);
+    editor.moveLines(true);
+    QCOMPARE(editor.text(), QStringLiteral("two\nthree\none"));
+    QCOMPARE(editor.cursorPosition(), 10);
+    editor.moveLines(true);
+    QCOMPARE(editor.text(), QStringLiteral("two\nthree\none"));
+    // A selection's lines, a selection ending at a line's start leaving it out; one undo step each.
+    editor.select(4, 14);
+    editor.moveLines(false);
+    QCOMPARE(editor.text(), QStringLiteral("three\none\ntwo"));
+    QCOMPARE(editor.selectedText(), QStringLiteral("three\none"));
+    editor.select(0, 6);
+    editor.moveLines(true);
+    QCOMPARE(editor.text(), QStringLiteral("one\nthree\ntwo"));
+    QCOMPARE(editor.selectedText(), QStringLiteral("three\n"));
+    editor.undo();
+    QCOMPARE(editor.text(), QStringLiteral("three\none\ntwo"));
+
+    // ⌥⌘↑/↓ in the editor itself, not ⌘↑'s start of the text.
+    editor.setCursorPosition(7);
+    press(editor, Qt::Key_Down, Qt::ControlModifier | Qt::AltModifier);
+    QCOMPARE(editor.text(), QStringLiteral("three\ntwo\none"));
+    press(editor, Qt::Key_Up, Qt::ControlModifier | Qt::AltModifier);
+    press(editor, Qt::Key_Up, Qt::ControlModifier | Qt::AltModifier);
+    QCOMPARE(editor.text(), QStringLiteral("one\nthree\ntwo"));
+    QCOMPARE(editor.cursorPosition(), 1);
+}
+
 void TestEditorView::foldsTheBlockStartingOnTheCaretsLine()
 {
     kode::EditorView editor;

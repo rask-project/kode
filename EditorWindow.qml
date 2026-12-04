@@ -1005,6 +1005,23 @@ ApplicationWindow {
                 }
             }
             MenuItem {
+                // ⌥⌘↑ / ⌥⌘↓, as Qt Creator's Move Line Up/Down on macOS.
+                action: Action {
+                    text: qsTr("Move Line Up")
+                    enabled: root.editor !== null
+                    shortcut: "Ctrl+Alt+Up"
+                    onTriggered: root.editor.moveLines(false)
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: qsTr("Move Line Down")
+                    enabled: root.editor !== null
+                    shortcut: "Ctrl+Alt+Down"
+                    onTriggered: root.editor.moveLines(true)
+                }
+            }
+            MenuItem {
                 // ⌘/ as in Xcode, VS Code and Qt Creator.
                 action: Action {
                     id: lineCommentAction
