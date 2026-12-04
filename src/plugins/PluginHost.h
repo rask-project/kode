@@ -105,6 +105,8 @@ public:
     void trash(const QUrl &url, const QObject *context, Written done) override;
     void list(const QUrl &folder, const QObject *context, Listed done) override;
     void decorateFiles(const QUrl &folder, const QList<sdk::FileDecoration> &files) override;
+    void setProblems(const QString &source, const QUrl &file, const QList<sdk::Problem> &problems) override;
+    void clearProblems(const QString &source) override;
     void diffLines(
         const QString &before,
         const QString &after,
@@ -144,6 +146,8 @@ private:
     void followEdits(Document *document, quint64 id);
     [[nodiscard]] Document *document(quint64 id) const { return m_documents.value(id).data(); }
     [[nodiscard]] TextDocument *textOf(quint64 id) const;
+    // The plugins' problems in `document`'s file, every source's.
+    void showProblems(Document &document) const;
 
     QPointer<OpenDocuments> m_open;
     std::unique_ptr<Plugins> m_plugins;
@@ -154,6 +158,8 @@ private:
     QHash<const Document *, quint64> m_ids;
     // The plugins' watched URLs, counted (FileWatch); those here through m_watcher.
     QHash<QUrl, qint64> m_watched;
+    // The plugins' problems by source, then file: shown in a document as it opens or loads.
+    QHash<QString, QHash<QUrl, QList<sdk::Problem>>> m_problems;
     QFileSystemWatcher m_watcher;
     quint64 m_next{1};
     quint64 m_flags{0};

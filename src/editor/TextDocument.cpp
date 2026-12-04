@@ -135,6 +135,22 @@ void TextDocument::setLintDiagnostics(QList<Diagnostic> diagnostics)
     mergeDiagnostics();
 }
 
+void TextDocument::setSourceDiagnostics(const QString &source, QList<Diagnostic> diagnostics)
+{
+    const auto found{std::ranges::find(m_sourced, source, &Sourced::source)};
+    if (found == m_sourced.end() && diagnostics.isEmpty()) {
+        return;
+    }
+    if (found == m_sourced.end()) {
+        m_sourced.emplace_back(Sourced{.source = source, .diagnostics = std::move(diagnostics)});
+    } else if (diagnostics.isEmpty()) {
+        m_sourced.erase(found);
+    } else {
+        found->diagnostics = std::move(diagnostics);
+    }
+    mergeDiagnostics();
+}
+
 void TextDocument::mergeDiagnostics()
 {
     m_diagnostics = m_served;
@@ -144,6 +160,9 @@ void TextDocument::mergeDiagnostics()
             return served.start == linted.start && served.end == linted.end && served.code == linted.code;
         });
     });
+    for (const Sourced &sourced : m_sourced) {
+        m_diagnostics.append(sourced.diagnostics);
+    }
     std::ranges::stable_sort(m_diagnostics, {}, &Diagnostic::start);
     emit diagnosticsChanged();
 }
@@ -253,6 +272,7 @@ void TextDocument::setBuffer(TextBuffer buffer, bool keepPlace)
         m_diagnostics.clear();
         m_served.clear();
         m_linted.clear();
+        m_sourced.clear();
         emit diagnosticsChanged();
     }
     if (!m_semantic.isEmpty()) {
@@ -465,8 +485,8 @@ void TextDocument::apply(qsizetype position, const QString &from, const QString 
         }
         return at >= position + removed ? at + inserted - removed : position + inserted;
     }};
-    for (QList<Diagnostic> *const list : {&m_diagnostics, &m_served, &m_linted}) {
-        for (Diagnostic &diagnostic : *list) {
+    const auto move{[&moved](QList<Diagnostic> &list) {
+        for (Diagnostic &diagnostic : list) {
             diagnostic.start = moved(diagnostic.start);
             diagnostic.end = moved(diagnostic.end);
             for (Fix &fix : diagnostic.fixes) {
@@ -477,6 +497,12 @@ void TextDocument::apply(qsizetype position, const QString &from, const QString 
                 }
             }
         }
+    }};
+    for (QList<Diagnostic> *const list : {&m_diagnostics, &m_served, &m_linted}) {
+        move(*list);
+    }
+    for (Sourced &sourced : m_sourced) {
+        move(sourced.diagnostics);
     }
     emit replaced(position, from, to);
     emit textChanged();

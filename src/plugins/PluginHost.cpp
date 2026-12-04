@@ -127,6 +127,42 @@ private:
     std::function<void(Result)> m_done;
 };
 
+qsizetype offsetOf(const TextBuffer &buffer, qint64 line, qint64 column)
+{
+    return buffer.lineStart(line) + std::clamp<qsizetype>(column, 0, buffer.lineLength(line));
+}
+
+// A plugin's problems as the editor's diagnostics, those past the text left out.
+QList<TextDocument::Diagnostic>
+diagnosticsOf(const TextBuffer &buffer, const QString &source, const QList<sdk::Problem> &problems)
+{
+    QList<TextDocument::Diagnostic> diagnostics;
+    for (const sdk::Problem &problem : problems) {
+        if (problem.line < 0 || problem.line >= buffer.lineCount()) {
+            continue;
+        }
+        const qsizetype start{offsetOf(buffer, problem.line, problem.column)};
+        const bool ended{
+            problem.endLine > problem.line || (problem.endLine == problem.line && problem.endColumn >= problem.column)
+        };
+        const qsizetype end{
+            ended ? offsetOf(buffer, std::min<qint64>(problem.endLine, buffer.lineCount() - 1), problem.endColumn)
+                  : buffer.lineStart(problem.line) + buffer.lineLength(problem.line)
+        };
+        diagnostics.emplace_back(TextDocument::Diagnostic{
+            .message = problem.message,
+            .source = source,
+            .code = problem.code,
+            .link = problem.link,
+            .fixes = {},
+            .start = start,
+            .end = std::max(start, end),
+            .severity = std::clamp<qint64>(problem.severity, sdk::Problem::Error, sdk::Problem::Hint),
+        });
+    }
+    return diagnostics;
+}
+
 // `ready` with the connection of `url`'s host once online, or why not.
 void withHost(const QUrl &url, const QObject *context, remote::Host::Ready ready)
 {
@@ -233,6 +269,7 @@ void PluginHost::sync()
             m_ids.insert(document, id);
             m_documents.insert(id, document);
             follow(document, id);
+            showProblems(*document);
             emit documentOpened(id);
         }
     }
@@ -278,6 +315,10 @@ void PluginHost::follow(Document *document, quint64 id)
         followEdits(document, id);
     }
     connect(document->textDocument(), &TextDocument::syntaxChanged, this, state);
+    // New text (loaded, reloaded) drops every diagnostic: the plugins' again.
+    connect(document->textDocument(), &TextDocument::reset, this, [this, document]() { showProblems(*document); });
+    connect(document, &Document::loadingChanged, this, [this, document]() { showProblems(*document); });
+    connect(document, &Document::fileUrlChanged, this, [this, document]() { showProblems(*document); });
     connect(
         document->textDocument(),
         &TextDocument::actionActivated,
@@ -381,6 +422,47 @@ TextDocument *PluginHost::textOf(quint64 id) const
 {
     Document *const document{this->document(id)};
     return document != nullptr ? document->textDocument() : nullptr;
+}
+
+void PluginHost::setProblems(const QString &source, const QUrl &file, const QList<sdk::Problem> &problems)
+{
+    if (problems.isEmpty()) {
+        if (const auto found{m_problems.find(source)}; found != m_problems.end()) {
+            found->remove(file);
+        }
+    } else {
+        m_problems[source].insert(file, problems);
+    }
+    for (const QPointer<Document> &document : std::as_const(m_documents)) {
+        if (document != nullptr && document->fileUrl() == file && !document->loading()) {
+            const TextBuffer &buffer{document->textDocument()->buffer()};
+            document->textDocument()->setSourceDiagnostics(source, diagnosticsOf(buffer, source, problems));
+        }
+    }
+}
+
+void PluginHost::clearProblems(const QString &source)
+{
+    const QHash<QUrl, QList<sdk::Problem>> files{m_problems.take(source)};
+    for (const QPointer<Document> &document : std::as_const(m_documents)) {
+        if (document != nullptr && files.contains(document->fileUrl())) {
+            document->textDocument()->setSourceDiagnostics(source, {});
+        }
+    }
+}
+
+void PluginHost::showProblems(Document &document) const
+{
+    if (document.loading()) {
+        return;
+    }
+    TextDocument *const text{document.textDocument()};
+    for (auto source{m_problems.cbegin()}; source != m_problems.cend(); ++source) {
+        text->setSourceDiagnostics(
+            source.key(),
+            diagnosticsOf(text->buffer(), source.key(), source.value().value(document.fileUrl()))
+        );
+    }
 }
 
 void PluginHost::setMarks(quint64 id, const QList<sdk::LineMark> &marks, QObject *tip)

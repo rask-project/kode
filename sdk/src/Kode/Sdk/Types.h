@@ -101,4 +101,25 @@ struct FileDecoration {
     quint64 flags{0U};
 };
 
+// SDK 1.8: a problem a plugin found in a file (a build's error), from
+// line:column to endLine:endColumn (0-based; columns in UTF-16 code units,
+// as QString's; an end before the start: to the line's end).
+struct Problem {
+    // The Language Server Protocol's severities.
+    static constexpr qint64 Error{1};
+    static constexpr qint64 Warning{2};
+    static constexpr qint64 Information{3};
+    static constexpr qint64 Hint{4};
+
+    QString message;
+    // The check or error's code, and its page ("https://…"); empty: none.
+    QString code;
+    QString link;
+    qint64 line{0};
+    qint64 column{0};
+    qint64 endLine{-1};
+    qint64 endColumn{-1};
+    qint64 severity{Error};
+};
+
 } // namespace kode::sdk

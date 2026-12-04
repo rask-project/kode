@@ -2,7 +2,7 @@
 # backing the QML module Kode.Sdk, embedded in Kode.app. Versioned on its
 # own: plugins load in any Kode with the same major and a later minor.
 set(KODE_SDK_VERSION_MAJOR 1)
-set(KODE_SDK_VERSION_MINOR 7)
+set(KODE_SDK_VERSION_MINOR 8)
 set(KODE_SDK_VERSION "${KODE_SDK_VERSION_MAJOR}.${KODE_SDK_VERSION_MINOR}.0")
 set(KODE_SDK_VERSION_MAJOR ${KODE_SDK_VERSION_MAJOR} PARENT_SCOPE)
 set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)
@@ -10,6 +10,7 @@ set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)
 include(GenerateExportHeader)
 
 set(public_headers
+    src/Kode/Sdk/Diagnostics.h
     src/Kode/Sdk/Diff.h
     src/Kode/Sdk/DocumentRef.h
     src/Kode/Sdk/FileWatch.h
@@ -29,6 +30,7 @@ set(public_headers
     src/Kode/Sdk/Workspace.h
 )
 set(sources
+    src/Kode/Sdk/Diagnostics.cpp
     src/Kode/Sdk/Diff.cpp
     src/Kode/Sdk/DocumentRef.cpp
     src/Kode/Sdk/FileWatch.cpp

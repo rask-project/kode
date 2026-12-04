@@ -7,6 +7,7 @@
 #include "PluginViews.h"
 #include "TextDocument.h"
 
+#include <Kode/Sdk/Diagnostics.h>
 #include <Kode/Sdk/Diff.h>
 #include <Kode/Sdk/DocumentRef.h>
 #include <Kode/Sdk/FileWatch.h>
@@ -37,9 +38,11 @@
 #include <optional>
 
 using namespace Qt::StringLiterals;
+using kode::sdk::Diagnostics;
 using kode::sdk::DocumentRef;
 using kode::sdk::Edit;
 using kode::sdk::LineMark;
+using kode::sdk::Problem;
 using kode::sdk::Workspace;
 
 namespace
@@ -245,6 +248,72 @@ void TestSdk::decoratesADocumentsLines()
     ref->setMarks({});
     QCOMPARE(decorations.mark(1), 0U);
     QVERIFY(decorations.label(0) != nullptr);
+}
+
+void TestSdk::showsAPluginsProblems()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    const QUrl built{createFile(m_files, u"built.cpp"_s, "int a;\nint b;\nint c;")};
+    const QUrl later{createFile(m_files, u"later.cpp"_s, "int d;\nint e;")};
+    // Set before the file opens: shown once it does.
+    Diagnostics::set(
+        u"build"_s,
+        later,
+        {{.message = u"later"_s, .line = 1, .column = 4, .endLine = 1, .endColumn = 5}}
+    );
+    kode::Document *const document{documents.open(built)};
+    kode::TextDocument &text{*document->textDocument()};
+    QSignalSpy changed{&text, &kode::TextDocument::diagnosticsChanged};
+
+    text.setDiagnostics({{.message = u"server"_s, .start = 0, .end = 3}});
+    // A problem past the text is left out; one without an end goes to its line's end.
+    Diagnostics::set(
+        u"cmake"_s,
+        built,
+        {{.message = u"b"_s, .code = u"E1"_s, .line = 1, .column = 4, .endLine = 1, .endColumn = 5},
+         {.message = u"gone"_s, .line = 9},
+         {.message = u"c"_s, .line = 2, .column = 4, .severity = Problem::Warning}}
+    );
+    QCOMPARE(changed.count(), 2);
+    QCOMPARE(text.diagnostics().size(), 3);
+    const kode::TextDocument::Diagnostic &b{text.diagnostics().at(1)};
+    QCOMPARE(b.message, u"b"_s);
+    QCOMPARE(b.source, u"cmake"_s);
+    QCOMPARE(b.code, u"E1"_s);
+    QCOMPARE(b.start, 11);
+    QCOMPARE(b.end, 12);
+    QCOMPARE(text.diagnostics().at(2).end, 20);
+    QCOMPARE(text.errorCount(), 2);
+    QCOMPARE(text.warningCount(), 1);
+
+    // Each source its own set: another beside it, the server's kept.
+    Diagnostics::set(u"other"_s, built, {{.message = u"o"_s, .line = 0}});
+    Diagnostics::set(u"cmake"_s, built, {{.message = u"b2"_s, .line = 1, .column = 4}});
+    QCOMPARE(text.diagnostics().size(), 3);
+    QCOMPARE(text.diagnostics().at(0).message, u"server"_s);
+    QVERIFY(std::ranges::any_of(text.diagnostics(), [](const auto &d) { return d.message == u"b2"_s; }));
+    QVERIFY(std::ranges::any_of(text.diagnostics(), [](const auto &d) { return d.message == u"o"_s; }));
+
+    // Edits move them.
+    text.replace(0, 0, u"//\n"_s, false, {});
+    const auto b2{std::ranges::find(text.diagnostics(), u"b2"_s, &kode::TextDocument::Diagnostic::message)};
+    QCOMPARE(b2->start, 14);
+
+    // New text drops every diagnostic; the plugins' come back.
+    text.setText(u"int a;\nint b;\nint c;"_s);
+    QCOMPARE(text.diagnostics().size(), 2);
+
+    Diagnostics::clear(u"cmake"_s);
+    QCOMPARE(text.diagnostics().size(), 1);
+    Diagnostics::set(u"other"_s, built, {});
+    QVERIFY(text.diagnostics().isEmpty());
+
+    kode::Document *const opened{documents.open(later)};
+    QCOMPARE(opened->textDocument()->diagnostics().size(), 1);
+    QCOMPARE(opened->textDocument()->diagnostics().front().start, 11);
+    Diagnostics::clear(u"build"_s);
+    QVERIFY(opened->textDocument()->diagnostics().isEmpty());
 }
 
 void TestSdk::trashesFiles()
@@ -591,7 +660,7 @@ void TestSdk::reachesTheSdkFromQml()
     kode::OpenDocuments documents;
     const kode::PluginHost host{documents};
     const QUrl file{createFile(m_files, u"qml.txt"_s, "from QML")};
-    documents.open(file);
+    kode::Document *const document{documents.open(file)};
 
     QQmlEngine engine;
     QQmlComponent component{&engine};
@@ -603,7 +672,10 @@ QtObject {
     property int count: Workspace.documents.length
     property string name: Workspace.document(file)?.name ?? ""
     property string read
-    Component.onCompleted: Files.readText(file, (error, text) => read = error || text)
+    Component.onCompleted: {
+        Files.readText(file, (error, text) => read = error || text);
+        Diagnostics.setProblems("qml", file, [{line: 0, column: 5, endLine: 0, endColumn: 8, message: "m", severity: 2}]);
+    }
 })"_ba,
         QUrl{u"qrc:/test.qml"_s}
     );
@@ -612,6 +684,11 @@ QtObject {
     QCOMPARE(object->property("count").toInt(), 1);
     QCOMPARE(object->property("name").toString(), u"qml.txt"_s);
     QTRY_COMPARE(object->property("read").toString(), u"from QML"_s);
+    const QList<kode::TextDocument::Diagnostic> &problems{document->textDocument()->diagnostics()};
+    QCOMPARE(problems.size(), 1);
+    QCOMPARE(problems.front().start, 5);
+    QCOMPARE(problems.front().end, 8);
+    QCOMPARE(problems.front().severity, kode::TextDocument::Diagnostic::Warning);
 }
 
 void TestSdk::runsAProcessHere()

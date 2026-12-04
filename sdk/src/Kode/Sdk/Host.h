@@ -129,6 +129,10 @@ public:
     virtual void unwatch(const QUrl &url) = 0;
     // The sidebar's decorations under `folder`, replacing its last (Files', SDK 1.6).
     virtual void decorateFiles(const QUrl &folder, const QList<FileDecoration> &files) = 0;
+    // `source`'s problems in `file`, replacing its last there; empty: none (Diagnostics', SDK 1.8).
+    virtual void setProblems(const QString &source, const QUrl &file, const QList<Problem> &problems) = 0;
+    // Every file's problems of `source` gone.
+    virtual void clearProblems(const QString &source) = 0;
     // `before`'s lines that differ from `after`'s, worked out off the GUI thread (Diff's, SDK 1.6).
     virtual void diffLines(
         const QString &before,

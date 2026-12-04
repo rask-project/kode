@@ -133,7 +133,7 @@ public:
     void setDefaultIndentWithTabs(bool tabs);
     [[nodiscard]] qint32 defaultIndentWidth() const noexcept { return static_cast<qint32>(m_defaultIndentWidth); }
     void setDefaultIndentWidth(qint32 width);
-    // The language server's and the linter's, one where both found it; by start.
+    // The language server's, the linter's (one where both found it) and the plugins'; by start.
     [[nodiscard]] const QList<Diagnostic> &diagnostics() const noexcept { return m_diagnostics; }
     // The language server's.
     void setDiagnostics(QList<Diagnostic> diagnostics);
@@ -141,6 +141,8 @@ public:
     void setLintDiagnostics(QList<Diagnostic> diagnostics);
     [[nodiscard]] const QList<Diagnostic> &lintDiagnostics() const noexcept { return m_linted; }
     [[nodiscard]] const QList<Diagnostic> &serverDiagnostics() const noexcept { return m_served; }
+    // A plugin's, by its source ("cmake"), replacing that source's last; empty: none.
+    void setSourceDiagnostics(const QString &source, QList<Diagnostic> diagnostics);
     // By line: a server's tokens, until the next ones (edits move them on
     // their lines; those an edit touches go).
     void setSemanticTokens(QList<QList<SemanticToken>> lines);
@@ -258,6 +260,10 @@ private:
     void moveSemanticTokens(qsizetype line, qsizetype column, const QString &from, const QString &to);
     void mergeDiagnostics();
 
+    struct Sourced {
+        QString source;
+        QList<Diagnostic> diagnostics;
+    };
     TextBuffer m_buffer;
     std::unique_ptr<SyntaxHighlighter> m_highlighter;
     QList<Step> m_undo;
@@ -265,6 +271,7 @@ private:
     QList<Diagnostic> m_diagnostics;
     QList<Diagnostic> m_served;
     QList<Diagnostic> m_linted;
+    QList<Sourced> m_sourced;
     QList<QList<SemanticToken>> m_semantic;
     QList<qint32> m_lineNumbers;
     Decorations m_decorations;

@@ -602,7 +602,10 @@ Guidance for AI agents working in this repository.
   `Plugin.setContext()` (a value its commands' `when` reads as
   `<id>.<key>`: `Host::setContext()`, `Plugins::setContext()`),
   `ViewRef.escapePressed()` (`EditorView::escapePressed`),
-  `LineMark::Conflict` — SDK 1.7. Plugins see only these: nothing of the
+  `LineMark::Conflict` — SDK 1.7; `Diagnostics` (a plugin's problems in a
+  file by its source, `Problem`: `Host::setProblems()`, kept by
+  `PluginHost` by source and file and shown as each document opens or gets
+  new text, `TextDocument::setSourceDiagnostics()`) — SDK 1.8. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -739,8 +742,9 @@ Guidance for AI agents working in this repository.
     comparison's sides: no edit but `setText()`, never folded) and
     `setLineNumbers()` (the gutter's numbers, 0: none; a comparison's own
     lines). Its diagnostics (from a
-    language server: positions moved by each edit, cleared by new text;
-    `errorCount`/`warningCount` for the status bar).
+    language server, the linter and each plugin source: positions moved by
+    each edit, cleared by new text; `errorCount`/`warningCount` for the
+    status bar).
   - `EditorView` (`QQuickItem`) — a view of a `TextDocument` (`document`;
     its own when none): caret, selection, scroll, wrapping and layout.
     `selectBlock()` (⌘U, as Qt Creator's Select Block Up) grows the

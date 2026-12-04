@@ -448,8 +448,8 @@ each can come later as its own stage when asked for.
 | `Process` prompts | a program's password prompts (`GIT_ASKPASS`, `SSH_ASKPASS`) answered by Kode's prompt sheet, as Kode's own ssh does | push/pull over HTTPS or a key with a passphrase |
 | Editor actions | a plugin's actions in the editor's right-click menu (`editor/context`) and Navigate (Next/Previous Change) | Line History, Compare |
 
-Diagnostics by source (P7 in `PLUGINS.md`) are the CMake plugin's need, not
-git's; they stay in P7 as planned.
+Diagnostics by source (P7 in `PLUGINS.md`, SDK 1.8's `Diagnostics`) are the
+CMake plugin's need, not git's; done with P7.
 
 ---
 
