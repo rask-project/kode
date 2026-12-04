@@ -22,6 +22,8 @@ Item {
     required property EditorView view
 
     readonly property bool dark: Application.styleHints.colorScheme === Qt.ColorScheme.Dark
+    // When its window last changed size: its hover is lost then, the pointer not moving (Date.now()).
+    property double resizedAt: 0
 
     // The pointer rests on a label.
     function enter(line: int, key: string, globalPoint: point) {
@@ -96,7 +98,8 @@ Item {
 
         interval: 300
         onTriggered: {
-            if (!tipHover.hovered)
+            // A resize under a still pointer is no leaving.
+            if (!tipHover.hovered && Date.now() - tip.resizedAt > hideTimer.interval + 100)
                 tip.hide();
         }
     }
@@ -111,6 +114,8 @@ Item {
         width: bubble.width
         height: bubble.height
         visible: false
+        onWidthChanged: tip.resizedAt = Date.now()
+        onHeightChanged: tip.resizedAt = Date.now()
 
         HoverHandler {
             id: tipHover

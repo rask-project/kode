@@ -49,8 +49,9 @@ Flickable {
     function ensureVisible(rect) {
         // The horizontal scroll bar covers the bottom of the viewport.
         const visibleHeight = height - (horizontalBar.visible ? horizontalBar.height : 0);
+        // On the first line: the top, its buttons' row above it included.
         if (contentY > rect.y)
-            contentY = rect.y;
+            contentY = editorView.cursorLine === 0 ? 0 : rect.y;
         else if (contentY + visibleHeight < rect.y + rect.height)
             contentY = rect.y + rect.height - visibleHeight;
         const left = contentX + editorView.gutterWidth;
