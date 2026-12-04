@@ -15,7 +15,8 @@ import Kode.Sdk
 // online), its width bounded; before it the plugins' items (of the active
 // plugins, each given the window's `folder`) and the plugins' notification;
 // the bottom panel's pages from the left, up to them (a right click: a page's
-// menu).
+// menu). Short of room the pages keep their icons: the plugins' items go
+// first, then the server's text shortens.
 Item {
     id: bar
 
@@ -38,6 +39,9 @@ Item {
     signal pageActivated(int index)
     // A right click on a page's button: its menu.
     signal pageMenuRequested(int index)
+
+    // Where the pages' icons alone end: nothing on their right comes closer.
+    readonly property real pagesEnd: pagesShown ? pageButtons.x + pageButtons.iconsWidth + 14 : 12
 
     implicitHeight: 28
 
@@ -79,8 +83,8 @@ Item {
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                // Bounded: the pages reach up to it.
-                width: Math.min(implicitWidth, 280)
+                // Bounded: the pages reach up to it, and their icons stay.
+                width: Math.max(0, Math.min(implicitWidth, 280, bar.width - 12 - bar.pagesEnd - (bar.busy ? 17 : 0)))
                 elide: Text.ElideRight
                 text: bar.hostShown ? bar.host.status : bar.activity === "" ? bar.server : qsTr("%1: %2").arg(bar.server).arg(bar.activity)
                 color: SystemColors.secondaryLabel
@@ -99,9 +103,13 @@ Item {
         id: pluginRow
 
         readonly property real end: serverRow.visible ? serverRow.x - 14 : bar.width - 12
+        // Hidden, not shrunk, when it would reach the pages' icons (opacity: hiding it would empty the Row).
+        readonly property bool fits: end - implicitWidth >= bar.pagesEnd
 
         x: end - width
         height: parent.height
+        opacity: fits ? 1 : 0
+        enabled: fits
         spacing: 12
         layoutDirection: Qt.RightToLeft
 
@@ -161,12 +169,12 @@ Item {
     SegmentedControl {
         id: pageButtons
 
-        readonly property real end: pluginRow.width > 0 ? pluginRow.x - 14 : pluginRow.end
+        readonly property real end: pluginRow.fits && pluginRow.width > 0 ? pluginRow.x - 14 : pluginRow.end
 
         x: 12
         anchors.verticalCenter: parent.verticalCenter
-        // Icons alone when the bar is too narrow for the titles.
-        width: Math.max(0, Math.min(implicitWidth, end - x))
+        // Icons alone when the bar is too narrow for the titles; never narrower than they are.
+        width: Math.max(iconsWidth, Math.min(implicitWidth, end - x))
         // The bar is 28 tall.
         implicitHeight: 22
         font.pixelSize: 11

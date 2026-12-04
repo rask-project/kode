@@ -238,6 +238,9 @@ Guidance for AI agents working in this repository.
   from the left up to them (a right click: Move to Right Panel) (`SegmentedControl` with icons, icons alone
   when narrow); a page's button shows it, or hides the bottom panel when it is
   the one shown.
+  Short of room the pages keep their icons (`iconsWidth`, never narrower):
+  the plugins' items hide first (`pluginRow.fits`), then the server's text
+  shortens.
 - `FindFile.qml` — ⌘K (Navigate > Find File…, the sidebar's magnifying
   glass), as Qt Creator's Locate: a popup in the middle of the window over
   a blur of its content (`behind`, the window's SplitView — not its
