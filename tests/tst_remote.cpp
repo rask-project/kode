@@ -22,6 +22,7 @@
 #include "remote/RemoteProcess.h"
 #include "remote/Ssh.h"
 
+#include <Kode/Sdk/FileWatch.h>
 #include <Kode/Sdk/Files.h>
 
 #include <QDir>
@@ -1965,6 +1966,97 @@ void TestRemote::formatsOnARealHost()
         QVERIFY2(sources.contains(source), qPrintable(source + u"\n"_s + linters.notes().join(u'\n')));
     }
     qInfo().noquote() << "linters there:" << installed.values();
+}
+
+namespace
+{
+
+// A plugin's FileWatch on `folder` (with `file` in it, made first): told of a
+// new entry, an append, and a replacement by renaming; `run` makes each change
+// on the host.
+void watchFromAPlugin(const QUrl &folder, const QUrl &file, const std::function<void(const QString &)> &run)
+{
+    kode::sdk::FileWatch watch;
+    QSignalSpy changed{&watch, &kode::sdk::FileWatch::changed};
+    watch.setUrls({folder, file});
+    // The agent's watch is set once the host answers.
+    QTest::qWait(1000);
+
+    run(u"touch new"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(changed.contains(QVariantList{folder}), 20000);
+    changed.clear();
+    run(u"echo two >> HEAD"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(changed.contains(QVariantList{file}), 20000);
+    changed.clear();
+    // Replaced by renaming, as git writes its files: still watched.
+    run(u"echo three > HEAD.lock && mv HEAD.lock HEAD"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(changed.contains(QVariantList{file}), 20000);
+    changed.clear();
+    run(u"echo four >> HEAD"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(changed.contains(QVariantList{file}), 20000);
+
+    watch.setUrls({});
+    QTest::qWait(500);
+    changed.clear();
+    run(u"touch later"_s);
+    QTest::qWait(1000);
+    QVERIFY(changed.isEmpty());
+}
+
+} // namespace
+
+void TestRemote::watchesAHostsFilesForPlugins()
+{
+    const RemoteHost host;
+    kode::OpenDocuments documents;
+    const kode::PluginHost plugins{documents};
+    host.write(u"watched/HEAD"_s, "one\n");
+    // A folder's window has its host online; a watch alone does not connect.
+    Host *const online{Hosts::shared().host(host.destination)};
+    online->connectToHost();
+    QTRY_VERIFY_WITH_TIMEOUT(online->state() == Host::State::Online, 20000);
+    const QString folder{QFileInfo{host.path(u"watched"_s)}.canonicalFilePath()};
+    watchFromAPlugin(
+        kode::remote::ssh::fileUrl(host.destination, folder),
+        kode::remote::ssh::fileUrl(host.destination, folder + u"/HEAD"_s),
+        [&folder](const QString &command) {
+            QProcess shell;
+            shell.setWorkingDirectory(folder);
+            shell.start(u"/bin/sh"_s, {u"-c"_s, command});
+            QVERIFY(shell.waitForFinished());
+        }
+    );
+}
+
+void TestRemote::watchesOnARealHost()
+{
+    const QString destination{qEnvironmentVariable("KODE_TEST_HOST")};
+    if (destination.isEmpty()) {
+        QSKIP("No real host named (KODE_TEST_HOST)");
+    }
+    kode::remote::Setup setup{Hosts::shared().setup(destination)};
+    setup.agents = qEnvironmentVariable("KODE_TEST_AGENTS");
+    Host *const host{Hosts::shared().host(destination, std::move(setup))};
+    host->connectToHost();
+    QTRY_VERIFY_WITH_TIMEOUT(host->state() == Host::State::Online || host->state() == Host::State::Failed, 120000);
+    QVERIFY2(host->state() == Host::State::Online, qPrintable(host->errorString()));
+    kode::OpenDocuments documents;
+    const kode::PluginHost plugins{documents};
+    const QString folder{
+        host->home() + u"/kode-watch-test-"_s + QString::number(QRandomGenerator::global()->generate())
+    };
+    const auto ssh{[&destination](const QString &command) {
+        QProcess shell;
+        shell.start(u"ssh"_s, {u"-o"_s, u"BatchMode=yes"_s, destination, command});
+        return shell.waitForFinished(30000) && shell.exitCode() == 0;
+    }};
+    const auto cleanUp{qScopeGuard([&ssh, &folder] { static_cast<void>(ssh(u"rm -rf '"_s + folder + u"'"_s)); })};
+    QVERIFY(ssh(u"mkdir -p '"_s + folder + u"' && echo one > '"_s + folder + u"/HEAD'"_s));
+    watchFromAPlugin(
+        kode::remote::ssh::fileUrl(destination, folder),
+        kode::remote::ssh::fileUrl(destination, folder + u"/HEAD"_s),
+        [&ssh, &folder](const QString &command) { QVERIFY(ssh(u"cd '"_s + folder + u"' && "_s + command)); }
+    );
 }
 
 void TestRemote::lintsOnARealHost()
