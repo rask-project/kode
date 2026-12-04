@@ -579,12 +579,14 @@ and problems attachable to a prompt.
 llama.qtcreator ask it: the lines around the caret (256 before, 64 after),
 `n_indent`, `cache_prompt`, the longest prompt and predict times; chunks of
 other places in `input_extra` (the document left, this one far above and
-below; those like the lines sent dropped); answers cached by context; one
+below; those like the lines sent dropped; the newest that fit in a slot's
+context, `/props`' `n_ctx`: the server refuses a request past it); answers cached by context; one
 request at a time, a newer one replacing it; none while typing in the middle
 of a line (more than 8 characters after the caret) unless asked. Settings:
 the endpoint, API key, model, on as one types, the sizes and times. A
 `statusItems` entry (SDK 1.5): the last answer's speed in tokens per second
-(llama.cpp's `timings`), dimmed while a request is on its way; its help tag
+(llama.cpp's `timings`; an empty answer, as after a suggestion taken, keeps
+the last), dimmed while a request is on its way; its help tag
 the model (the settings', else the server's `/props`: its file's name), the
 tokens predicted and the prompt's, their times and the tokens cached; a
 failure as a warning. A `settingsPage`: Test Connection (the server's
@@ -841,7 +843,8 @@ Settings' test (`ServerTest`: the connection, the model, a field to try); ✅ th
 chunks of other places within a slot's context (`/props`' `n_ctx`); ✅ tests
 against a stand-in server (`tst_infill`); ✅ `editor-bench` (`suggester`: a
 suggestion shown costs 0.1–0.5 ms a keystroke, `docs/editor-bench.md`);
-other providers not planned for now (none can be tested here).
+other providers not planned for now (none can be tested here). Released as
+Sufflør 0.2.0 (SDK 1.5), in the index.
 **Done when:** suggestions from a local Qwen appear as one pauses and Tab
 takes them; typing costs nothing more than before (`editor-bench`).
 
