@@ -5,6 +5,9 @@ A plan for git in Kode: what editors' git support usually does, what the
 and what Kode gives it (`docs/PLUGINS.md`, stage P7). Git stays out of
 Kode's core (`ROADMAP.md`): everything here is the plugin, over the SDK.
 
+How to use it: the plugin's guide,
+<https://github.com/rask-project/kode-git/blob/main/docs/GUIDE.md>.
+
 Status: **done** (G0–G7, here and on a host). Stages are marked ✅ done · 🚧 in progress · ⬜ not
 started.
 
