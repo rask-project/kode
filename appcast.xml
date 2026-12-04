@@ -6,6 +6,55 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.8</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.8</link>
+      <sparkle:version>1.5.0.108</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.8</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 04 Dec 2026 20:27:40 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Markdown 0.3.0 draws math and Mermaid diagrams in the editor. Plugins can
+show their own problems in documents, and Move Line Up/Down comes to the
+Edit menu. The SDK is 1.9.
+
+## Plugins
+
+- **Markdown 0.3.0** ([kode-markdown](https://github.com/rask-project/kode-markdown)),
+  from Settings > Plugins:
+  - display math (`$$…$$` on its own lines, or a ```` ```math ```` block)
+    drawn by MathJax, and ```` ```mermaid ```` blocks drawn by Mermaid, in
+    the theme's colors;
+  - the caret in one shows its source, with the drawing under it; a
+    drawing that fails stays text; inline `$math$` stays styled text;
+  - drawn by the system's WebKit, only while a drawing is missing, and
+    kept in the cache folder: a document opened again draws nothing.
+- Markdown 0.3.0 needs this Kode (SDK 1.9); Markdown 0.2.0 keeps working
+  here.
+- **Sufflør 0.2.0** ([kode-sufflor](https://github.com/rask-project/kode-sufflor)):
+  the speed of the last suggestion in the status bar (its model and timings
+  in the help tag), Test Connection and a field to try it in Settings, more
+  of the document sent within the server's context.
+
+## Editor
+
+- **Move Line Up/Down** (⌥⌘↑ / ⌥⌘↓, Edit menu): the selected lines, or the
+  caret's, move past the line above or below in one undo step.
+
+## Windows
+
+- Short of room, the status bar keeps the bottom panel's icons: the
+  plugins' items hide first, then the language server's text shortens.
+
+## SDK 1.9
+
+- `Diagnostics` (1.8): a plugin's problems in a file, by source, shown as
+  the language server's are, for files not open yet too.
+- `LineLook::Joined`: a block's lines shown as typed together while the
+  caret is on one of them.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.8/Kode-1.5.0-beta.8-arm64.zip" length="46610128" type="application/octet-stream" sparkle:edSignature="jdsl2B12jzua+qh9tUIK48zt1hxk9aLGPa0W/fY+OA6n3Jr6PIfqhtk7U1pYUTkCOMKTNJuTeZNrwECU8Rh0AQ=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.7</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.7</link>
       <sparkle:version>1.5.0.107</sparkle:version>
