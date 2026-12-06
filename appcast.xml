@@ -6,6 +6,23 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.9</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.9</link>
+      <sparkle:version>1.5.0.109</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.9</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 06 Dec 2026 14:19:42 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Duplicate Line Up/Down comes to the Edit menu.
+
+## Editor
+
+- **Duplicate Line Up/Down** (⌘⌃↑ / ⌘⌃↓, Edit menu): the selected lines,
+  or the caret's, are copied above or below in one undo step, as VS Code's
+  Duplicate Selection; the caret and selection land on the copy.]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.9/Kode-1.5.0-beta.9-arm64.zip" length="46610732" type="application/octet-stream" sparkle:edSignature="HsOxerMw5zgQZEshgdD/hjUOckEjaTSPWLT0cq9IfdAEICrBr2UqjKwvRJ8d5Gpppm3BiJui8BsXoJ0hDXBPAA=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.8</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.8</link>
       <sparkle:version>1.5.0.108</sparkle:version>
