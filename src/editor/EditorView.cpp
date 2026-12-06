@@ -2217,6 +2217,36 @@ void EditorView::moveLines(bool down)
     moveCaret(cursor, Select::Collapse);
 }
 
+void EditorView::duplicateLines(bool down)
+{
+    clearOthers();
+    const qsizetype firstLine{buffer().lineAt(selectionStart())};
+    qsizetype lastLine{buffer().lineAt(selectionEnd())};
+    // A selection ending at the start of a line leaves that line out.
+    if (hasSelection() && lastLine > firstLine && selectionEnd() == buffer().lineStart(lastLine)) {
+        --lastLine;
+    }
+    const qsizetype start{buffer().lineStart(firstLine)};
+    const qsizetype end{buffer().lineStart(lastLine) + buffer().lineLength(lastLine)};
+    const QString lines{buffer().text(start, end - start)};
+    const bool selected{hasSelection()};
+    // The selection ending at the next line's start leaves its caret at the copy's end.
+    const qsizetype anchorOffset{std::clamp(m_anchor - start, qsizetype{0}, end - start)};
+    const qsizetype cursorOffset{std::clamp(m_cursor - start, qsizetype{0}, end - start)};
+    // The copy below (or above) the original's lines, its line break on the
+    // side facing away from them.
+    const qsizetype at{down ? end : start};
+    const QString added{down ? QStringLiteral("\n") + lines : lines + QStringLiteral("\n")};
+    replace(at, 0, added, false);
+    // The caret and the selection's shape land on the copy.
+    const qsizetype base{down ? end + 1 : start};
+    if (selected) {
+        select(base + anchorOffset, base + cursorOffset);
+        return;
+    }
+    moveCaret(base + cursorOffset, Select::Collapse);
+}
+
 void EditorView::toggleBlockComment()
 {
     const commenting::Markers markers{commentMarkers()};
@@ -4765,10 +4795,13 @@ QQmlComponent *EditorView::markTip() const
 
 // --- input -------------------------------------------------------------------
 
-// ↑/↓: a row; with ⌘ the text's start or end; with ⌥⌘ the lines moved.
-void EditorView::moveUpOrDown(bool down, bool command, bool option, Select select)
+// ↑/↓: a row; with ⌘ the text's start or end; with ⌥⌘ the lines moved; with
+// ⌘⌃ the lines duplicated.
+void EditorView::moveUpOrDown(bool down, bool command, bool control, bool option, Select select)
 {
-    if (command && option) {
+    if (command && control) {
+        duplicateLines(down);
+    } else if (command && option) {
         moveLines(down);
     } else if (command) {
         moveCaret(down ? buffer().length() : 0, select);
@@ -4782,6 +4815,7 @@ bool EditorView::handleNavigation(const QKeyEvent *event)
     // On macOS, ControlModifier is ⌘, AltModifier ⌥ and MetaModifier ⌃.
     const Qt::KeyboardModifiers modifiers{event->modifiers()};
     const bool command{modifiers.testFlag(Qt::ControlModifier)};
+    const bool control{modifiers.testFlag(Qt::MetaModifier)};
     const bool option{modifiers.testFlag(Qt::AltModifier)};
     const Select select{modifiers.testFlag(Qt::ShiftModifier) ? Select::Extend : Select::Collapse};
     const qsizetype line{buffer().lineAt(m_cursor)};
@@ -4811,7 +4845,7 @@ bool EditorView::handleNavigation(const QKeyEvent *event)
         return true;
     case Qt::Key_Up:
     case Qt::Key_Down:
-        moveUpOrDown(event->key() == Qt::Key_Down, command, option, select);
+        moveUpOrDown(event->key() == Qt::Key_Down, command, control, option, select);
         return true;
     case Qt::Key_Home:
         moveCaret(lineStart, select);

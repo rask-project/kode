@@ -1022,6 +1022,23 @@ ApplicationWindow {
                 }
             }
             MenuItem {
+                // ⌘⌃↑ / ⌘⌃↓, as VS Code's Duplicate Selection.
+                action: Action {
+                    text: qsTr("Duplicate Line Up")
+                    enabled: root.editor !== null
+                    shortcut: "Ctrl+Meta+Up"
+                    onTriggered: root.editor.duplicateLines(false)
+                }
+            }
+            MenuItem {
+                action: Action {
+                    text: qsTr("Duplicate Line Down")
+                    enabled: root.editor !== null
+                    shortcut: "Ctrl+Meta+Down"
+                    onTriggered: root.editor.duplicateLines(true)
+                }
+            }
+            MenuItem {
                 // ⌘/ as in Xcode, VS Code and Qt Creator.
                 action: Action {
                     id: lineCommentAction

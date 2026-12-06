@@ -63,6 +63,7 @@ private slots:
     void selectsGrowingBlocks();
     void togglesCommentsByTheLanguage();
     void movesLinesUpAndDown();
+    void duplicatesLines();
     void foldsTheBlockStartingOnTheCaretsLine();
     void movesPastFoldsAndOpensThemForEdits();
     void foldsByIndentation();

@@ -316,6 +316,10 @@ public:
     // Moves the selected lines (or the caret's) one line up or down, past the
     // line there, as Qt Creator's Move Line Up/Down; caret and selection go along.
     Q_INVOKABLE void moveLines(bool down);
+    // Copies the selected lines (or the caret's) above or below, in one undo
+    // step, as VS Code's Duplicate Selection; the caret and selection land on
+    // the copy.
+    Q_INVOKABLE void duplicateLines(bool down);
     // The same for the lines edited since the text was set or saved
     // (before saving), changing only what moves: one undo step.
     Q_INVOKABLE void reindentEdited();
@@ -726,7 +730,7 @@ private:
     [[nodiscard]] qsizetype deletionTarget(qsizetype cursor, bool backspace, bool command, bool option) const;
     void deleteSelection();
     void moveCaret(qsizetype position, Select select);
-    void moveUpOrDown(bool down, bool command, bool option, Select select);
+    void moveUpOrDown(bool down, bool command, bool control, bool option, Select select);
     void moveVertically(qsizetype lines, Select select);
     [[nodiscard]] qsizetype wordBoundary(qsizetype position, bool forward) const;
     // Where a block starting on `line` folds; none when nothing does.

@@ -1010,6 +1010,48 @@ void TestEditorView::movesLinesUpAndDown()
     QCOMPARE(editor.cursorPosition(), 1);
 }
 
+void TestEditorView::duplicatesLines()
+{
+    kode::EditorView editor;
+    editor.setText(QStringLiteral("one\ntwo\nthree"));
+    // The caret's line, the copy below it with the caret at its column.
+    editor.setCursorPosition(5);
+    editor.duplicateLines(true);
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\ntwo\nthree"));
+    QCOMPARE(editor.cursorPosition(), 9);
+    // Upward: the copy above, the caret on it; one undo step each.
+    editor.setCursorPosition(9);
+    editor.duplicateLines(false);
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\ntwo\ntwo\nthree"));
+    QCOMPARE(editor.cursorPosition(), 9);
+    editor.undo();
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\ntwo\nthree"));
+
+    // The last line, which has no line break: the copy joins it, no break at the end.
+    editor.setText(QStringLiteral("one\ntwo"));
+    editor.setCursorPosition(5);
+    editor.duplicateLines(true);
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\ntwo"));
+
+    // A selection's lines: the copy below holds the selection's shape; one
+    // ending at the next line's start leaves that line out.
+    editor.setText(QStringLiteral("one\ntwo\nthree\nfour"));
+    editor.select(0, 14);
+    editor.duplicateLines(true);
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\nthree\none\ntwo\nthree\nfour"));
+    QCOMPARE(editor.selectedText(), QStringLiteral("one\ntwo\nthree"));
+    editor.undo();
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\nthree\nfour"));
+
+    // ⌘⌃↑/↓ in the editor itself, not ⌘↑'s start of the text.
+    editor.setText(QStringLiteral("one\ntwo"));
+    editor.setCursorPosition(5);
+    press(editor, Qt::Key_Down, Qt::ControlModifier | Qt::MetaModifier);
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\ntwo"));
+    press(editor, Qt::Key_Up, Qt::ControlModifier | Qt::MetaModifier);
+    QCOMPARE(editor.text(), QStringLiteral("one\ntwo\ntwo\ntwo"));
+}
+
 void TestEditorView::foldsTheBlockStartingOnTheCaretsLine()
 {
     kode::EditorView editor;

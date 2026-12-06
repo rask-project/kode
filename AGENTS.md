@@ -753,7 +753,9 @@ Guidance for AI agents working in this repository.
     `unselectBlock()` (⇧⌘U) steps back while that selection stands.
     `moveLines()` (⌥⌘↑/↓, Edit > Move Line Up/Down, as Qt Creator's) moves
     the selected lines (or the caret's) past the line above or below, in one
-    edit, caret and selection along.
+    edit, caret and selection along; `duplicateLines()` (⌘⌃↑/↓, Edit >
+    Duplicate Line Up/Down, as VS Code's) copies them above or below, the
+    caret and selection landing on the copy.
     `selectNextOccurrence()` (⌃D, as in VS Code) adds carets
     (`m_others`) at the next occurrences of the selection (whole words when
     it started from a caret); ⌥↑/↓ (`addCaretVertically()`) add one on the
