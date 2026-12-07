@@ -6,6 +6,60 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.10</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.10</link>
+      <sparkle:version>1.5.0.110</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.10</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 07 Dec 2026 22:47:52 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Two new plugins: CMake configures, builds, runs and tests a CMake project
+from Kode, and Qt adds Qt's configurations and Android devices to it. The
+SDK is 1.10.
+
+## Plugins
+
+- **CMake 0.1.0** ([kode-cmake](https://github.com/rask-project/kode-cmake)),
+  from Settings > Plugins, for a folder with a CMakeLists.txt:
+  - its presets and build folders in the status bar, Configure (⇧⌘C),
+    Build (⌘B), Run (⇧⌘R), Deploy, Clean and Stop (⌘.) in the Tools menu;
+  - the Build Output page, its errors and warnings in the documents;
+    clangd, qmlls and the linters on the build chosen;
+  - CMake Settings: the target, the device it runs on (this Mac, an SSH
+    device), its arguments and environment, and the cache edited by type;
+  - the Tests page from ctest: Run Tests (⌥⌘U), Run Failed Tests (⌥⇧⌘U),
+    Run Test at Cursor (⌃⌥⌘U, GoogleTest's), failures in the documents;
+  - New Build Folder: a preset in CMakeUserPresets.json with the
+    generator, compilers, toolchain file, prefix paths, search folders and
+    cache variables chosen.
+- **Qt 0.1.0** ([kode-qt](https://github.com/rask-project/kode-qt)), for the
+  CMake plugin's projects: New Qt Configuration for this Mac or Android,
+  from the Qts, Android SDKs, NDKs and JDKs installed; Android phones and
+  emulators in the Device menu, the APK built, installed and started there
+  with its log.
+
+## Language servers
+
+- On a host, Node's servers (TypeScript, JSON, HTML, CSS) no longer stop
+  right after starting.
+- JSONC files are formatted by prettier or biome, as JSON.
+
+## Windows
+
+- A plugin's panel pages show only for the folders they are for, as its
+  sidebar pages do.
+
+## SDK 1.10
+
+- `Workspace.setBuildFolder()`: a plugin chooses a project's build folder,
+  which clangd, qmlls and the linters then use.
+- `Builds`: one plugin adds to another's builds — a configuration sheet
+  and platforms with their devices — through `BuildExtensions`, neither
+  seeing the other's types.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.10/Kode-1.5.0-beta.10-arm64.zip" length="46623041" type="application/octet-stream" sparkle:edSignature="Gf2fKaDMQuo6QEZnVA/ZZaGH8soYDkh26o03KTGnUYgtM++6zZD3XQnq9+dtGrHH9BgA1uncdxlOi/+Ec1tqAg=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.9</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.9</link>
       <sparkle:version>1.5.0.109</sparkle:version>
