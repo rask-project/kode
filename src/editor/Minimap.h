@@ -71,14 +71,14 @@ private:
     };
 
     // How a line was drawn: not yet, without highlighting (not ready), or highlighted from `state`.
-    static constexpr qint64 Missing{0};
-    static constexpr qint64 Plain{1};
-    static constexpr qint64 Highlighted{2};
+    static constexpr qint32 Missing{0};
+    static constexpr qint32 Plain{1};
+    static constexpr qint32 Highlighted{2};
 
     struct Line {
         KSyntaxHighlighting::State state;
         QList<Block> blocks;
-        qint64 kind{Missing};
+        qint32 kind{Missing};
         // Its gutter mark's color (a plugin's: git's changes, conflicts); 0: none.
         QRgb mark{0U};
     };

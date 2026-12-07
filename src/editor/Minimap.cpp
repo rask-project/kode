@@ -430,7 +430,7 @@ void Minimap::fillChunk(QSGNode *transform, qsizetype chunk) const
         const auto y{static_cast<float>(static_cast<qreal>(m_linesFirst + i - top) * linePitch)};
         const auto bottom{y + static_cast<float>(blockHeight)};
         const Line &line{m_lines.at(i)};
-        const auto quad{[&vertices, &vertex, y](float left, float right, float bottom, QRgb color) {
+        const auto quad{[&vertices, &vertex, &y](float left, float right, float bottom, QRgb color) {
             // Premultiplied, as the vertex color material expects.
             const qint32 alpha{qAlpha(color)};
             const auto red{static_cast<uchar>(qRed(color) * alpha / 255)};

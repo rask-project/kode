@@ -439,7 +439,9 @@ void FileTree::ask(
         return;
     }
     const QPointer<FileTree> self{this};
-    link->request(method, params, [self, folder, from, to, relist](const remote::Connection::Result &result) {
+    // Not the bool itself: a lambda holding it is padded.
+    const QString relisted{relist ? folder : QString{}};
+    link->request(method, params, [self, folder, relisted, from, to](const remote::Connection::Result &result) {
         if (self == nullptr) {
             return;
         }
@@ -448,8 +450,8 @@ void FileTree::ask(
             self->m_remote.refresh(folder);
             return;
         }
-        if (relist) {
-            self->m_remote.refresh(folder);
+        if (!relisted.isEmpty()) {
+            self->m_remote.refresh(relisted);
         }
         if (!from.isEmpty()) {
             emit self->moved(from, to);
