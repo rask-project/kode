@@ -13,4 +13,6 @@ qt_add_qml_module(aurora
     SOURCES src/Forecast.h src/Forecast.cpp src/Reading.h
     QML_FILES qml/Main.qml qml/ForecastView.qml qml/HourCard.qml
 )
+# The QML type registration includes <Forecast.h>.
+target_include_directories(aurora PRIVATE src)
 target_link_libraries(aurora PRIVATE Qt6::Quick)
