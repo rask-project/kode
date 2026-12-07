@@ -97,6 +97,15 @@ QString buildFolderWith(const QString &root, const QString &name)
     return newest != found.cend() ? newest->absolutePath() : QString{};
 }
 
+// The build folder a plugin chose (`chosen`) when it holds `name`, else the newest.
+QString buildFolderWith(const QString &chosen, const QString &root, const QString &name)
+{
+    if (!chosen.isEmpty() && QFileInfo::exists(chosen + u'/' + name)) {
+        return chosen;
+    }
+    return buildFolderWith(root, name);
+}
+
 // Folders of what is built or fetched, not written (as ⌘K's).
 // The project's git submodules (its .gitmodules' paths): others' code, not linted.
 QStringList submodules(const QString &root)
@@ -246,6 +255,8 @@ Linters::Linters(lsp::LanguageServers &servers, QObject *parent) : QObject(paren
             detectOnHost(m_servers->hostServersDestination());
         }
     });
+    // Each project's build folder read again (a plugin chose another).
+    connect(&servers, &lsp::LanguageServers::buildFolderChanged, this, [this] { m_contexts.clear(); });
     m_changed.setSingleShot(true);
     m_changed.setInterval(changedDelayMs);
     connect(&m_changed, &QTimer::timeout, this, &Linters::findingsChanged);
@@ -446,8 +457,9 @@ bool Linters::analyze(const QUrl &folder)
     m_notes.clear();
     m_done = 0;
     m_total = 0;
-    m_build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
-    m_compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
+    const QString chosen{m_servers->buildFolderFor(QUrl::fromLocalFile(root))};
+    m_build = QFileInfo{buildFolderWith(chosen, root, u"CMakeCache.txt"_s)}.canonicalFilePath();
+    m_compileDatabase = QFileInfo{buildFolderWith(chosen, root, u"compile_commands.json"_s)}.canonicalFilePath();
     m_plans = plans(root, m_compileDatabase, m_notes);
     forget(root);
     if (m_plans.isEmpty()) {
@@ -792,8 +804,9 @@ void Linters::lintFile(const QString &file)
     auto context{m_contexts.find(root)};
     if (context == m_contexts.end()) {
         Context made;
-        made.build = QFileInfo{buildFolderWith(root, u"CMakeCache.txt"_s)}.canonicalFilePath();
-        made.compileDatabase = QFileInfo{buildFolderWith(root, u"compile_commands.json"_s)}.canonicalFilePath();
+        const QString chosen{m_servers->buildFolderFor(QUrl::fromLocalFile(root))};
+        made.build = QFileInfo{buildFolderWith(chosen, root, u"CMakeCache.txt"_s)}.canonicalFilePath();
+        made.compileDatabase = QFileInfo{buildFolderWith(chosen, root, u"compile_commands.json"_s)}.canonicalFilePath();
         QStringList notes;
         made.plans = plans(root, made.compileDatabase, notes);
         made.skipped = submodules(root);

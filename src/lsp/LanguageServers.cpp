@@ -142,6 +142,8 @@ constexpr std::array languages{
     Language{.syntax = "Kotlin"_L1, .id = "kotlin"_L1, .servers = kotlin},
     Language{.syntax = "YAML"_L1, .id = "yaml"_L1, .servers = yaml},
     Language{.syntax = "JSON"_L1, .id = "json"_L1, .servers = json},
+    // KSyntaxHighlighting's generated JSON with comments, which takes *.json too.
+    Language{.syntax = "JSONC"_L1, .id = "jsonc"_L1, .servers = json},
     Language{.syntax = "HTML"_L1, .id = "html"_L1, .servers = html},
     Language{.syntax = "CSS"_L1, .id = "css"_L1, .servers = css},
     Language{.syntax = "Markdown"_L1, .id = "markdown"_L1, .servers = markdown},
@@ -407,6 +409,16 @@ bool isClangd(const QString &program)
     return QFileInfo{program}.fileName() == u"clangd"_s;
 }
 
+// VS Code's JSON, HTML and CSS servers format only when asked to.
+QJsonObject formatterOptions(const QString &program)
+{
+    const QString name{QFileInfo{program}.fileName()};
+    if (!name.startsWith(u"vscode-"_s) || !name.endsWith(u"-language-server"_s)) {
+        return {};
+    }
+    return {{u"provideFormatter"_s, true}};
+}
+
 // The other file of a header and its source, beside it; empty: none.
 QString counterpart(const QString &file)
 {
@@ -512,8 +524,11 @@ QString newestBuildFolder(const QString &root, const QString &name)
     return newest != found.cend() ? newest->absolutePath() : QString{};
 }
 
-QString compilationDatabase(const QString &root)
+QString compilationDatabase(const QString &root, const QString &chosen)
 {
+    if (!chosen.isEmpty()) {
+        return chosen;
+    }
     const QString name{u"compile_commands.json"_s};
     const QDir dir{root};
     if (dir.exists(name) || dir.exists(u"build/"_s + name)) {
@@ -524,11 +539,12 @@ QString compilationDatabase(const QString &root)
 
 // qmlls finds the project's own modules in its build folder (CMake's), and
 // is kept from running CMake builds itself.
-QStringList qmllsArguments(const QString &root)
+QStringList qmllsArguments(const QString &root, const QString &chosen)
 {
     const QString build{
-        QFileInfo::exists(root + u"/build/CMakeCache.txt"_s) ? root + u"/build"_s
-                                                             : newestBuildFolder(root, u"CMakeCache.txt"_s)
+        !chosen.isEmpty()                                      ? chosen
+        : QFileInfo::exists(root + u"/build/CMakeCache.txt"_s) ? root + u"/build"_s
+                                                               : newestBuildFolder(root, u"CMakeCache.txt"_s)
     };
     QStringList arguments{u"--no-cmake-calls"_s};
     if (!build.isEmpty()) {
@@ -537,13 +553,29 @@ QStringList qmllsArguments(const QString &root)
     return arguments;
 }
 
-QJsonObject serverOptions(const Program &program, const QUrl &root)
+// `folder` and `root` are one project's: the same, or one under the other, on the same machine.
+bool related(const QUrl &folder, const QUrl &root)
+{
+    if (folder.scheme() != root.scheme() || folder.authority() != root.authority()) {
+        return false;
+    }
+    const QString one{folder.path()};
+    const QString other{root.path()};
+    return one == other || other.startsWith(one + u'/') || one.startsWith(other + u'/');
+}
+
+bool readsBuild(const QString &program)
+{
+    return isClangd(program) || QFileInfo{program}.fileName() == u"qmlls"_s;
+}
+
+QJsonObject serverOptions(const Program &program, const QUrl &root, const QString &chosen)
 {
     if (!isClangd(program.path)) {
-        return {};
+        return formatterOptions(program.path);
     }
     QJsonObject options{{u"clangdFileStatus"_s, true}};
-    if (const QString database{compilationDatabase(root.toLocalFile())}; !database.isEmpty()) {
+    if (const QString database{compilationDatabase(root.toLocalFile(), chosen)}; !database.isEmpty()) {
         options.insert(u"compilationDatabasePath"_s, database);
     }
     return options;
@@ -975,11 +1007,14 @@ qint32 LanguageServers::requestAt(
         return 0;
     }
     const QUrl root{rootFor(places.first().file.toLocalFile())};
+    const QString chosen{buildFolderFor(root)};
     Program program{.path = choice->path, .arguments = choice->arguments};
     if (QFileInfo{program.path}.fileName() == u"qmlls"_s && !program.arguments.contains(u"-b"_s)) {
-        program.arguments << qmllsArguments(root.toLocalFile());
+        program.arguments << qmllsArguments(root.toLocalFile(), chosen);
     }
-    LanguageServer *const server{this->server(program.path, program.arguments, serverOptions(program, root), root)};
+    LanguageServer *const server{
+        this->server(program.path, program.arguments, serverOptions(program, root, chosen), root)
+    };
     QSet<QUrl> open;
     for (const Entry &entry : std::as_const(m_entries)) {
         if (entry.server == server) {
@@ -1400,6 +1435,77 @@ QStringList LanguageServers::completionTriggers(const Document *document) const
     return server != nullptr ? server->completionTriggers() : QStringList{};
 }
 
+void LanguageServers::setBuildFolder(const QUrl &folder, const QUrl &build)
+{
+    const QUrl key{folder.adjusted(QUrl::StripTrailingSlash)};
+    if (key.isEmpty()) {
+        return;
+    }
+    if (build.isEmpty()) {
+        if (!m_buildFolders.remove(key)) {
+            return;
+        }
+    } else {
+        m_buildFolders.insert(key, build.adjusted(QUrl::StripTrailingSlash));
+    }
+    emit buildFolderChanged(key);
+    restartBuildServers(key);
+}
+
+QUrl LanguageServers::buildFolder(const QUrl &folder) const
+{
+    return m_buildFolders.value(folder.adjusted(QUrl::StripTrailingSlash));
+}
+
+QString LanguageServers::buildFolderFor(const QUrl &root) const
+{
+    const QUrl clean{root.adjusted(QUrl::StripTrailingSlash)};
+    const auto pairs{m_buildFolders.asKeyValueRange()};
+    QUrl deepest;
+    QUrl build;
+    std::ranges::for_each(pairs, [&](const auto &pair) {
+        const auto &[folder, chosen]{pair};
+        if (related(folder, clean) && folder.path().size() > deepest.path().size()) {
+            deepest = folder;
+            build = chosen;
+        }
+    });
+    return build.path(QUrl::FullyDecoded);
+}
+
+void LanguageServers::restartBuildServers(const QUrl &folder)
+{
+    const auto affected{[&folder](const std::unique_ptr<LanguageServer> &server) {
+        const QUrl root{
+            server->destination().isEmpty() ? server->root()
+                                            : remote::ssh::fileUrl(server->destination(), server->root().path())
+        };
+        return readsBuild(server->program()) && related(folder, root.adjusted(QUrl::StripTrailingSlash));
+    }};
+    QSet<const LanguageServer *> stopped;
+    std::ranges::for_each(m_servers, [&](const std::unique_ptr<LanguageServer> &server) {
+        if (affected(server)) {
+            stopped.insert(server.get());
+        }
+    });
+    if (stopped.isEmpty()) {
+        return;
+    }
+    QList<const Document *> rebound;
+    for (auto entry{m_entries.begin()}; entry != m_entries.end(); ++entry) {
+        if (stopped.contains(entry->server)) {
+            unbind(*entry);
+            rebound.append(entry.key());
+        }
+    }
+    std::erase_if(m_servers, affected);
+    std::ranges::for_each(rebound, [this](const Document *document) {
+        if (const auto found{m_entries.find(document)}; found != m_entries.end()) {
+            bind(*found);
+        }
+    });
+}
+
 qint32 LanguageServers::switchHeaderSource(const Document *document)
 {
     if (document == nullptr || document->fileUrl().isEmpty()) {
@@ -1521,11 +1627,14 @@ void LanguageServers::bind(Entry &entry)
     }
     const QString file{document->fileUrl().toLocalFile()};
     const QUrl root{rootFor(file)};
+    const QString chosen{buildFolderFor(root)};
     Program program{.path = choice->path, .arguments = choice->arguments};
     if (QFileInfo{program.path}.fileName() == u"qmlls"_s && !program.arguments.contains(u"-b"_s)) {
-        program.arguments << qmllsArguments(root.toLocalFile());
+        program.arguments << qmllsArguments(root.toLocalFile(), chosen);
     }
-    LanguageServer *const server{this->server(program.path, program.arguments, serverOptions(program, root), root)};
+    LanguageServer *const server{
+        this->server(program.path, program.arguments, serverOptions(program, root, chosen), root)
+    };
     entry.server = server;
     entry.uri = QUrl::fromLocalFile(file);
     entry.languageId = choice->languageId;
@@ -1632,7 +1741,7 @@ void LanguageServers::startRemote(
     }
     const bool qmlls{QFileInfo{program}.fileName() == u"qmlls"_s};
     if (!isClangd(program) && !qmlls) {
-        launchRemote(document, program, arguments, {}, root, QString{language->id});
+        launchRemote(document, program, arguments, formatterOptions(program), root, QString{language->id});
         return;
     }
     // As here: the build folder clangd would miss, the one qmlls reads the project's modules from.
@@ -1655,6 +1764,14 @@ void LanguageServers::startRemote(
 
 void LanguageServers::findRemoteBuild(remote::Connection &link, const RemoteLaunch &launch)
 {
+    if (launch.document != nullptr) {
+        QUrl root{launch.document->fileUrl()};
+        root.setPath(launch.root.path());
+        if (const QString chosen{buildFolderFor(root)}; !chosen.isEmpty()) {
+            launchWithBuild(launch, chosen, false);
+            return;
+        }
+    }
     const QPointer<LanguageServers> self{this};
     const QPointer<remote::Connection> connection{&link};
     remote::files::list(link, launch.root.path(), [self, connection, launch](const auto &top) {
@@ -1714,6 +1831,14 @@ void LanguageServers::remoteBuildFound(const RemoteLaunch &launch, const QList<r
         if (newest != rest.cend() && present(*newest)) {
             build = newest->name.left(newest->name.lastIndexOf(u'/'));
         }
+    }
+    launchWithBuild(launch, build, beside);
+}
+
+void LanguageServers::launchWithBuild(const RemoteLaunch &launch, const QString &build, bool beside)
+{
+    if (launch.document == nullptr) {
+        return;
     }
     QStringList arguments{launch.arguments};
     QJsonObject options;

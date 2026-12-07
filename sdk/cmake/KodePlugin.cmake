@@ -73,6 +73,8 @@ function(kode_add_plugin target)
         PLUGIN_TARGET ${target}
         OUTPUT_DIRECTORY "${module_dir}"
         IMPORT_PATH ${KodeSdk_QML_DIRS}
+        # Its C++ types may derive from the SDK's (BuildExtension…).
+        DEPENDENCIES Kode.Sdk
         ${files}
     )
     set_target_properties(${target} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${module_dir}")

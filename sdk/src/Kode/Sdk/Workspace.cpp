@@ -70,6 +70,7 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
     connect(&host, &Host::activeFolderChanged, this, &Workspace::folderChanged);
     connect(&host, &Host::folderClosed, this, &Workspace::folderClosed);
     connect(&host, &Host::mergeCompleted, this, &Workspace::mergeCompleted);
+    connect(&host, &Host::buildFolderChanged, this, &Workspace::buildFolderChanged);
 }
 
 Workspace::~Workspace() = default;
@@ -146,6 +147,16 @@ void Workspace::closeFolder(const QUrl &folder)
 void Workspace::followMove(const QUrl &from, const QUrl &to)
 {
     d->host->followMove(from, to);
+}
+
+void Workspace::setBuildFolder(const QUrl &folder, const QUrl &build)
+{
+    d->host->setBuildFolder(folder, build);
+}
+
+QUrl Workspace::buildFolder(const QUrl &folder) const
+{
+    return d->host->buildFolder(folder);
 }
 
 void Workspace::compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)

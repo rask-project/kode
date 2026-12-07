@@ -7,6 +7,7 @@
 #include "PluginViews.h"
 #include "TextDocument.h"
 
+#include <Kode/Sdk/Builds.h>
 #include <Kode/Sdk/Diagnostics.h>
 #include <Kode/Sdk/Diff.h>
 #include <Kode/Sdk/DocumentRef.h>
@@ -250,6 +251,44 @@ void TestSdk::decoratesADocumentsLines()
     QVERIFY(decorations.label(0) != nullptr);
 }
 
+void TestSdk::choosesABuildFolder()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    Workspace &workspace{host.workspace()};
+    const kode::lsp::LanguageServers &servers{*documents.languageServers()};
+    QSignalSpy changed{&workspace, &Workspace::buildFolderChanged};
+
+    workspace.setBuildFolder(QUrl{u"file:///work/app/"_s}, QUrl{u"file:///work/app/build/Debug"_s});
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.at(0).at(0).toUrl(), QUrl{u"file:///work/app"_s});
+    QCOMPARE(workspace.buildFolder(QUrl{u"file:///work/app"_s}), QUrl{u"file:///work/app/build/Debug"_s});
+    // The project's root at the folder, above it or under it; not a sibling's, nor a host's.
+    QCOMPARE(servers.buildFolderFor(QUrl{u"file:///work/app"_s}), u"/work/app/build/Debug"_s);
+    QCOMPARE(servers.buildFolderFor(QUrl{u"file:///work/app/sub"_s}), u"/work/app/build/Debug"_s);
+    QCOMPARE(servers.buildFolderFor(QUrl{u"file:///work"_s}), u"/work/app/build/Debug"_s);
+    QVERIFY(servers.buildFolderFor(QUrl{u"file:///work/apps"_s}).isEmpty());
+    QVERIFY(servers.buildFolderFor(QUrl{u"ssh://me@host/work/app"_s}).isEmpty());
+
+    // The deepest folder set wins.
+    workspace.setBuildFolder(QUrl{u"file:///work/app/sub"_s}, QUrl{u"file:///work/app/sub/out"_s});
+    QCOMPARE(servers.buildFolderFor(QUrl{u"file:///work/app/sub/x"_s}), u"/work/app/sub/out"_s);
+    workspace.setBuildFolder(QUrl{u"ssh://me@host/work/app"_s}, QUrl{u"ssh://me@host/tmp/build"_s});
+    QCOMPARE(servers.buildFolderFor(QUrl{u"ssh://me@host/work/app"_s}), u"/tmp/build"_s);
+
+    // Set again: told again (after configuring); cleared: Kode's own choice.
+    changed.clear();
+    workspace.setBuildFolder(QUrl{u"file:///work/app"_s}, QUrl{u"file:///work/app/build/Debug"_s});
+    QCOMPARE(changed.count(), 1);
+    workspace.setBuildFolder(QUrl{u"file:///work/app"_s}, {});
+    workspace.setBuildFolder(QUrl{u"file:///work/app"_s}, {});
+    QCOMPARE(changed.count(), 2);
+    QVERIFY(workspace.buildFolder(QUrl{u"file:///work/app"_s}).isEmpty());
+    QCOMPARE(servers.buildFolderFor(QUrl{u"file:///work/app"_s}), u"/work/app/sub/out"_s);
+    workspace.setBuildFolder(QUrl{u"file:///work/app/sub"_s}, {});
+    QVERIFY(servers.buildFolderFor(QUrl{u"file:///work/app"_s}).isEmpty());
+}
+
 void TestSdk::showsAPluginsProblems()
 {
     kode::OpenDocuments documents;
@@ -338,6 +377,114 @@ void TestSdk::trashesFiles()
     });
     QTRY_VERIFY(missing.has_value());
     QVERIFY(!missing->has_value());
+}
+
+namespace
+{
+
+// A platform whose build names a <target>_app target.
+class StandInPlatform : public kode::sdk::Platform
+{
+public:
+    [[nodiscard]] QString id() const override { return u"stand-in"_s; }
+    [[nodiscard]] QStringList apps(const QStringList &targets) const override
+    {
+        QStringList apps;
+        std::ranges::for_each(targets, [&apps](const QString &target) {
+            if (target.endsWith(u"_app"_s)) {
+                apps.append(target.chopped(4));
+            }
+        });
+        return apps;
+    }
+    [[nodiscard]] QList<kode::sdk::PlatformDevice> devices() const override
+    {
+        return {{.id = u"stand-in:1"_s, .name = u"One"_s, .serial = u"1"_s}};
+    }
+    void findDevices(const QUrl &folder) override
+    {
+        Q_UNUSED(folder)
+        emit devicesChanged();
+    }
+    [[nodiscard]] QStringList
+    deploy(const kode::sdk::PlatformDevice &device, const kode::sdk::PlatformRun &run) const override
+    {
+        return {u"-c"_s, u"deploy"_s, device.serial, run.target};
+    }
+    [[nodiscard]] QStringList
+    run(const kode::sdk::PlatformDevice &device, const kode::sdk::PlatformRun &run) const override
+    {
+        return {u"-c"_s, u"run"_s, device.serial, run.target};
+    }
+    [[nodiscard]] QStringList
+    shownRun(const kode::sdk::PlatformDevice &device, const kode::sdk::PlatformRun &run) const override
+    {
+        return {device.name, run.target};
+    }
+    [[nodiscard]] bool takesEnvironment() const override { return false; }
+};
+
+class StandInExtension : public kode::sdk::BuildExtension
+{
+public:
+    [[nodiscard]] QList<kode::sdk::Platform *> platforms() const override
+    {
+        return {const_cast<StandInPlatform *>(&m_platform)};
+    }
+    StandInPlatform m_platform;
+};
+
+} // namespace
+
+void TestSdk::registersBuildExtensions()
+{
+    kode::sdk::BuildExtensions &extensions{kode::sdk::BuildExtensions::instance()};
+    QSignalSpy changed{&extensions, &kode::sdk::BuildExtensions::changed};
+    QSignalSpy devices{&extensions, &kode::sdk::BuildExtensions::devicesChanged};
+    {
+        StandInExtension extension;
+        extensions.add(&extension);
+        extensions.add(&extension);
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(extensions.all().size(), 1);
+        const QList<kode::sdk::Platform *> platforms{extensions.platforms()};
+        QCOMPARE(platforms.size(), 1);
+        QCOMPARE(platforms.first()->apps({u"demo"_s, u"demo_app"_s, u"lib"_s}), QStringList{u"demo"_s});
+        platforms.first()->findDevices({});
+        QCOMPARE(devices.count(), 1);
+        extension.setConfigurationTitle(u"New Stand-in Configuration…"_s);
+        QCOMPARE(changed.count(), 2);
+        extensions.remove(&extension);
+        QCOMPARE(changed.count(), 3);
+        QVERIFY(extensions.all().isEmpty());
+        // Gone while added: taken off.
+        extensions.add(&extension);
+        changed.clear();
+    }
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(extensions.all().isEmpty());
+
+    // From QML: an extension made and added there, read in C++.
+    QQmlEngine engine;
+    QQmlComponent component{&engine};
+    component.setData(
+        R"(import QtQml
+import Kode.Sdk
+BuildExtension {
+    id: extension
+    configurationTitle: "New QML Configuration…"
+    configurationSheet: Component { QtObject {} }
+    Component.onCompleted: BuildExtensions.add(extension)
+})"_ba,
+        QUrl{u"qrc:/extension.qml"_s}
+    );
+    const std::unique_ptr<QObject> object{component.create()};
+    QVERIFY2(object != nullptr, qPrintable(component.errorString()));
+    QCOMPARE(extensions.all().size(), 1);
+    const auto *const added{qobject_cast<kode::sdk::BuildExtension *>(extensions.all().first())};
+    QCOMPARE(added->configurationTitle(), u"New QML Configuration…"_s);
+    QVERIFY(added->configurationSheet() != nullptr);
+    QVERIFY(extensions.platforms().isEmpty());
 }
 
 void TestSdk::diffsAndDecoratesFiles()

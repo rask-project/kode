@@ -85,6 +85,14 @@ public:
     // worktree moved): the documents open in it follow, and the windows on
     // that folder take the new one.
     Q_INVOKABLE void followMove(const QUrl &from, const QUrl &to);
+    // SDK 1.10: the build folder of the project in `folder` (here or on a
+    // host): its compile_commands.json for clangd and clang-tidy, its
+    // CMakeCache.txt for qmlls and qmllint, their servers started again on
+    // it. Empty: Kode's own choice again (the newest under the folder or its
+    // build/). Kept while Kode runs.
+    Q_INVOKABLE void setBuildFolder(const QUrl &folder, const QUrl &build);
+    // SDK 1.10: what setBuildFolder() set for `folder`; empty: none.
+    Q_INVOKABLE [[nodiscard]] QUrl buildFolder(const QUrl &folder) const;
 
 signals:
     void documentsChanged();
@@ -99,6 +107,8 @@ signals:
     void folderClosed(const QUrl &folder, bool closed);
     // SDK 1.6: the merge editor's Complete Merge for `file`: `text` is the result.
     void mergeCompleted(const QUrl &file, const QString &text);
+    // SDK 1.10: setBuildFolder() changed `folder`'s.
+    void buildFolderChanged(const QUrl &folder);
 
 private:
     std::unique_ptr<WorkspacePrivate> d;

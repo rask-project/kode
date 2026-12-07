@@ -173,6 +173,15 @@ public:
     void setOpener(std::function<Document *(const QUrl &)> opener) { m_opener = std::move(opener); }
     // What typed asks `document`'s server for completions besides a word.
     [[nodiscard]] QStringList completionTriggers(const Document *document) const;
+    // The build folder of the project in `folder` (file:// or ssh://), a
+    // plugin's choice (Workspace.setBuildFolder()): clangd's compilation
+    // database and qmlls's -b, their servers on it started again (also when
+    // set again: after configuring); empty: the newest found, as before.
+    void setBuildFolder(const QUrl &folder, const QUrl &build);
+    [[nodiscard]] QUrl buildFolder(const QUrl &folder) const;
+    // The path, on its machine, of the build folder set for the project at
+    // `root` (a folder set at it, above it or under it; the deepest); empty: none.
+    [[nodiscard]] QString buildFolderFor(const QUrl &root) const;
 
 signals:
     void settingsChanged();
@@ -187,6 +196,7 @@ signals:
     void codeActionsFound(qint32 ticket, const QStringList &titles);
     // The protocol's CompletionItems; `incomplete`: typing more needs asking again.
     void completionsFound(qint32 ticket, const QJsonArray &items, bool incomplete);
+    void buildFolderChanged(const QUrl &folder);
 
 private:
     static constexpr quint64 Enabled{1U << 0U};
@@ -251,6 +261,11 @@ private:
     void findRemoteBuild(remote::Connection &link, const RemoteLaunch &launch);
     void listedRemoteRoot(remote::Connection &link, const RemoteLaunch &launch, const QList<remote::files::Entry> &top);
     void remoteBuildFound(const RemoteLaunch &launch, const QList<remote::files::Entry> &entries);
+    // `beside`: the database beside the root or in root/build, found by clangd itself.
+    void launchWithBuild(const RemoteLaunch &launch, const QString &build, bool beside);
+    // The servers reading a build folder (clangd, qmlls) of projects related
+    // to `folder` stopped, their documents opened again.
+    void restartBuildServers(const QUrl &folder);
     void launchRemote(
         const Document *document,
         const QString &program,
@@ -308,6 +323,8 @@ private:
     std::vector<std::unique_ptr<LanguageServer>> m_servers;
     QHash<const Document *, Entry> m_entries;
     QHash<qint32, Asking> m_asking;
+    // setBuildFolder()'s, by folder.
+    QHash<QUrl, QUrl> m_buildFolders;
     QSet<const Document *> m_toBind;
     QProcess m_shell;
     QTimer m_bindTimer;

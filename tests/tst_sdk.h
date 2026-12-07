@@ -15,6 +15,8 @@ private slots:
     void appliesEditsInOneUndoStep();
     void decoratesADocumentsLines();
     void showsAPluginsProblems();
+    void choosesABuildFolder();
+    void registersBuildExtensions();
     void diffsAndDecoratesFiles();
     void trashesFiles();
     void followsEditsOnceAPluginIsActive();

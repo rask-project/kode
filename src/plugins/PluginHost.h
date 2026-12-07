@@ -91,6 +91,8 @@ public:
     void openFolder(const QUrl &folder, bool here) override;
     void closeFolder(const QUrl &folder) override;
     void followMove(const QUrl &from, const QUrl &to) override;
+    void setBuildFolder(const QUrl &folder, const QUrl &build) override;
+    [[nodiscard]] QUrl buildFolder(const QUrl &folder) const override;
     // Main.qml's answer to folderCloseRequested().
     Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;

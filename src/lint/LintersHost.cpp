@@ -646,8 +646,9 @@ void Linters::hostContextRead(const QString &key, const QList<remote::files::Ent
         return;
     }
     const QString root{QUrl{key}.path()};
-    context->build = newestWith(found, u"CMakeCache.txt"_s);
-    context->compileDatabase = newestWith(found, u"compile_commands.json"_s);
+    const QString chosen{m_servers->buildFolderFor(QUrl{key})};
+    context->build = chosen.isEmpty() ? newestWith(found, u"CMakeCache.txt"_s) : chosen;
+    context->compileDatabase = chosen.isEmpty() ? newestWith(found, u"compile_commands.json"_s) : chosen;
     context->plans = plans(root, context->compileDatabase, context->notes, context->destination);
     context->skipped.append(buildFoldersIn(found, root));
     const bool submodules{std::ranges::any_of(found, [&root](const remote::files::Entry &entry) {

@@ -207,7 +207,7 @@ Guidance for AI agents working in this repository.
   height, into the title bar) and its debug area at the bottom (under the
   splits, not the sidebar nor the right panel); each shows one of the pages
   placed on its side (`pages`, `pageKey`): Apply Fixes ("kode/fixes"), then
-  the plugins' `Plugins.panelPages`; Search ("kode/search", at the
+  the plugins' `Plugins.panelPages`, those the folder shows: `FolderPlaces`, as the sidebar's; Search ("kode/search", at the
   bottom). A page's side is the user's
   (`Preferences.panelPlaces`, by key: a right click on its segment or title,
   "Move to Bottom/Right Panel", `EditorWindow.movePanelPage()`, for every
@@ -605,7 +605,11 @@ Guidance for AI agents working in this repository.
   `LineMark::Conflict` — SDK 1.7; `Diagnostics` (a plugin's problems in a
   file by its source, `Problem`: `Host::setProblems()`, kept by
   `PluginHost` by source and file and shown as each document opens or gets
-  new text, `TextDocument::setSourceDiagnostics()`) — SDK 1.8. Plugins see only these: nothing of the
+  new text, `TextDocument::setSourceDiagnostics()`) — SDK 1.8;
+  `Workspace.setBuildFolder()`, `Builds.h` (`BuildExtension`,
+  `BuildExtensions` — a singleton of the SDK's library, no `Host` —,
+  `Platform`, `BuildProject`: one plugin adding to another's builds, the
+  Qt plugin to the CMake plugin's) — SDK 1.10. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -1007,7 +1011,8 @@ Guidance for AI agents working in this repository.
 - `docs/` — `ROADMAP.md`, `SEARCH.md` (Find in Folder and Find References: the stages), `FORMAT-AND-LINT.md` (formatting and linting:
   the plan, its stages marked as done), `PLUGINS.md` (plugins: the SDK,
   what they access and contribute, packaging, the stages), `GIT.md` (the
-  Git plugin: what editors do, blame first, the stages), `RELEASE.md` (releasing; the bundle; Developer
+  Git plugin: what editors do, blame first, the stages), `CMAKE.md` (the CMake
+  plugin's running, deploying and testing: devices, presets' `vendor` maps, the stages), `RELEASE.md` (releasing; the bundle; Developer
   ID), `releases/` (each release's notes), `editor-bench.md`, `SCREENSHOTS.md` (how each
   image in `docs/images/` is taken; retake them when the UI they show
   changes).

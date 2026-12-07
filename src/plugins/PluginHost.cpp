@@ -183,6 +183,12 @@ PluginHost::PluginHost(OpenDocuments &documents, QQmlEngine *engine, QObject *pa
     m_plugins = std::make_unique<Plugins>(*this, engine);
     connect(m_plugins.get(), &Plugins::settingChanged, this, &PluginHost::settingChanged);
     connect(&documents, &OpenDocuments::documentsChanged, this, &PluginHost::sync);
+    connect(
+        documents.languageServers(),
+        &lsp::LanguageServers::buildFolderChanged,
+        this,
+        &PluginHost::buildFolderChanged
+    );
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &path) {
         emit fileChanged(QUrl::fromLocalFile(path));
     });
@@ -598,6 +604,16 @@ void PluginHost::followMove(const QUrl &from, const QUrl &to)
 {
     m_open->fileMoved(from, to);
     emit folderMoved(from, to);
+}
+
+void PluginHost::setBuildFolder(const QUrl &folder, const QUrl &build)
+{
+    m_open->languageServers()->setBuildFolder(folder, build);
+}
+
+QUrl PluginHost::buildFolder(const QUrl &folder) const
+{
+    return m_open->languageServers()->buildFolder(folder);
 }
 
 void PluginHost::finishFolderClose(const QUrl &folder, bool closed)
