@@ -313,6 +313,7 @@ constexpr std::array languages{
     Language{.syntax = "TypeScript"_L1, .tools = "prettier biome"_L1, .extra = {}},
     Language{.syntax = "TypeScript React (TSX)"_L1, .tools = "prettier biome"_L1, .extra = {}},
     Language{.syntax = "JSON"_L1, .tools = "prettier biome"_L1, .extra = {}},
+    Language{.syntax = "JSONC"_L1, .tools = "prettier biome"_L1, .extra = {}},
     Language{.syntax = "CSS"_L1, .tools = "prettier biome"_L1, .extra = {}},
     Language{.syntax = "SCSS"_L1, .tools = "prettier"_L1, .extra = {}},
     Language{.syntax = "LESSCSS"_L1, .tools = "prettier"_L1, .extra = {}},
