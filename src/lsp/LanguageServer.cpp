@@ -186,7 +186,9 @@ QString LanguageServer::activity() const
 void LanguageServer::initialize(const QJsonObject &options)
 {
     QJsonObject params{
-        {QStringLiteral("processId"), QCoreApplication::applicationPid()},
+        // Not on a host: servers watching that process there (Node's) would end, finding none.
+        {QStringLiteral("processId"),
+         m_remote != nullptr ? QJsonValue{} : QJsonValue{QCoreApplication::applicationPid()}},
         {QStringLiteral("clientInfo"),
          QJsonObject{
              {QStringLiteral("name"), QCoreApplication::applicationName()},

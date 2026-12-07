@@ -1437,6 +1437,9 @@ while True:
     if method is None:
         continue
     if method == "initialize":
+        # As Node's servers: they end when processId names no process of the host.
+        if message["params"].get("processId") is not None:
+            sys.exit(1)
         send({"jsonrpc": "2.0", "id": message["id"], "result": {"capabilities": {"textDocumentSync": 1, "codeActionProvider": True}}})
     elif method == "textDocument/didOpen":
         document = message["params"]["textDocument"]
