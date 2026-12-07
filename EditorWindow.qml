@@ -61,7 +61,7 @@ ApplicationWindow {
             icon: "wrench.and.screwdriver",
             at: "right"
         }
-    ].concat(Plugins.panelPages)
+    ].concat(panelPlaces.shown)
     readonly property var rightPages: panelPages.filter(page => !root.isAtBottom(page))
     readonly property var bottomPages: panelPages.filter(page => root.isAtBottom(page))
     readonly property string rightPage: rightPages.some(page => page.key === rightPageKey) ? rightPageKey : (rightPages[0]?.key ?? "")
@@ -83,6 +83,14 @@ ApplicationWindow {
     readonly property PluginViewer viewer: activeView ? activeView.viewer : null
     // A viewed file's (not a preview's, whose text Kode undoes): Undo and Redo go to it.
     readonly property PluginViewer fileViewer: viewer && activeDocument && activeDocument.viewer !== "" ? viewer : null
+
+    // The plugins' panel pages this folder shows (a page's folderContains: CMake's for a CMakeLists.txt).
+    FolderPlaces {
+        id: panelPlaces
+
+        folder: root.folder
+        places: Plugins.panelPages
+    }
 
     // Shows `document` in `view` (the active split); an untouched new
     // document it replaces is closed when no other split shows it.
