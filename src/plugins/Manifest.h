@@ -51,6 +51,16 @@ struct ComponentFor {
     QString component;
 };
 
+// A language server, formatter or linter a plugin contributes as data
+// (section 6), as the user's own in Settings: taken after theirs, before the
+// tables' for their syntax.
+struct Tool {
+    QString syntax;
+    QString command;
+    // A server's protocol language id; empty: the syntax in lower case.
+    QString languageId;
+};
+
 // A component of the module showing files Kode does not edit as text, by
 // type (a UTType: public.image) or extension, in a split (section 8).
 struct Viewer {
@@ -91,6 +101,9 @@ struct Manifest {
     QList<ComponentFor> toolbars;
     QList<ComponentFor> presenters;
     QList<ComponentFor> suggesters;
+    QList<Tool> languageServers;
+    QList<Tool> formatters;
+    QList<Tool> linters;
     QList<Viewer> viewers;
     // Text files a component shows instead of their text, the text a toggle away (SVG): same fields.
     QList<Viewer> previews;

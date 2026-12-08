@@ -1016,6 +1016,10 @@ Guidance for AI agents working in this repository.
   ID), `releases/` (each release's notes), `editor-bench.md`, `SCREENSHOTS.md` (how each
   image in `docs/images/` is taken; retake them when the UI they show
   changes).
+- `examples/` — example plugins, loaded with `--plugin-folder`:
+  `example-tools` is a data-only plugin (a manifest alone contributing a
+  language server, a formatter and a linter, `docs/PLUGINS.md` section 6);
+  `tst_plugins`' `readsTheExamplePlugin` keeps it loading.
 - `site/` — the website (Jekyll, from Konsoll's), published to GitHub Pages
   at <https://rask-project.github.io/kode/> by `.github/workflows/pages.yml`;
   its images come from `docs/images/` and `assets/` (`tools/site-assets.sh`),

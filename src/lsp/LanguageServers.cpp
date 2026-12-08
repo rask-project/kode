@@ -856,24 +856,35 @@ void LanguageServers::setCustomServers(const QVariantList &servers)
     restart();
 }
 
+void LanguageServers::setPluginServers(const QVariantList &servers)
+{
+    if (servers == m_pluginServers) {
+        return;
+    }
+    m_pluginServers = servers;
+    restart();
+}
+
 std::optional<LanguageServers::Choice> LanguageServers::serverFor(const QString &syntax) const
 {
-    // The user's own first, for the syntax as the status bar shows it.
-    const auto custom{std::ranges::find_if(m_customServers, [&syntax](const QVariant &item) {
-        return item.toMap().value(u"syntax"_s).toString() == syntax;
-    })};
-    if (custom != m_customServers.cend()) {
-        const QVariantMap server{custom->toMap()};
-        std::optional<Program> program{findCommand(server.value(u"command"_s).toString(), searchPath())};
-        if (!program.has_value()) {
-            return std::nullopt;
+    // The user's own first, then the plugins', for the syntax as the status bar shows it.
+    for (const QVariantList &list : {std::as_const(m_customServers), std::as_const(m_pluginServers)}) {
+        const auto entry{std::ranges::find_if(list, [&syntax](const QVariant &item) {
+            return item.toMap().value(u"syntax"_s).toString() == syntax;
+        })};
+        if (entry != list.cend()) {
+            const QVariantMap server{entry->toMap()};
+            std::optional<Program> program{findCommand(server.value(u"command"_s).toString(), searchPath())};
+            if (!program.has_value()) {
+                return std::nullopt;
+            }
+            const QString id{server.value(u"languageId"_s).toString()};
+            return Choice{
+                .path = program->path,
+                .arguments = program->arguments,
+                .languageId = id.isEmpty() ? syntax.toLower() : id,
+            };
         }
-        const QString id{server.value(u"languageId"_s).toString()};
-        return Choice{
-            .path = program->path,
-            .arguments = program->arguments,
-            .languageId = id.isEmpty() ? syntax.toLower() : id,
-        };
     }
     const Language *const language{languageFor(syntax)};
     if (language == nullptr) {
@@ -928,6 +939,13 @@ void LanguageServers::restart()
         const std::optional<Program> program{findCommand(server.value(u"command"_s).toString(), folders)};
         server.insert(u"path"_s, program.has_value() ? program->path : QString{});
         m_customFound.append(server);
+    }
+    m_pluginFound.clear();
+    for (const QVariant &item : std::as_const(m_pluginServers)) {
+        QVariantMap server{item.toMap()};
+        const std::optional<Program> program{findCommand(server.value(u"command"_s).toString(), folders)};
+        server.insert(u"path"_s, program.has_value() ? program->path : QString{});
+        m_pluginFound.append(server);
     }
     emit serversChanged();
     if (!enabled() || m_shellPath.isEmpty()) {

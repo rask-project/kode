@@ -144,6 +144,8 @@ private:
     static constexpr quint64 FollowingEdits{1U};
 
     void sync();
+    // The usable plugins' contributed language servers, formatters and linters, pushed to the tables.
+    void pushContributions();
     void follow(Document *document, quint64 id);
     void followEdits(Document *document, quint64 id);
     [[nodiscard]] Document *document(quint64 id) const { return m_documents.value(id).data(); }

@@ -182,6 +182,7 @@ PluginHost::PluginHost(OpenDocuments &documents, QQmlEngine *engine, QObject *pa
 {
     m_plugins = std::make_unique<Plugins>(*this, engine);
     connect(m_plugins.get(), &Plugins::settingChanged, this, &PluginHost::settingChanged);
+    connect(m_plugins.get(), &Plugins::contributionsChanged, this, &PluginHost::pushContributions);
     connect(&documents, &OpenDocuments::documentsChanged, this, &PluginHost::sync);
     connect(
         documents.languageServers(),
@@ -258,6 +259,20 @@ sdk::DocumentRef *PluginHost::refFor(const Document *document)
     }
     const sdk::Workspace *const workspace{sdk::Workspace::shared()};
     return workspace != nullptr ? workspace->documentWithId(idOf(document)) : nullptr;
+}
+
+void PluginHost::pushContributions()
+{
+    QVariantList servers;
+    QVariantList formatters;
+    QVariantList linters;
+    m_plugins->contributedTools(servers, formatters, linters);
+    if (m_open.isNull()) {
+        return;
+    }
+    m_open->languageServers()->setPluginServers(servers);
+    m_open->formatters()->setPluginFormatters(formatters);
+    m_open->linters()->setPluginLinters(linters);
 }
 
 void PluginHost::sync()

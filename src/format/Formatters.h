@@ -52,6 +52,9 @@ class Formatters : public QObject
     Q_PROPERTY(QVariantList customFormatters READ customFormatters WRITE setCustomFormatters NOTIFY
                    customFormattersChanged)
     Q_PROPERTY(QVariantList custom READ custom NOTIFY toolsChanged)
+    // The formatters the plugins contribute (their manifests, docs/PLUGINS.md
+    // section 6), taken after the user's: each {syntax, command} with `path` found.
+    Q_PROPERTY(QVariantList pluginFormatters READ pluginFormatters NOTIFY toolsChanged)
     // By host (as ssh names it), the syntaxes a formatter there formats, once asked.
     Q_PROPERTY(QVariantMap hostSyntaxes READ hostSyntaxes NOTIFY hostToolsChanged)
     // What detectOnHost() found last, on `hostToolsDestination`: `tools`' shape,
@@ -68,6 +71,9 @@ public:
     [[nodiscard]] QVariantList customFormatters() const { return m_customFormatters; }
     void setCustomFormatters(const QVariantList &formatters);
     [[nodiscard]] QVariantList custom() const { return m_customFound; }
+    // The plugins' contributed formatters (PluginHost pushes them as the manifests change).
+    void setPluginFormatters(const QVariantList &formatters);
+    [[nodiscard]] QVariantList pluginFormatters() const { return m_pluginFound; }
     [[nodiscard]] QVariantMap hostSyntaxes() const { return m_hostSyntaxes; }
     [[nodiscard]] QString hostToolsDestination() const { return m_hostToolsDestination; }
     [[nodiscard]] QVariantList hostTools() const { return m_hostTools; }
@@ -189,6 +195,8 @@ private:
     QVariantList m_tools;
     QVariantList m_customFormatters;
     QVariantList m_customFound;
+    QVariantList m_pluginFormatters;
+    QVariantList m_pluginFound;
     QStringList m_syntaxes;
     lsp::LanguageServers *m_servers{nullptr};
     quint64 m_lastSave{0U};

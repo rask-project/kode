@@ -430,6 +430,35 @@ void TestFormat::customReplacesTheTable()
     QCOMPARE(document.textDocument()->text(), u"CUSTOM AN ARGUMENT\n"_s);
 }
 
+void TestFormat::aPluginFormatterTakesAfterTheUsers()
+{
+    Setup setup;
+    prepare(setup, m_bin.path());
+    setup.formatters.setPluginFormatters({QVariantMap{
+        {u"syntax"_s, u"Go"_s},
+        {u"command"_s, u"my-formatter \"an argument\""_s},
+    }});
+    QCOMPARE(setup.formatters.pluginFormatters().first().toMap().value(u"path"_s), m_bin.filePath(u"my-formatter"_s));
+    Document document;
+    fill(document, u"Go"_s, u"package main\n"_s);
+    QSignalSpy formatted{&setup.formatters, &Formatters::formatted};
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(formatted.wait());
+    QCOMPARE(document.textDocument()->text(), u"custom an argument\n"_s);
+    // The user's own takes its place.
+    setup.formatters.setCustomFormatters({
+        QVariantMap{{u"syntax"_s, u"Go"_s}, {u"command"_s, u"my-formatter \"user\""_s}},
+    });
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(formatted.wait());
+    QCOMPARE(document.textDocument()->text(), u"custom user\n"_s);
+    // Removed: the plugin's again.
+    setup.formatters.setCustomFormatters({});
+    QVERIFY(setup.formatters.format(&document, 0, 0));
+    QVERIFY(formatted.wait());
+    QCOMPARE(document.textDocument()->text(), u"custom an argument\n"_s);
+}
+
 void TestFormat::missingCustomFormatterFails()
 {
     Setup setup;

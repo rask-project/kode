@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P8 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: **in progress** (P0–P9 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -307,8 +307,12 @@ each needs is in the last column.
 | `decorations`                              | marks in the gutter (added/changed/removed lines), a line's background, per document                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `DecorationSet.set(document, [...])`                                                                | `EditorView` draws them (one geometry node, the rows in view only, as the indent guides)                                                                                                                                                                                    |
 | `fileDecorations`                          | ✅ SDK 1.6: the sidebar's tree: a color and a letter per file (git's M, A, U), dimmed ones (ignored), the folders above with a dot                                                                                                                                                                                                                                                                                                                                                                                                                                    | `Files::decorate(folder, [FileDecoration])` (the folder's set replaces the last)                    | `FileDecorations` (singleton, `at(url)`, `revision`), `Sidebar`'s delegate                                                                                                                                                                                                  |
 | `suggesters`                               | ghost text after the caret (Tab accepts, ⇧Tab its first line, ⌥→ a word, Escape dismisses; typing what it shows keeps it; Edit > Suggest, ⌃G, asks now)                                                                                                                                                                                                                                                                                                                                                                                                               | `Suggester`: `request(ticket, document, position, asked)`, `cancel(ticket)`, `answer(ticket, text)` | `EditorView` lays the suggestion out in the caret's row (its line breaks as rows; the columns past it moved over); asked once typing pauses (100 ms, a timer, no allocation per key); `InlineSuggester`, a `PluginSuggester` per document over the plugin's one `Suggester` |
-| `languageServers`, `formatters`, `linters` | entries as Settings' custom ones, from a plugin (no code: a data-only plugin)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                   | `LanguageServers`/`Formatters`/`Linters` take the plugins' tables after the user's                                                                                                                                                                                          |
+| `languageServers`, `formatters`, `linters` | ✅ entries as Settings' custom ones, from a plugin (no code: a data-only plugin)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                   | `LanguageServers`/`Formatters`/`Linters` take the plugins' tables after the user's                                                                                                                                                                                          |
 | `buildFolder`                              | ✅ SDK 1.10: the folder whose `compile_commands.json` clangd and clang-tidy use and whose `CMakeCache.txt` qmlls and qmllint use, for the project at a folder (a root at it, above it or under it; the deepest set wins), here or on a host; set again after configuring, its servers start again                                                                                                                                                                                                                                                                                             | `Workspace.setBuildFolder(folder, build)`                                                           | `LanguageServers::setBuildFolder()`/`buildFolderFor()`: clangd's `compilationDatabasePath` and qmlls' `-b` from it, their servers restarted (`restartBuildServers()`); `Linters` reads it (`buildFolderChanged`: its contexts read again); else as before                      |
+
+`examples/example-tools` in the repository is a data-only plugin: a manifest
+alone contributing a language server, a formatter and a linter, loaded with
+`--plugin-folder`.
 
 ---
 
@@ -638,7 +642,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P6 — Processes, JSON-RPC, HTTP, secrets                              | ✅     |
 | P7 — Decorations, diagnostics, the diff view; Git                    | ✅     |
 | P8 — Inline completion; Sufflør                                      | ✅     |
-| P9 — Building; CMake                                                 | ⬜     |
+| P9 — Building; CMake                                                 | ✅     |
 | P10 — Agents (ACP)                                                   | ⬜     |
 
 ### P0 — The SDK library and the host ✅
@@ -881,7 +885,8 @@ plugin, its errors through `Diagnostics` (P7).
 **Done when:** Kode's own project configures, builds and runs from Kode,
 its errors in the documents, clangd on the chosen build.
 **Status:** ✅ SDK 1.10's `Workspace.setBuildFolder()` (tests:
-`tst_sdk::choosesABuildFolder`). `rask-project/kode-cmake` 0.1.0 under way:
+`tst_sdk::choosesABuildFolder`). ✅ `rask-project/kode-cmake`, released as
+0.1.0 and validated (2026-12-08, tried on Kode's own project):
 presets and build folders, Configure/Build/Run/Clean/Stop (Tools; ⇧⌘C, ⌘B, ⇧⌘R,
 ⌘.), the targets from CMake's File API, the status item, the Build Output
 page, errors through `Diagnostics`, the CMake Settings page (the cache and
@@ -891,11 +896,11 @@ all six stages), tests through ctest (the Tests page, Run Tests ⌥⌘U, Run
 Failed Tests ⌥⇧⌘U, Run Test at Cursor ⌃⌥⌘U; GoogleTest's and QtTest's
 failures in the documents: `docs/CMAKE.md`, T1); tests: `tst_cmake`, the
 output's formats, presets, the codemodel, the cache and its edits, the
-commands, an SSH device, ctest's list, progress and JUnit results; to be
-tried on Kode's own project. CMake apart from Qt (`docs/CMAKE.md`, D7): the
+commands, an SSH device, ctest's list, progress and JUnit results. CMake
+apart from Qt (`docs/CMAKE.md`, D7): the
 CMake plugin generic (New Build Folder's generator, compilers, toolchain,
 prefix paths, search folders and cache variables), the Qt support its own
-plugin, `rask-project/kode-qt` 0.1.0 (New Qt Configuration: this Mac,
+plugin, `rask-project/kode-qt`, released as 0.1.0 (New Qt Configuration: this Mac,
 Android; Qt for Android as a platform), joined through SDK 1.10's `Builds`
 (tests: `tst_sdk::registersBuildExtensions`, `kode-qt`'s `tst_qt`).
 

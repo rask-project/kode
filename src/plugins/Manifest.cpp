@@ -167,6 +167,25 @@ std::expected<QList<ComponentFor>, QString> readComponents(const QJsonArray &arr
     return components;
 }
 
+// The tools a plugin contributes as data (section 6); `languageId`: only a server's.
+std::expected<QList<Tool>, QString> readTools(const QJsonArray &array, const QString &kind, bool languageId)
+{
+    QList<Tool> tools;
+    for (const auto &value : array) {
+        const QJsonObject object{value.toObject()};
+        Tool tool{
+            .syntax = object.value(u"syntax"_s).toString(),
+            .command = object.value(u"command"_s).toString(),
+            .languageId = languageId ? object.value(u"languageId"_s).toString() : QString{},
+        };
+        if (tool.syntax.isEmpty() || tool.command.isEmpty()) {
+            return std::unexpected{tr("Each of its %1 needs a syntax and a command.").arg(kind)};
+        }
+        tools.emplace_back(std::move(tool));
+    }
+    return tools;
+}
+
 std::expected<QList<Viewer>, QString> readViewers(const QJsonArray &array)
 {
     static const QRegularExpression name{u"^[A-Z][A-Za-z0-9]*$"_s};
@@ -259,6 +278,21 @@ std::expected<void, QString> readContributions(Manifest &manifest, const QJsonOb
         return std::unexpected{suggesters.error()};
     }
     manifest.suggesters = std::move(*suggesters);
+    auto languageServers{readTools(contributes.value(u"languageServers"_s).toArray(), u"language servers"_s, true)};
+    if (!languageServers) {
+        return std::unexpected{languageServers.error()};
+    }
+    manifest.languageServers = std::move(*languageServers);
+    auto formatters{readTools(contributes.value(u"formatters"_s).toArray(), u"formatters"_s, false)};
+    if (!formatters) {
+        return std::unexpected{formatters.error()};
+    }
+    manifest.formatters = std::move(*formatters);
+    auto linters{readTools(contributes.value(u"linters"_s).toArray(), u"linters"_s, false)};
+    if (!linters) {
+        return std::unexpected{linters.error()};
+    }
+    manifest.linters = std::move(*linters);
     auto viewers{readViewers(contributes.value(u"viewers"_s).toArray())};
     if (!viewers) {
         return std::unexpected{viewers.error()};
@@ -320,6 +354,9 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .toolbars = {},
         .presenters = {},
         .suggesters = {},
+        .languageServers = {},
+        .formatters = {},
+        .linters = {},
         .viewers = {},
         .previews = {},
         .panelPages = {},

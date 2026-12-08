@@ -713,6 +713,16 @@ void Formatters::detect()
             m_syntaxes.append(custom.value(u"syntax"_s).toString());
         }
     }
+    m_pluginFound.clear();
+    for (const QVariant &item : std::as_const(m_pluginFormatters)) {
+        QVariantMap custom{item.toMap()};
+        const QStringList line{commandLine(QProcess::splitCommand(custom.value(u"command"_s).toString()), searched)};
+        custom.insert(u"path"_s, line.isEmpty() ? QString{} : line.first());
+        m_pluginFound.append(custom);
+        if (!line.isEmpty()) {
+            m_syntaxes.append(custom.value(u"syntax"_s).toString());
+        }
+    }
     for (const Language &language : languages) {
         const QStringList names{words(language.tools)};
         if (std::ranges::any_of(names, [this](const QString &name) { return m_found.contains(name); })) {
@@ -730,6 +740,15 @@ void Formatters::setCustomFormatters(const QVariantList &formatters)
     }
     m_customFormatters = formatters;
     emit customFormattersChanged();
+    detect();
+}
+
+void Formatters::setPluginFormatters(const QVariantList &formatters)
+{
+    if (formatters == m_pluginFormatters) {
+        return;
+    }
+    m_pluginFormatters = formatters;
     detect();
 }
 
@@ -970,17 +989,20 @@ Formatters::Run Formatters::hostRun(const HostFile &where, QString name, QString
 
 std::optional<QStringList> Formatters::customLine(const QString &syntax) const
 {
-    const auto found{std::ranges::find_if(m_customFormatters, [&syntax](const QVariant &item) {
-        return item.toMap().value(u"syntax"_s).toString() == syntax;
-    })};
-    if (found == m_customFormatters.cend()) {
-        return std::nullopt;
+    // The user's own first, then the plugins'.
+    for (const QVariantList &list : {std::as_const(m_customFormatters), std::as_const(m_pluginFormatters)}) {
+        const auto found{std::ranges::find_if(list, [&syntax](const QVariant &item) {
+            return item.toMap().value(u"syntax"_s).toString() == syntax;
+        })};
+        if (found != list.cend()) {
+            QStringList line{QProcess::splitCommand(found->toMap().value(u"command"_s).toString())};
+            if (line.isEmpty()) {
+                return std::nullopt;
+            }
+            return line;
+        }
     }
-    QStringList line{QProcess::splitCommand(found->toMap().value(u"command"_s).toString())};
-    if (line.isEmpty()) {
-        return std::nullopt;
-    }
-    return line;
+    return std::nullopt;
 }
 
 bool Formatters::prepareSave(Document *document, qint32 mode)
@@ -1147,7 +1169,9 @@ void Formatters::detectHost(const QString &destination, std::function<void()> th
         return;
     }
     QStringList names{hostProgramNames()};
-    for (const QVariant &item : std::as_const(m_customFormatters)) {
+    // Not braces: they would pick the initializer-list constructor and wrap the whole list as one QVariant.
+    const QVariantList contributed = m_customFormatters + m_pluginFormatters;
+    for (const QVariant &item : std::as_const(contributed)) {
         const QString program{QProcess::splitCommand(item.toMap().value(u"command"_s).toString()).value(0)};
         if (!program.isEmpty() && !program.contains(u'/')) {
             names.append(program);
@@ -1214,7 +1238,8 @@ void Formatters::hostToolsFound(const QString &destination, const QJsonObject &f
             syntaxes.append(QString{language.syntax});
         }
     }
-    for (const QVariant &item : std::as_const(m_customFormatters)) {
+    const QVariantList contributed = m_customFormatters + m_pluginFormatters;
+    for (const QVariant &item : std::as_const(contributed)) {
         syntaxes.append(item.toMap().value(u"syntax"_s).toString());
     }
     syntaxes.removeDuplicates();

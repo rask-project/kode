@@ -225,6 +225,10 @@ public:
     [[nodiscard]] QObject *service(const QString &id) const;
     // A plugin's manifest's settings, each {key, title, type} (SettingsRole's).
     Q_INVOKABLE [[nodiscard]] QVariantList settingsOf(const QString &id) const;
+    // The language servers, formatters and linters the usable plugins contribute
+    // (docs/PLUGINS.md, section 6), each {syntax, command, languageId} (a
+    // server's; empty: the syntax in lower case); none in safe mode.
+    void contributedTools(QVariantList &servers, QVariantList &formatters, QVariantList &linters) const;
     // A plugin's setting (its default until set), for it and Settings.
     Q_INVOKABLE [[nodiscard]] QVariant setting(const QString &id, const QString &key) const;
     Q_INVOKABLE void setSetting(const QString &id, const QString &key, const QVariant &value);
@@ -234,6 +238,8 @@ signals:
     void countChanged();
     void crashedChanged();
     void settingChanged(const QString &plugin, const QString &key);
+    // The usable plugins' contributed tools may have changed (PluginHost pushes them).
+    void contributionsChanged();
     void installingChanged();
     void indexChanged();
     // Each only when it changed: making a page activates its plugin, which must not change the pages.

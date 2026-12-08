@@ -539,6 +539,30 @@ void TestLint::customLinterReplacesTheTable()
     QCOMPARE(linters.findings().first().source, u"mylint"_s);
 }
 
+void TestLint::aPluginLinterTakesAfterTheUsers()
+{
+    QTemporaryDir bin;
+    QTemporaryDir project;
+    QVERIFY(write(bin.filePath(u"theirs"_s), "#!/bin/sh\necho \"$1:1:1: error: theirs [T1]\"\n", true));
+    QVERIFY(write(bin.filePath(u"mylint"_s), "#!/bin/sh\necho \"$1:1:1: warning: mine [M1]\"\n", true));
+    QVERIFY(write(project.filePath(u"a.py"_s), "x = 1\n"));
+    kode::lsp::LanguageServers servers;
+    servers.setSearchFolders({bin.path()});
+    kode::lint::Linters linters{servers};
+    linters.setPluginLinters({QVariantMap{{u"syntax"_s, u"Python"_s}, {u"command"_s, u"theirs {file}"_s}}});
+    QCOMPARE(linters.pluginLinters().first().toMap().value(u"path"_s).toString(), bin.filePath(u"theirs"_s));
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.findings().size(), 1);
+    QCOMPARE(linters.findings().first().code, u"T1"_s);
+    // The user's own takes its place.
+    linters.setCustomLinters({QVariantMap{{u"syntax"_s, u"Python"_s}, {u"command"_s, u"mylint {file}"_s}}});
+    QVERIFY(linters.analyze(QUrl::fromLocalFile(project.path())));
+    QTRY_VERIFY_WITH_TIMEOUT(!linters.analyzing(), 30000);
+    QCOMPARE(linters.findings().size(), 1);
+    QCOMPARE(linters.findings().first().code, u"M1"_s);
+}
+
 void TestLint::analyzesWithRealLinters()
 {
     const QStringList folders{

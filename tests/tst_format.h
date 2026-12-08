@@ -25,6 +25,7 @@ private slots:
     void largeTextDoesNotBlock();
     void clangFormatUsesTheProjectStyle();
     void customReplacesTheTable();
+    void aPluginFormatterTakesAfterTheUsers();
     void missingCustomFormatterFails();
     void serverFormatsWhereNoFormatterDoes();
     void editedLinesFormatOnlyThem();

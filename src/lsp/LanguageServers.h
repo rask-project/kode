@@ -64,6 +64,9 @@ class LanguageServers : public QObject
     Q_PROPERTY(QVariantList customServers READ customServers WRITE setCustomServers NOTIFY settingsChanged)
     // customServers with each one's `path` found (empty: none).
     Q_PROPERTY(QVariantList custom READ custom NOTIFY serversChanged)
+    // The servers the plugins contribute (their manifests, docs/PLUGINS.md section 6),
+    // taken after the user's: each {syntax, command, languageId} with `path` found.
+    Q_PROPERTY(QVariantList pluginServers READ pluginServers NOTIFY serversChanged)
     // The login shell's PATH, searched after `searchFolders`.
     Q_PROPERTY(QStringList shellPath READ shellPath NOTIFY serversChanged)
     // Each host's folders searched before its login shell's PATH: {destination: [folder…]}.
@@ -101,6 +104,9 @@ public:
     [[nodiscard]] QVariantList customServers() const { return m_customServers; }
     void setCustomServers(const QVariantList &servers);
     [[nodiscard]] QVariantList custom() const { return m_customFound; }
+    // The plugins' contributed servers (PluginHost pushes them as the manifests change).
+    void setPluginServers(const QVariantList &servers);
+    [[nodiscard]] QVariantList pluginServers() const { return m_pluginFound; }
     [[nodiscard]] QVariantMap hostFolders() const { return m_hostFolders; }
     void setHostFolders(const QVariantMap &folders);
     [[nodiscard]] QString hostServersDestination() const { return m_hostServersDestination; }
@@ -335,6 +341,8 @@ private:
     QVariantList m_found;
     QVariantList m_customServers;
     QVariantList m_customFound;
+    QVariantList m_pluginServers;
+    QVariantList m_pluginFound;
     QVariantMap m_hostFolders;
     QVariantList m_hostServers;
     QStringList m_hostPath;

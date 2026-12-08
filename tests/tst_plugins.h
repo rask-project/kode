@@ -41,6 +41,11 @@ private slots:
     void keepsBadgesByFolder();
     void keepsSecretSettingsInTheKeychain();
     void hidesADisabledPluginsCommands();
+    // Data-only contributions (docs/PLUGINS.md, section 6): language servers, formatters
+    // and linters from the manifests, to the tables; a disabled plugin contributes none.
+    void contributesTools();
+    // The example plugin (examples/example-tools) loads as one and contributes its three tools.
+    void readsTheExamplePlugin();
 
 private:
     QTemporaryDir m_settings;

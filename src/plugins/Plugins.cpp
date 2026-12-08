@@ -484,6 +484,7 @@ void Plugins::rebuildCommands()
         menu.value()->reset(byMenu.value(menu.key()));
     }
     evaluateCommands();
+    emit contributionsChanged();
 }
 
 void Plugins::evaluateCommands()
@@ -1070,6 +1071,30 @@ QVariantList Plugins::settingsOf(const QString &id) const
         });
     }
     return settings;
+}
+
+void Plugins::contributedTools(QVariantList &servers, QVariantList &formatters, QVariantList &linters) const
+{
+    if (safeMode()) {
+        return;
+    }
+    const auto collect = [](const QList<plugins::Tool> &tools, QVariantList &into) {
+        for (const plugins::Tool &tool : tools) {
+            into.append(QVariantMap{
+                {u"syntax"_s, tool.syntax},
+                {u"command"_s, tool.command},
+                {u"languageId"_s, tool.languageId},
+            });
+        }
+    };
+    for (const Entry &plugin : m_plugins) {
+        if (!plugin.usable()) {
+            continue;
+        }
+        collect(plugin.manifest.languageServers, servers);
+        collect(plugin.manifest.formatters, formatters);
+        collect(plugin.manifest.linters, linters);
+    }
 }
 
 QVariant Plugins::setting(const QString &id, const QString &key) const

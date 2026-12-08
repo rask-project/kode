@@ -308,20 +308,29 @@ void Linters::detect()
     m_contexts.clear();
     m_customFound.clear();
     for (const QVariant &item : std::as_const(m_customLinters)) {
-        QVariantMap custom{item.toMap()};
-        const QStringList line{QProcess::splitCommand(custom.value(u"command"_s).toString())};
-        QString program{line.value(0)};
-        if (program.startsWith(u'~')) {
-            program = QDir::homePath() + program.sliced(1);
-        }
-        const QString path{
-            program.contains(u'/') ? (QFileInfo{program}.isExecutable() ? program : QString{})
-                                   : QStandardPaths::findExecutable(program, searched)
-        };
-        custom.insert(u"path"_s, path);
-        m_customFound.append(custom);
+        m_customFound.append(resolvedTool(item, searched));
+    }
+    m_pluginFound.clear();
+    for (const QVariant &item : std::as_const(m_pluginLinters)) {
+        m_pluginFound.append(resolvedTool(item, searched));
     }
     emit toolsChanged();
+}
+
+QVariantMap Linters::resolvedTool(const QVariant &item, const QStringList &searched) const
+{
+    QVariantMap custom{item.toMap()};
+    const QStringList line{QProcess::splitCommand(custom.value(u"command"_s).toString())};
+    QString program{line.value(0)};
+    if (program.startsWith(u'~')) {
+        program = QDir::homePath() + program.sliced(1);
+    }
+    custom.insert(
+        u"path"_s,
+        program.contains(u'/') ? (QFileInfo{program}.isExecutable() ? program : QString{})
+                               : QStandardPaths::findExecutable(program, searched)
+    );
+    return custom;
 }
 
 void Linters::setCustomLinters(const QVariantList &linters)
@@ -331,6 +340,15 @@ void Linters::setCustomLinters(const QVariantList &linters)
     }
     m_customLinters = linters;
     emit customLintersChanged();
+    detect();
+}
+
+void Linters::setPluginLinters(const QVariantList &linters)
+{
+    if (linters == m_pluginLinters) {
+        return;
+    }
+    m_pluginLinters = linters;
     detect();
 }
 
@@ -355,7 +373,10 @@ Linters::plans(const QString &root, const QString &compileDatabase, QStringList 
     }};
     QList<Plan> plans;
     QStringList customSyntaxes;
-    for (const QVariant &item : std::as_const(m_customFound)) {
+    // The user's own first, then the plugins'. Not braces: they would pick the
+    // initializer-list constructor and wrap the whole list as one QVariant.
+    const QVariantList contributed = m_customFound + m_pluginFound;
+    for (const QVariant &item : std::as_const(contributed)) {
         const QVariantMap custom{item.toMap()};
         const QString syntax{custom.value(u"syntax"_s).toString()};
         QStringList line{QProcess::splitCommand(custom.value(u"command"_s).toString())};

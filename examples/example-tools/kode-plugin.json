@@ -1,0 +1,30 @@
+{
+  "id": "example-tools",
+  "name": "Example Tools",
+  "version": "1.0.0",
+  "description": "A data-only plugin: no code, only the language servers, formatters and linters it contributes (docs/PLUGINS.md, section 6).",
+  "license": "MIT",
+  "sdk": "1.0",
+  "module": "KodePlugins.ExampleTools",
+  "contributes": {
+    "languageServers": [
+      {
+        "syntax": "Python",
+        "command": "ruff server",
+        "languageId": "python"
+      }
+    ],
+    "formatters": [
+      {
+        "syntax": "Python",
+        "command": "ruff format --stdin-filename {file} -"
+      }
+    ],
+    "linters": [
+      {
+        "syntax": "Bash",
+        "command": "shellcheck -f gcc {file}"
+      }
+    ]
+  }
+}

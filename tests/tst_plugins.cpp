@@ -47,6 +47,17 @@ QByteArray manifestWith(const QString &replace, const QString &with)
     return json;
 }
 
+// A plugin contributing tools as data (section 6): no code, only entries.
+QByteArray toolsManifest()
+{
+    return R"({"id": "tools", "name": "Tools", "version": "1.0.0", "sdk": "1.0", "module": "KodePlugins.Tools",
+        "contributes": {
+            "languageServers": [{"syntax": "Python", "command": "pyright --stdio", "languageId": "python"}],
+            "formatters": [{"syntax": "Go", "command": "my-formatter"}],
+            "linters": [{"syntax": "Python", "command": "mylint {file}"}]
+        }})"_ba;
+}
+
 QString writePlugin(const QTemporaryDir &dir, const QString &folder, const QByteArray &manifest)
 {
     const QString path{dir.filePath(folder)};
@@ -259,6 +270,14 @@ void TestPlugins::readsAManifest()
     )};
     QVERIFY2(page.has_value(), qPrintable(page.error()));
     QCOMPARE(page->sidebarPages.constFirst().folderContains, QStringList{u".git"_s});
+
+    // The tools it contributes as data.
+    const auto tools{kode::plugins::readManifest(toolsManifest(), 1, 0)};
+    QVERIFY2(tools.has_value(), qPrintable(tools.error()));
+    QCOMPARE(tools->languageServers.constFirst().languageId, u"python"_s);
+    QCOMPARE(tools->formatters.constFirst().command, u"my-formatter"_s);
+    QVERIFY(tools->formatters.constFirst().languageId.isEmpty());
+    QCOMPARE(tools->linters.constFirst().syntax, u"Python"_s);
 }
 
 void TestPlugins::refusesManifests_data()
@@ -305,6 +324,12 @@ void TestPlugins::refusesManifests_data()
                u"\"settings\": [{\"key\": \"k\", \"title\": \"K\", \"type\": \"choice\"}], \"commands\""_s
            )
         << u"options"_s;
+    QTest::newRow("server without command")
+        << manifestWith(u"\"commands\""_s, u"\"languageServers\": [{\"syntax\": \"Python\"}], \"commands\""_s)
+        << u"syntax and a command"_s;
+    QTest::newRow("linter without syntax")
+        << manifestWith(u"\"commands\""_s, u"\"linters\": [{\"command\": \"mylint\"}], \"commands\""_s)
+        << u"syntax and a command"_s;
 }
 
 void TestPlugins::refusesManifests()
@@ -1009,6 +1034,51 @@ void TestPlugins::hidesADisabledPluginsCommands()
     QVERIFY(QSettings{}.value(u"plugins/disabled"_s).toStringList().contains(u"hello"_s));
     kode.plugins().setEnabled(u"hello"_s, true);
     QCOMPARE(kode.plugins().commandsIn(u"Tools"_s)->count(), 1);
+}
+
+void TestPlugins::contributesTools()
+{
+    const QString bin{m_files.filePath(u"bin"_s)};
+    QDir{}.mkpath(bin);
+    QFile script{bin + u"/pyright"_s};
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nexit 0\n");
+    script.close();
+    QVERIFY(script.setPermissions(script.permissions() | QFileDevice::ExeOwner));
+    writePlugin(m_files, u"dev/tools"_s, toolsManifest());
+    Kode kode{{}, {m_files.filePath(u"dev/tools"_s)}};
+    kode.documents.languageServers()->setSearchFolders({bin});
+    const QVariantMap server{kode.documents.languageServers()->pluginServers().constFirst().toMap()};
+    QCOMPARE(server.value(u"syntax"_s).toString(), u"Python"_s);
+    QCOMPARE(server.value(u"path"_s).toString(), bin + u"/pyright"_s);
+    QCOMPARE(kode.documents.formatters()->pluginFormatters().size(), 1);
+    QCOMPARE(kode.documents.linters()->pluginLinters().size(), 1);
+    // Turned off: it contributes none, and on again: they are back.
+    kode.plugins().setEnabled(u"tools"_s, false);
+    QCOMPARE(kode.documents.languageServers()->pluginServers().size(), 0);
+    QCOMPARE(kode.documents.formatters()->pluginFormatters().size(), 0);
+    QCOMPARE(kode.documents.linters()->pluginLinters().size(), 0);
+    kode.plugins().setEnabled(u"tools"_s, true);
+    QCOMPARE(kode.documents.languageServers()->pluginServers().size(), 1);
+}
+
+void TestPlugins::readsTheExamplePlugin()
+{
+    const QString example{QStringLiteral(QT_TESTCASE_SOURCEDIR) + u"/../examples/example-tools"_s};
+    Kode kode{{}, {example}};
+    QCOMPARE(kode.documents.languageServers()->pluginServers().size(), 1);
+    const QVariantMap server{kode.documents.languageServers()->pluginServers().constFirst().toMap()};
+    QCOMPARE(server.value(u"syntax"_s).toString(), u"Python"_s);
+    QCOMPARE(server.value(u"command"_s).toString(), u"ruff server"_s);
+    QCOMPARE(server.value(u"languageId"_s).toString(), u"python"_s);
+    QCOMPARE(kode.documents.formatters()->pluginFormatters().size(), 1);
+    const QVariantMap formatter{kode.documents.formatters()->pluginFormatters().constFirst().toMap()};
+    QCOMPARE(formatter.value(u"syntax"_s).toString(), u"Python"_s);
+    QCOMPARE(formatter.value(u"command"_s).toString(), u"ruff format --stdin-filename {file} -"_s);
+    QCOMPARE(kode.documents.linters()->pluginLinters().size(), 1);
+    const QVariantMap linter{kode.documents.linters()->pluginLinters().constFirst().toMap()};
+    QCOMPARE(linter.value(u"syntax"_s).toString(), u"Bash"_s);
+    QCOMPARE(linter.value(u"command"_s).toString(), u"shellcheck -f gcc {file}"_s);
 }
 
 QTEST_MAIN(TestPlugins)

@@ -73,6 +73,9 @@ class Linters : public QObject
     // The user's: each {syntax, command}; `custom` with each one's `path` found.
     Q_PROPERTY(QVariantList customLinters READ customLinters WRITE setCustomLinters NOTIFY customLintersChanged)
     Q_PROPERTY(QVariantList custom READ custom NOTIFY toolsChanged)
+    // The linters the plugins contribute (their manifests, docs/PLUGINS.md section 6),
+    // taken after the user's: each {syntax, command} with `path` found.
+    Q_PROPERTY(QVariantList pluginLinters READ pluginLinters NOTIFY toolsChanged)
     // The analysis: its folder, whether it runs, files done of all.
     Q_PROPERTY(QUrl folder READ folder NOTIFY progressChanged)
     Q_PROPERTY(bool analyzing READ analyzing NOTIFY progressChanged)
@@ -95,6 +98,9 @@ public:
     [[nodiscard]] QVariantList customLinters() const { return m_customLinters; }
     void setCustomLinters(const QVariantList &linters);
     [[nodiscard]] QVariantList custom() const { return m_customFound; }
+    // The plugins' contributed linters (PluginHost pushes them as the manifests change).
+    void setPluginLinters(const QVariantList &linters);
+    [[nodiscard]] QVariantList pluginLinters() const { return m_pluginFound; }
     [[nodiscard]] QUrl folder() const { return onHost(m_root) ? QUrl{m_root} : QUrl::fromLocalFile(m_root); }
     [[nodiscard]] bool analyzing() const noexcept
     {
@@ -225,6 +231,8 @@ private:
     static constexpr quint64 ContextReading{1U << 1U};
 
     [[nodiscard]] QStringList folders() const;
+    // A {syntax, command} entry with its program's `path` found (`searched`).
+    [[nodiscard]] QVariantMap resolvedTool(const QVariant &item, const QStringList &searched) const;
     // The linters there are for (`destination`: a host's, as found there).
     [[nodiscard]] QList<Plan>
     plans(const QString &root, const QString &compileDatabase, QStringList &notes, const QString &destination = {})
@@ -302,6 +310,8 @@ private:
     QVariantList m_tools;
     QVariantList m_customLinters;
     QVariantList m_customFound;
+    QVariantList m_pluginLinters;
+    QVariantList m_pluginFound;
     QStringList m_notes;
     QString m_root;
     QString m_build;
