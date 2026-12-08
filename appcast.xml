@@ -6,6 +6,27 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.11</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.11</link>
+      <sparkle:version>1.5.0.111</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.11</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 08 Dec 2026 12:47:49 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[The SDK ships `Host.h`.
+
+## SDK
+
+- **`Host.h` among the installed headers**: a plugin's tests make their own
+  host over the machine's files (`Host`'s constructor is the process's
+  instance, and `sdk::Files`' read, stat and list need one), and the
+  `package-sdk` tarball left it out — a plugin's CI compiling against a
+  released SDK failed on `'Kode/Sdk/Host.h' file not found`. No code
+  changed: the header was already built into `libKodeSdk`, and every
+  symbol it exported is still there (the ABI check passes).]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.11/Kode-1.5.0-beta.11-arm64.zip" length="46623040" type="application/octet-stream" sparkle:edSignature="WyxrGL2+5xc+aoElq/kO1PWe2LkWuWW1nqqOvyLo7YtnCuGydznj8INa93Aa/KkOLBnrtCChsnnAV6jYQwBRBQ=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.10</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.10</link>
       <sparkle:version>1.5.0.110</sparkle:version>
