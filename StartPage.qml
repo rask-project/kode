@@ -83,7 +83,7 @@ Item {
                 id: intro
 
                 Layout.preferredWidth: Math.min(430, page.width - 32)
-                Layout.alignment: Qt.AlignTop
+                Layout.alignment: Qt.AlignVCenter
                 spacing: 12
 
                 Label {
