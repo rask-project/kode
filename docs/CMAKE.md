@@ -47,7 +47,12 @@ Creator's: `qt.io/QtCreator/1.0`). Kode's, in a configure preset:
       "workingDirectory": "${sourceDir}"
     },
     "device": { "type": "ssh", "destination": "root@device.local", "folder": "/opt/app" },
-    "deploy": { "files": "install", "kill": true }
+    "deploy": {
+      "files": "install",
+      "kill": true,
+      "before": ["su -c 'systemctl stop my-app'"],
+      "after": ["su -c 'chmod 4755 /opt/app/helper'"]
+    }
   }
 }
 ```
@@ -101,7 +106,10 @@ install rules name (`cmake --install <build>` into a staging folder through
 `DESTDIR`, then copied over keeping their places); `tar` through ssh (`tar
 -cf - … | ssh <device> tar -xf - -C <folder>`), which a Yocto image has
 even without rsync, else `rsync -rltv` when both sides have it; each step's
-lines in Build Output. Tests: stand-ins, then the test host as the device.
+lines in Build Output. The preset's `deploy.before` and `deploy.after` — a
+list of commands, or a string with them a line — run on the device before
+and after the copy, each with a terminal (`su` asks for one); the first that
+fails stops the deploy. Tests: stand-ins, then the test host as the device.
 
 ### D5 — Run on an SSH device ✅
 
