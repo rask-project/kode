@@ -13,12 +13,12 @@
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "OpenDocuments.h"
+
 #include <memory>
 
 namespace kode
 {
-
-class OpenDocuments;
 
 // Find in Files, as Xcode's Find navigator: a folder's files searched line by
 // line on a worker (the folders FileSearch leaves out aside, binary files and

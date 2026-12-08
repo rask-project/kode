@@ -289,10 +289,78 @@ target_compile_options(kode PRIVATE -fno-exceptions)
 
 # Flag padded class layouts in Debug (the member ordering rule in AGENTS.md),
 # on our sources only: Qt's generated code and rask's trip it.
-set_property(SOURCE main.cpp src/Comparison.cpp src/Merge.cpp src/Document.cpp src/DocumentHistory.cpp src/WindowDocuments.cpp src/FileDecorations.cpp src/FileIcons.cpp src/FileKinds.cpp src/FileOperations.cpp src/FileSearch.cpp src/ProjectSearch.cpp src/QmlLinks.cpp src/FileTree.cpp src/Preferences.cpp src/Session.cpp src/Syntaxes.cpp src/OpenDocuments.cpp src/plugins/FolderPlaces.cpp src/plugins/Manifest.cpp src/plugins/PluginArchive.cpp src/plugins/PluginIndex.cpp src/plugins/PluginProcess.cpp src/plugins/PluginHost.cpp src/plugins/Plugins.cpp src/plugins/PluginViews.cpp src/Splits.cpp src/TextCodec.cpp src/editor/TextBuffer.cpp src/editor/TextDocument.cpp src/editor/EditorView.cpp src/editor/Commenting.cpp src/editor/Folding.cpp src/editor/Decorations.cpp src/editor/EditorAccessible.cpp
-    src/editor/SyntaxHighlighter.cpp src/editor/Matching.cpp src/editor/Minimap.cpp src/editor/TextSearch.cpp src/lsp/Completion.cpp src/lsp/Fixes.cpp src/lsp/LanguageServer.cpp src/lsp/LanguageServers.cpp src/lsp/HostInstall.cpp src/lsp/Protocol.cpp src/lsp/SemanticTokens.cpp src/editor/Indentation.cpp src/editor/WrapIndex.cpp
-    src/format/Formatter.cpp src/format/Formatters.cpp src/format/TextDiff.cpp src/lint/LintOutput.cpp src/lint/LintProject.cpp src/lint/Linters.cpp src/lint/LintersHost.cpp
-    remote/protocol/Frame.cpp src/remote/Connection.cpp src/remote/Files.cpp src/remote/Host.cpp src/remote/Hosts.cpp src/remote/RemoteFolder.cpp src/remote/RemoteProcess.cpp src/remote/RemoteTree.cpp src/remote/Ssh.cpp src/remote/SshKey.cpp
+set_property(SOURCE
+    main.cpp
+    # The documents and the files around them.
+    src/Comparison.cpp
+    src/Merge.cpp
+    src/Document.cpp
+    src/DocumentHistory.cpp
+    src/WindowDocuments.cpp
+    src/FileDecorations.cpp
+    src/FileIcons.cpp
+    src/FileKinds.cpp
+    src/FileOperations.cpp
+    src/FileSearch.cpp
+    src/ProjectSearch.cpp
+    src/QmlLinks.cpp
+    src/FileTree.cpp
+    src/Preferences.cpp
+    src/Session.cpp
+    src/Syntaxes.cpp
+    src/OpenDocuments.cpp
+    src/Splits.cpp
+    src/TextCodec.cpp
+    # The plugins' host.
+    src/plugins/FolderPlaces.cpp
+    src/plugins/Manifest.cpp
+    src/plugins/PluginArchive.cpp
+    src/plugins/PluginIndex.cpp
+    src/plugins/PluginProcess.cpp
+    src/plugins/PluginHost.cpp
+    src/plugins/Plugins.cpp
+    src/plugins/PluginViews.cpp
+    # The editing surface.
+    src/editor/TextBuffer.cpp
+    src/editor/TextDocument.cpp
+    src/editor/EditorView.cpp
+    src/editor/Commenting.cpp
+    src/editor/Folding.cpp
+    src/editor/Decorations.cpp
+    src/editor/EditorAccessible.cpp
+    src/editor/SyntaxHighlighter.cpp
+    src/editor/Matching.cpp
+    src/editor/Minimap.cpp
+    src/editor/TextSearch.cpp
+    src/editor/Indentation.cpp
+    src/editor/WrapIndex.cpp
+    # Formatting and linting.
+    src/format/Formatter.cpp
+    src/format/Formatters.cpp
+    src/format/TextDiff.cpp
+    src/lint/LintOutput.cpp
+    src/lint/LintProject.cpp
+    src/lint/Linters.cpp
+    src/lint/LintersHost.cpp
+    # The language servers.
+    src/lsp/Completion.cpp
+    src/lsp/Fixes.cpp
+    src/lsp/LanguageServer.cpp
+    src/lsp/LanguageServers.cpp
+    src/lsp/HostInstall.cpp
+    src/lsp/Protocol.cpp
+    src/lsp/SemanticTokens.cpp
+    # Kode's side of remote folders.
+    remote/protocol/Frame.cpp
+    src/remote/Connection.cpp
+    src/remote/Files.cpp
+    src/remote/Host.cpp
+    src/remote/Hosts.cpp
+    src/remote/RemoteFolder.cpp
+    src/remote/RemoteProcess.cpp
+    src/remote/RemoteTree.cpp
+    src/remote/Ssh.cpp
+    src/remote/SshKey.cpp
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Debug>:-Wpadded>)
 
 # Debug builds get a bundle id of their own, so they don't share macOS
@@ -454,6 +522,163 @@ if(APPLE)
         VERBATIM
     )
 endif()
+
+# The sources the tests' and the benchmark's targets share, as one static
+# library: each compiles once for them instead of once per target (TextBuffer
+# alone was compiled 21 times). One library and not several: the groups reach
+# into each other in cycles — the core owns the formatters, the linters and the
+# language servers, which reach back into the documents — and a static library
+# resolves its own members to a fixed point whatever the order, while separate
+# ones would depend on the link order. The app keeps compiling its own copy:
+# its QML module's registration scans those very sources, so it cannot link
+# them. Built only when something links it.
+add_library(kode_shared STATIC EXCLUDE_FROM_ALL
+    # The editing surface.
+    src/editor/Commenting.h
+    src/editor/Commenting.cpp
+    src/editor/Decorations.h
+    src/editor/Decorations.cpp
+    src/editor/EditorAccessible.h
+    src/editor/EditorAccessible.cpp
+    src/editor/EditorView.h
+    src/editor/EditorView.cpp
+    src/editor/Folding.h
+    src/editor/Folding.cpp
+    src/editor/Indentation.h
+    src/editor/Indentation.cpp
+    src/editor/InlineSuggester.h
+    src/editor/LinePresenter.h
+    src/editor/Matching.h
+    src/editor/Matching.cpp
+    src/editor/Minimap.h
+    src/editor/Minimap.cpp
+    src/editor/SemanticStyle.h
+    src/editor/SyntaxHighlighter.h
+    src/editor/SyntaxHighlighter.cpp
+    src/editor/TextBuffer.h
+    src/editor/TextBuffer.cpp
+    src/editor/TextDocument.h
+    src/editor/TextDocument.cpp
+    src/editor/TextSearch.h
+    src/editor/TextSearch.cpp
+    src/editor/WrapIndex.h
+    src/editor/WrapIndex.cpp
+    # Kode's side of remote folders (Document reaches hosts through it).
+    remote/protocol/Frame.h
+    remote/protocol/Frame.cpp
+    remote/protocol/Methods.h
+    src/remote/Connection.h
+    src/remote/Connection.cpp
+    src/remote/Files.h
+    src/remote/Files.cpp
+    src/remote/Host.h
+    src/remote/Host.cpp
+    src/remote/Hosts.h
+    src/remote/Hosts.cpp
+    src/remote/RemoteFolder.h
+    src/remote/RemoteFolder.cpp
+    src/remote/RemoteProcess.h
+    src/remote/RemoteProcess.cpp
+    src/remote/RemoteTree.h
+    src/remote/RemoteTree.cpp
+    src/remote/Ssh.h
+    src/remote/Ssh.cpp
+    # Formatting, linting and the language servers.
+    src/format/Formatter.h
+    src/format/Formatter.cpp
+    src/format/Formatters.h
+    src/format/Formatters.cpp
+    src/format/TextDiff.h
+    src/format/TextDiff.cpp
+    src/lint/LintOutput.h
+    src/lint/LintOutput.cpp
+    src/lint/LintProject.h
+    src/lint/LintProject.cpp
+    src/lint/Linters.h
+    src/lint/Linters.cpp
+    src/lint/LintersHost.cpp
+    src/lsp/Completion.h
+    src/lsp/Completion.cpp
+    src/lsp/Fixes.h
+    src/lsp/Fixes.cpp
+    src/lsp/HostInstall.h
+    src/lsp/HostInstall.cpp
+    src/lsp/LanguageServer.h
+    src/lsp/LanguageServer.cpp
+    src/lsp/LanguageServers.h
+    src/lsp/LanguageServers.cpp
+    src/lsp/Protocol.h
+    src/lsp/Protocol.cpp
+    src/lsp/SemanticTokens.h
+    src/lsp/SemanticTokens.cpp
+    # The documents and the files around them.
+    src/Comparison.h
+    src/Comparison.cpp
+    src/Document.h
+    src/Document.cpp
+    src/FileDecorations.h
+    src/FileDecorations.cpp
+    src/FileKinds.h
+    src/FileKinds.cpp
+    src/FileOperations.h
+    src/FileOperations.cpp
+    src/FileSearch.h
+    src/FileSearch.cpp
+    src/FileTree.h
+    src/FileTree.cpp
+    src/FileTypes.h
+    src/FileTypes.mm
+    src/Merge.h
+    src/Merge.cpp
+    src/OpenDocuments.h
+    src/OpenDocuments.cpp
+    src/QmlLinks.h
+    src/QmlLinks.cpp
+    src/TextCodec.h
+    src/TextCodec.cpp
+    # The plugins' host.
+    src/plugins/FolderPlaces.h
+    src/plugins/FolderPlaces.cpp
+    src/plugins/Manifest.h
+    src/plugins/Manifest.cpp
+    src/plugins/PluginArchive.h
+    src/plugins/PluginArchive.cpp
+    src/plugins/PluginHost.h
+    src/plugins/PluginHost.cpp
+    src/plugins/PluginIndex.h
+    src/plugins/PluginIndex.cpp
+    src/plugins/PluginProcess.h
+    src/plugins/PluginProcess.cpp
+    src/plugins/PluginViews.h
+    src/plugins/PluginViews.cpp
+    src/plugins/Plugins.h
+    src/plugins/Plugins.cpp
+)
+set_target_properties(kode_shared PROPERTIES AUTOMOC ON)
+target_include_directories(kode_shared PUBLIC
+    src
+    src/editor
+    src/format
+    src/lint
+    src/lsp
+    src/plugins
+    src/remote
+    remote/protocol
+    sdk/src)
+target_link_libraries(kode_shared PUBLIC
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Network
+    Qt6::Qml
+    Qt6::Quick
+    KF6::SyntaxHighlighting
+    KodeSdk::Sdk
+    monocypher
+    "-framework CoreFoundation"
+    "-framework Foundation"
+    "-framework UniformTypeIdentifiers")
+# Hosts.cpp and Connection.cpp read the version.
+target_compile_definitions(kode_shared PRIVATE KODE_VERSION="${KODE_DISPLAY_VERSION}")
 
 option(KODE_BUILD_TOOLS "Build the Kode tools (editor benchmark)" ${PROJECT_IS_TOP_LEVEL})
 if(KODE_BUILD_TOOLS)

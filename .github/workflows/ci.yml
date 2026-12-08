@@ -55,6 +55,22 @@ jobs:
           fetch-depth: 0 # git describe --tags for the version
           submodules: recursive # external/rask
 
+      # KSyntaxHighlighting and ECM are built at configure time into
+      # build/ci/deps, and a fresh checkout rebuilds them every run. The stamp
+      # there skips the rebuild when it holds the submodule's revision, so the
+      # cache is keyed on that revision alone: a bump rebuilds from scratch.
+      - name: The dependency build's revision
+        id: deprev
+        run: echo "sha=$(git -C external/syntax-highlighting rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the dependency build
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/ci/deps
+            build/ci/deps-build
+          key: deps-${{ runner.os }}-${{ steps.deprev.outputs.sha }}
+
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
         with:
@@ -89,7 +105,7 @@ jobs:
         run: cmake --build build/ci
 
       - name: Test
-        run: ctest --test-dir build/ci --output-on-failure
+        run: ctest --test-dir build/ci --output-on-failure -j "$(sysctl -n hw.ncpu)"
 
       # Plugins built on the last released SDK of this major must still load.
       - name: Check the SDK's ABI
