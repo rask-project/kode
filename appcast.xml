@@ -6,6 +6,32 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.12</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.12</link>
+      <sparkle:version>1.5.0.112</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.12</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 08 Dec 2026 18:03:15 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Builds are half as long. The app itself is unchanged: the same UI, the
+same behavior, the same memory.
+
+## Build
+
+- **The shared sources compile once** (`kode_shared`): the app, the 20
+  tests and `kode_work_bench` each compiled the ~120 sources they share,
+  so a file like `TextBuffer.cpp` was built 22 times over. One static
+  library compiles them once (the groups have circular dependencies among
+  themselves): objects 785 → 393, a clean build 358 s → 213 s, and the
+  worst incremental rebuild (touching `TextBuffer.cpp`) 51 s → 4 s. The
+  app and the editor bench keep their own copies of the QML-registered
+  sources, which `qt_add_qml_module` compiles into the target — nothing
+  the app runs changed.
+- **CI**: the KDE dependencies (syntax-highlighting and ECM) are cached
+  by their submodule revision, and `ctest` runs in parallel (92 s → 29 s).]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.12/Kode-1.5.0-beta.12-arm64.zip" length="46623054" type="application/octet-stream" sparkle:edSignature="/8bjfiE8eI2pY19WPxdkPx+vgd+ThzFZKmhqOwc/B+bIZYTTQiqu/sTp/HV3hQSJlf+q4fZi9ZiDrzaBcOqJBw=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.11</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.11</link>
       <sparkle:version>1.5.0.111</sparkle:version>
