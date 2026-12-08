@@ -16,6 +16,7 @@ set(public_headers
     src/Kode/Sdk/DocumentRef.h
     src/Kode/Sdk/FileWatch.h
     src/Kode/Sdk/Files.h
+    src/Kode/Sdk/Host.h
     src/Kode/Sdk/Http.h
     src/Kode/Sdk/JsonRpc.h
     src/Kode/Sdk/LineLook.h
