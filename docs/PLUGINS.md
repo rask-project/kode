@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P9 done; P10 in part — A0–A4 done, A5 not
+Status: **in progress** (P0–P9 done; P10 in part — A0–A4 done, A5–A17 not
 started). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
@@ -915,7 +915,7 @@ Android; Qt for Android as a platform), joined through SDK 1.10's `Builds`
 The Agents plugin (section 11), with the review of edits in `DiffView`.
 **Done when:** a prompt to claude-code-acp edits an open document after the
 change is accepted, on a local folder and on a host's.
-**Status:** ⬜ planned: `docs/AGENTS.md` (the stages A0–A5, and how Qt
+**Status:** ⬜ planned: `docs/AGENTS.md` (the stages A0–A17, and how Qt
 Creator's `acpclient` fetches its agent list from the ACP's registry).
 
 ---

@@ -8,7 +8,8 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A4 done. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0–A4 done; A5–A16 bring the rest of the
+protocol and what editors add around it, A17 releases the plugin. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -121,7 +122,19 @@ Each ends with something usable and tested; none depends on a later one.
 | A2 — Sessions and the chat page | ✅ |
 | A3 — The client side: files, permissions, terminals | ✅ |
 | A4 — Context: document, selection, problems; the host | ✅ |
-| A5 — Tests, the guide, the release | ⬜ |
+| A5 — Sessions from the agent: list, resume, delete, close, title | ⬜ |
+| A6 — Sign-in: terminal methods, status, sign out | ⬜ |
+| A7 — Elicitation: the agent's forms and links | ⬜ |
+| A8 — Images and audio in a prompt | ⬜ |
+| A9 — MCP servers given to the agent | ⬜ |
+| A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ⬜ |
+| A11 — Following the agent: its tool calls' places | ⬜ |
+| A12 — From the editor: Ask Agent, `@` files, files dropped | ⬜ |
+| A13 — Review by change; a turn's edits undone | ⬜ |
+| A14 — The page: queued prompts, a turn's end told, search, export | ⬜ |
+| A15 — The registry: binary distributions, refreshed | ⬜ |
+| A16 — `MarkdownView`: one selection across text and drawings | ⬜ |
+| A17 — Tests, the guide, the release | ⬜ |
 
 ### A0 — The registry ✅
 
@@ -223,20 +236,188 @@ not take; its terminals too), its files over the host's `fs/*`. **Done when:** P
 claude-code-acp edits an open document after the change is accepted, on a
 local folder and on a host's.
 
-### A5 — Tests, the guide, the release ⬜
+Each of A5–A16 starts by reading its part of the protocol's schema
+(<https://agentclientprotocol.com/protocol/schema>) and is gated by the
+capability the agent or the client declares: an agent that does not offer
+a feature keeps today's behaviour. Each is tested against the stand-in
+agent (`tests/acp-standin`), which learns the feature first.
 
-A stand-in ACP server in the plugin (as Qt Creator's `testserver`) the tests
-drive end to end (a session, a streamed turn, a write accepted in the
-diff); `tst_agents`; the plugin's CI; the release to the index; the guide
-(`docs/GUIDE.md`, as the others'). **Done when:** the tests pass in CI and
-the plugin is in the index.
+### A5 — Sessions from the agent ⬜
+
+`sessionCapabilities` read from `initialize`. `session/list` (`cwd`, by
+`cursor`) fills the session picker from the agent where it lists them —
+its titles and times; the plugin's own list (the last 20 per folder) stays
+for agents that do not, and for the agent of each entry. Opening a past
+session: `session/resume` where offered (no history replayed: the
+transcript kept by the plugin, or empty with "Resumed"), else
+`session/load` as now. × in the picker: `session/delete` where offered
+(confirmed: the agent's copy goes), else off the list as now. Closing a
+tab: `session/close` where offered (the agent frees it; the process ends
+with the last tab as now). Renaming: a double click on the tab's title,
+`session/set_title` where offered, else the plugin's own title. An
+agent's instructions (Settings: a text field per agent) as `systemPrompt`
+in `session/new` where `sessionCapabilities.systemPrompt`.
+`additionalDirectories` stays empty: a window has one folder. **Done
+when:** with an agent that lists (claude-agent-acp, Qwen Code), the picker
+shows its sessions, one resumes without replay, one is deleted on the
+agent, a tab renamed keeps its title there.
+
+### A6 — Sign-in ⬜
+
+Client `auth.terminal` declared. An auth method of type `terminal` (its
+`args`, `env`): the agent's program run with them in a terminal the user
+types in — Konsoll when installed, else Terminal.app (`open`; on a host,
+`ssh -t` to it through Kode's master connection) — and, once the user says
+it is done, the session asked again; never passed to `authenticate`.
+Where `auth.status`: `auth/status` when the page opens on the agent and
+after a sign-in, `auth/status_update` followed, the state in the agent's
+menu (+'s list): signed in, signed out, not required. Where
+`auth.logout`: Sign Out in that menu (`logout`, confirmed). **Done when:**
+an agent whose only method is a terminal one signs in from Kode, its state
+shows, Sign Out signs it out.
+
+### A7 — Elicitation ⬜
+
+Client `elicitation` declared (`form`, `url`). `elicitation/create`, of a
+session (with its tool call, if any) or of a request, as a card in the
+transcript, as permissions are: a form from `requestedSchema` — text
+(`format`: email, uri, date as their fields), a choice (`enum`/`oneOf`: a
+pop-up, radio buttons when few), number and integer (bounds), a check box,
+a multiple choice (`array`), required fields marked, Accept checked against
+the schema — or a link (`url`: opened in the browser on a click, the card
+waiting for `elicitation/complete`); Accept, Decline, Cancel answered;
+Stop answers those still open as cancelled. **Done when:** the stand-in's
+form and link are answered from the page, each kind of field included.
+
+### A8 — Images and audio in a prompt ⬜
+
+Where `promptCapabilities.image`: an image pasted (⌘V) or dropped on the
+composer, or chosen with the paperclip (Image…), goes as an `image` block
+(base64, its MIME type; a large one scaled down to the agent's usual limit
+first, on a worker); a chip with its thumbnail, × takes it out; the
+transcript shows it under the prompt. Where `audio`: an audio file the
+same way, as an `audio` block (no recording). Without the capability the
+paperclip's items are off and a drop says why. **Done when:** a screenshot
+pasted reaches claude-agent-acp and it describes it.
+
+### A9 — MCP servers ⬜
+
+Settings: MCP servers (a list as the agents', a form under it): stdio
+(`command` — an absolute path, Choose… —, `args`, `env`), http and sse
+(`url`, `headers`; a header's value may be a secret, kept in `Secrets`);
+each on for all agents or for some. Sent in `session/new`, `session/load`
+and `session/resume`; http and sse only where `mcpCapabilities` says so,
+the rest left out with a notice in the transcript. On a host the stdio
+command is the host's (its path there; Choose… browses the host). **Done
+when:** a stdio server's tool is used by claude-agent-acp in a session, and
+an http one where the agent takes it.
+
+### A10 — The stream's newer updates ⬜
+
+Client `plan`, `session.notices`, `session.compaction` and `subagents`
+declared. `plan_update` (a plan by id, several per turn, each replaced by
+its id) and `plan_removed`; `notice` (title, description, severity: a
+line in the transcript in the severity's color); `compaction_update` and
+`compaction_summary_chunk` (a divider, "Context compacted", its summary
+collapsed under it); `subagent_update` and a tool call's `session` content
+(the subagent's conversation nested under the tool call, collapsed, its
+own messages and tool calls as the main one's). `$/cancel_request` both
+ways: received for a request the page is asking (a permission, an
+elicitation, a write to review), the card answered with -32800 and
+closed; sent when a request of the plugin's is given up (a `session/load`
+or `session/list` the user leaves). **Done when:** the stand-in's plans,
+notices, compaction and a subagent show, and a permission it cancels
+leaves the page.
+
+### A11 — Following the agent ⬜
+
+A tool call's `locations` (absolute path, 1-based line): its first place
+under its title as now, every place a link (opened in the active split at
+its line). Follow (a toggle in the page's bar, off by default): while on,
+each new place of a running tool call opens there — a document reused, not
+one per call — so the editor shows what the agent reads and edits. **Done
+when:** with Follow on, claude-agent-acp's reads and edits are shown in the
+editor as they happen.
+
+### A12 — From the editor ⬜
+
+Ask Agent (the editor's right-click menu, `editor/context`, and a
+shortcut): the page shown, the selection attached (as A4's), the composer
+focused. `@` in the composer: the folder's files completed by name (as
+⌘K's `FileSearch` scores them; a host's through `Files`), a chosen one a
+chip sent as a `resource_link` (a `resource` with `embeddedContext`). Files
+dropped on the composer, from the Finder or Kode's sidebar, the same; the
+sidebar's drag (file URLs, as the Finder takes them) is Kode's side, in
+`Sidebar.qml`. **Done when:** a selection is asked about from the editor,
+a file is mentioned with `@` and another dropped from the sidebar, the
+agent reading each.
+
+### A13 — Review by change; a turn's edits undone ⬜
+
+A write being reviewed (A3) accepted or rejected change by change: Kode's
+`DiffView` gains an action above each change (Accept, Reject) for a
+comparison that asks for them (SDK: `Workspace.compare()`'s option, its
+choices given back, as `Workspace.merge()`'s `mergeCompleted()`), the
+plugin writing the text with the changes accepted and telling the agent
+what was rejected. A turn's edits recorded (each file's text before the
+turn's first change to it: `fs/write_text_file`'s, and the agent's own,
+seen in its tool calls' diffs): Undo Turn under the turn's stats restores
+them (an open document as one undo step, else written, only while the file
+is as the turn left it; otherwise listed as not restored). **Done when:** a
+write with two changes is half accepted, and a turn's three edits are
+undone at once.
+
+### A14 — The page ⬜
+
+Prompts sent while a turn runs wait in a queue above the composer (each
+editable, × removes it), sent in order as turns end; Stop keeps the queue.
+A turn's end told when the page is hidden or Kode is not active: a
+`Notification` in the status bar and the system's notification ("Agent
+finished", the session's title; a click shows the page). ⌘F in the page:
+find in the conversation (matches marked, ↑↓ go through them, collapsed
+items opened to show one). Export: the conversation as Markdown (the
+prompts, messages, tool calls as their titles and output in fences, plans
+as lists), saved where the user chooses or opened as a new document.
+**Done when:** two queued prompts are sent in turn, a hidden page's end is
+notified, a word is found in a long conversation, one is exported.
+
+### A15 — The registry ⬜
+
+Binary distributions (as Qt Creator's `dlwrapper`): the entry's archive
+for this platform (on a host, the host's: `uname`) downloaded with
+`sdk::Http` (on a host: by `curl` there, through `Process`), its checksum
+checked where the registry gives one, extracted into the plugin's cache by
+agent and version (a host's under `~/.cache/kode/agents`), the command
+pointing there; an update when the registry's version moves, the old one
+removed. The registry refreshed by itself once a day while an always-allow
+is remembered (as Qt Creator), a failed refresh keeping the cache. **Done
+when:** an agent distributed only as a binary is configured and runs, here
+and on a host.
+
+### A16 — `MarkdownView`: one selection ⬜
+
+`kode-markdown`: the message one `TextEdit` again, its drawings inside the
+text — each an image in the `QTextDocument` (added as a resource at its
+size, scaled down to the width), put there from C++ through the
+`TextEdit`'s `textDocument` — so a selection and ⌘C cross text and
+drawings (an image copied as its Markdown source) and the height is known
+at once (no `Column`). **Done when:** a message with two diagrams is
+selected whole and pasted as its Markdown.
+
+### A17 — Tests, the guide, the release ⬜
+
+The stand-in ACP server (as Qt Creator's `testserver`), with everything
+A5–A16 taught it, driven end to end by `tst_agents` (a session, a streamed
+turn, a write accepted in the diff, and each stage's done-when that a test
+can reach); the plugin's CI; the release of `kode-markdown` 0.4.0 first
+(the `MarkdownView` it needs), then the plugin's repository and its
+release to the index; the guide (`docs/GUIDE.md`, as the others'). **Done
+when:** the tests pass in CI and both plugins are in the index.
 
 ## 5. Left out (for now)
 
-- Binary distributions (Qt Creator's `dlwrapper`: download, extract, cache)
-  — the entry's install link instead; add it if an agent needs it.
-- The registry's automatic refresh (Qt Creator refreshes when an
-  always-allow is remembered) — a manual refresh in A0, the refresh itself
-  later.
+- The protocol's unstable parts until they are stable: `session/fork`,
+  archiving, `session/options` and `session/status`, prompt suggestions,
+  cursors, providers and quota, `acp` MCP servers.
 - Protocol versions beyond what the first agents send (v1 and v2 if
   claude-code-acp needs both), agents' environments and proxies.
