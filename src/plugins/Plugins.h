@@ -135,6 +135,8 @@ public:
         UpdateRole,
         // Removed while loaded: gone the next time Kode opens.
         RemovedRole,
+        // Why it stays off for now: a plugin it depends on is missing or off; empty: none.
+        UnmetRole,
     };
     Q_ENUM(Role)
 
@@ -270,11 +272,13 @@ private:
         plugins::Manifest manifest;
         QString folder;
         QString error;
+        // A plugin of its manifest's depends is missing or off: why.
+        QString unmet;
         std::unique_ptr<QObject, DeleteLater> service;
         quint64 flags{0};
 
         [[nodiscard]] bool has(quint64 flag) const noexcept { return (flags & flag) != 0U; }
-        [[nodiscard]] bool usable() const noexcept { return error.isEmpty() && has(Enabled); }
+        [[nodiscard]] bool usable() const noexcept { return error.isEmpty() && unmet.isEmpty() && has(Enabled); }
     };
 
     void read(const QString &folder, bool development);
@@ -294,6 +298,11 @@ private:
     // The usable plugins' places of `list`; `active`: only those of active plugins.
     [[nodiscard]] QVariantList places(QList<plugins::Place> plugins::Manifest::*list, bool active) const;
     void updatePlaces();
+    // Each plugin's unmet dependency again, until none changes; the ids whose changed.
+    QStringList resolveDependencies();
+    [[nodiscard]] QString unmetDependency(const Entry &entry) const;
+    // The QML modules of `entry`'s dependencies, theirs too, for the engine.
+    void addDependencyImports(const Entry &entry);
     [[nodiscard]] Entry *find(const QString &id);
     [[nodiscard]] const Entry *find(const QString &id) const;
     [[nodiscard]] QString owner(const QString &command) const;

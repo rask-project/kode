@@ -96,6 +96,8 @@ struct Manifest {
     QStringList syntaxes;
     QStringList activationCommands;
     QStringList folderContains;
+    // The ids of plugins it needs (their QML modules): it stays off while one is missing or off.
+    QStringList depends;
     QList<Command> commands;
     QList<Setting> settings;
     QList<ComponentFor> toolbars;

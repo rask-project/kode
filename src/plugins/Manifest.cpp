@@ -349,6 +349,7 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
         .syntaxes = strings(activation.value(u"syntaxes"_s)),
         .activationCommands = strings(activation.value(u"commands"_s)),
         .folderContains = strings(activation.value(u"folderContains"_s)),
+        .depends = strings(root.value(u"depends"_s)),
         .commands = {},
         .settings = {},
         .toolbars = {},
@@ -368,6 +369,9 @@ std::expected<Manifest, QString> readManifest(const QByteArray &json, qint32 sdk
     };
     if (auto identity{checkIdentity(manifest, sdkMajor, sdkMinor)}; !identity) {
         return std::unexpected{identity.error()};
+    }
+    if (manifest.depends.contains(manifest.id)) {
+        return std::unexpected{tr("It depends on itself.")};
     }
     if (auto contributions{readContributions(manifest, root.value(u"contributes"_s).toObject())}; !contributions) {
         return std::unexpected{contributions.error()};

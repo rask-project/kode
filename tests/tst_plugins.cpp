@@ -1062,6 +1062,39 @@ void TestPlugins::contributesTools()
     QCOMPARE(kode.documents.languageServers()->pluginServers().size(), 1);
 }
 
+void TestPlugins::followsItsDependencies()
+{
+    const auto manifest{[](const QString &id, const QString &depends) {
+        return uR"({"id": "%1", "name": "%1", "version": "1.0.0", "sdk": "1.0", "module": "KodePlugins.Dep",
+            "depends": [%2], "contributes": {"commands": [{"id": "%1.run", "title": "Run"}]}})"_s.arg(id, depends)
+            .toUtf8();
+    }};
+    QVERIFY(!kode::plugins::readManifest(manifest(u"self"_s, u"\"self\""_s), 1, 0).has_value());
+    writePlugin(m_files, u"deps/base"_s, manifest(u"base"_s, {}));
+    writePlugin(m_files, u"deps/user"_s, manifest(u"user"_s, u"\"base\""_s));
+    writePlugin(m_files, u"deps/chained"_s, manifest(u"chained"_s, u"\"user\""_s));
+    writePlugin(m_files, u"deps/orphan"_s, manifest(u"orphan"_s, u"\"missing\""_s));
+    Kode kode{
+        {},
+        {m_files.filePath(u"deps/base"_s),
+         m_files.filePath(u"deps/user"_s),
+         m_files.filePath(u"deps/chained"_s),
+         m_files.filePath(u"deps/orphan"_s)}
+    };
+    kode::Plugins &plugins{kode.plugins()};
+    QCOMPARE(roleOf(plugins, u"user"_s, kode::Plugins::ErrorRole).toString(), QString{});
+    QCOMPARE(roleOf(plugins, u"user"_s, kode::Plugins::UnmetRole).toString(), QString{});
+    QVERIFY(roleOf(plugins, u"orphan"_s, kode::Plugins::UnmetRole).toString().contains(u"missing"_s));
+    QVERIFY(!plugins.activate(u"orphan"_s));
+    // Its dependency off: it stays off, and so does the one depending on it.
+    plugins.setEnabled(u"base"_s, false);
+    QVERIFY(roleOf(plugins, u"user"_s, kode::Plugins::UnmetRole).toString().contains(u"base"_s));
+    QVERIFY(!roleOf(plugins, u"chained"_s, kode::Plugins::UnmetRole).toString().isEmpty());
+    QVERIFY(!plugins.activate(u"user"_s));
+    plugins.setEnabled(u"base"_s, true);
+    QCOMPARE(roleOf(plugins, u"chained"_s, kode::Plugins::UnmetRole).toString(), QString{});
+}
+
 void TestPlugins::readsTheExamplePlugin()
 {
     const QString example{QStringLiteral(QT_TESTCASE_SOURCEDIR) + u"/../examples/example-tools"_s};

@@ -211,6 +211,7 @@ void Plugins::scan()
         read(QFileInfo{folder}.absoluteFilePath(), true);
     }
     readCrashGuard();
+    resolveDependencies();
     endResetModel();
     emit countChanged();
     rebuildCommands();
@@ -322,6 +323,9 @@ bool Plugins::remove(const QString &id)
     beginRemoveRows({}, row, row);
     m_plugins.erase(m_plugins.begin() + row);
     endRemoveRows();
+    for (const QString &other : resolveDependencies()) {
+        changed(other);
+    }
     emit countChanged();
     emit indexChanged();
     rebuildCommands();
@@ -438,6 +442,9 @@ void Plugins::archiveFinished(const QString &id, const QString &error)
     read(QDir{m_installed}.filePath(id), false);
     std::ranges::rotate(m_plugins.begin() + row, m_plugins.end() - 1, m_plugins.end());
     endInsertRows();
+    for (const QString &other : resolveDependencies()) {
+        changed(other);
+    }
     emit countChanged();
     rebuildCommands();
     activeDocumentChanged();
@@ -552,6 +559,7 @@ bool Plugins::activate(const QString &id)
     if (m_engine == nullptr) {
         return false;
     }
+    addDependencyImports(*entry);
     m_engine->addImportPath(QDir{entry->folder}.filePath(u"qml"_s));
     entry->flags |= Entry::Active;
     m_host->followEdits();
@@ -919,6 +927,8 @@ QVariant Plugins::data(const QModelIndex &index, qint32 role) const
     }
     case RemovedRole:
         return entry.has(Entry::Removed);
+    case UnmetRole:
+        return entry.unmet;
     case ConflictsRole: {
         QStringList conflicts;
         for (const plugins::Command &command : manifest.commands) {
@@ -953,6 +963,7 @@ QHash<qint32, QByteArray> Plugins::roleNames() const
         {ConflictsRole, "conflicts"},
         {UpdateRole, "update"},
         {RemovedRole, "removed"},
+        {UnmetRole, "unmet"},
     };
 }
 
@@ -971,6 +982,9 @@ void Plugins::setEnabled(const QString &id, bool enabled)
     settings.setValue(disabledKey, disabled);
     entry->flags = enabled ? (entry->flags | Entry::Enabled) : (entry->flags & ~Entry::Enabled);
     changed(id);
+    for (const QString &other : resolveDependencies()) {
+        changed(other);
+    }
     rebuildCommands();
 }
 
@@ -1185,6 +1199,60 @@ template <typename Load> void Plugins::guarded(Entry &entry, Load load)
         entry.flags |= Entry::Loaded;
     }
     settings.remove(loadingKey);
+}
+
+QStringList Plugins::resolveDependencies()
+{
+    QStringList changedIds;
+    // Each pass settles at least one plugin's state: no more passes than plugins.
+    for (qsizetype pass{0}; pass <= m_plugins.size(); ++pass) {
+        bool moved{false};
+        for (Entry &entry : m_plugins) {
+            QString unmet{unmetDependency(entry)};
+            if (unmet == entry.unmet) {
+                continue;
+            }
+            entry.unmet = std::move(unmet);
+            moved = true;
+            if (!changedIds.contains(entry.manifest.id)) {
+                changedIds.append(entry.manifest.id);
+            }
+        }
+        if (!moved) {
+            break;
+        }
+    }
+    return changedIds;
+}
+
+QString Plugins::unmetDependency(const Entry &entry) const
+{
+    for (const QString &id : entry.manifest.depends) {
+        const Entry *const dependency{find(id)};
+        if (dependency == nullptr) {
+            return tr("Needs the %1 plugin, which is not installed.").arg(id);
+        }
+        if (!dependency->usable()) {
+            return tr("Needs the %1 plugin, which is off.").arg(dependency->manifest.name);
+        }
+    }
+    return {};
+}
+
+void Plugins::addDependencyImports(const Entry &entry)
+{
+    QStringList pending{entry.manifest.depends};
+    QStringList seen;
+    while (!pending.isEmpty()) {
+        const QString id{pending.takeFirst()};
+        const Entry *const dependency{find(id)};
+        if (seen.contains(id) || dependency == nullptr) {
+            continue;
+        }
+        seen.append(id);
+        m_engine->addImportPath(QDir{dependency->folder}.filePath(u"qml"_s));
+        pending.append(dependency->manifest.depends);
+    }
 }
 
 void Plugins::changed(const QString &id)

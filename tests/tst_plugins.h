@@ -46,6 +46,7 @@ private slots:
     void contributesTools();
     // The example plugin (examples/example-tools) loads as one and contributes its three tools.
     void readsTheExamplePlugin();
+    void followsItsDependencies();
 
 private:
     QTemporaryDir m_settings;

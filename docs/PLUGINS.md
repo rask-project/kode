@@ -59,8 +59,9 @@ tasks for other build systems, more viewers (PDF, hex).
 - **Kode places, plugins offer.** A plugin says what it offers (a command,
   a panel page, a viewer) and Kode decides where it goes, with its own
   shortcuts winning. No plugin draws over Kode's UI or reaches its items.
-- **No plugin depends on another** (for now). What two need (highlighting,
-  a diff view, Markdown) goes into the SDK.
+- **Plugins rarely depend on others.** What many need (highlighting, a diff
+  view) goes into the SDK; a plugin may use another's QML components through
+  its manifest's `depends` (the Agents' chat through Markdown's).
 
 ---
 
@@ -176,6 +177,10 @@ the Qt libraries it uses: Kode bundles some of Qt's, not all), zipped by
 - `contributes`: section 6. `when` is a small expression Kode evaluates
   (`syntax`, `scheme` — `file`/`ssh` —, `folderContains`), never the
   plugin's code.
+- `depends` (optional): the ids of plugins whose QML modules it imports. It
+  stays off — Settings > Plugins says why — while one is not installed or
+  is off (theirs too); activated, their `qml/` folders join the import
+  path.
 - `service` (optional): a component made once per app on activation, for
   state that outlives a window (git's status of each repository, the
   agents' processes, the completion client); every contribution sees it
@@ -921,4 +926,5 @@ Creator's `acpclient` fetches its agent list from the ACP's registry).
 - Plugins depending on others (Markdown's view for other plugins), or the
   SDK keeps growing what they share. Answered for the Agents: `kode-agents`
   renders its chat through `kode-markdown` — the manifest's `depends`, a
-  plugin off while a dependency is off (`docs/AGENTS.md`, section 3).
+  plugin off while a dependency is off (`docs/AGENTS.md`, section 3);
+  done: section 3's `depends`.
