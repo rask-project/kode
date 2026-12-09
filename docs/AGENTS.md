@@ -8,9 +8,9 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A4 done; A5–A16 bring the rest of the
-protocol and what editors add around it, A17 releases the plugin. Stages are marked ✅ done · 🚧 in
-progress · ⬜ not started.
+Status: **in progress** — A0–A6 done; A7–A16 bring the
+rest of the protocol and what editors add around it, A17 releases the
+plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
 ---
 
@@ -122,8 +122,8 @@ Each ends with something usable and tested; none depends on a later one.
 | A2 — Sessions and the chat page | ✅ |
 | A3 — The client side: files, permissions, terminals | ✅ |
 | A4 — Context: document, selection, problems; the host | ✅ |
-| A5 — Sessions from the agent: list, resume, delete, close, title | ⬜ |
-| A6 — Sign-in: terminal methods, status, sign out | ⬜ |
+| A5 — Sessions from the agent: list, resume, delete, close, title | ✅ |
+| A6 — Sign-in: terminal methods, status, sign out | ✅ |
 | A7 — Elicitation: the agent's forms and links | ⬜ |
 | A8 — Images and audio in a prompt | ⬜ |
 | A9 — MCP servers given to the agent | ⬜ |
@@ -242,33 +242,43 @@ capability the agent or the client declares: an agent that does not offer
 a feature keeps today's behaviour. Each is tested against the stand-in
 agent (`tests/acp-standin`), which learns the feature first.
 
-### A5 — Sessions from the agent ⬜
+### A5 — Sessions from the agent ✅
 
 `sessionCapabilities` read from `initialize`. `session/list` (`cwd`, by
 `cursor`) fills the session picker from the agent where it lists them —
 its titles and times; the plugin's own list (the last 20 per folder) stays
-for agents that do not, and for the agent of each entry. Opening a past
-session: `session/resume` where offered (no history replayed: the
-transcript kept by the plugin, or empty with "Resumed"), else
-`session/load` as now. × in the picker: `session/delete` where offered
-(confirmed: the agent's copy goes), else off the list as now. Closing a
-tab: `session/close` where offered (the agent frees it; the process ends
-with the last tab as now). Renaming: a double click on the tab's title,
-`session/set_title` where offered, else the plugin's own title. An
-agent's instructions (Settings: a text field per agent) as `systemPrompt`
-in `session/new` where `sessionCapabilities.systemPrompt`.
+for agents that do not, and for the agent of each entry. The picker lists
+the agents alone: a click starts one and shows its sessions in the folder
+(its list asked then, kept after its process ends; merged with the
+plugin's by id, the user's title over the agent's) and New Session — a tab
+opens only once one is chosen; Back ends the agent unless a tab has it.
+Opening a past session: `session/load` where offered, as now (its history
+replayed: what happened in it shows), else `session/resume` (no history:
+empty, with "Resumed"). × in the picker: `session/delete` where offered
+(confirmed: the agent's copy goes — the same store as its command line's),
+else off the list, the agent's listing included (it keeps the session).
+Closing a tab: `session/close` where offered (the agent frees it; the
+process ends with the last tab as now). Renaming: a double click on the
+tab's title, `session/set_title` where offered, else the plugin's own
+title. An agent's instructions (Settings: a text field per agent) as
+`systemPrompt` in `session/new` where `sessionCapabilities.systemPrompt`.
 `additionalDirectories` stays empty: a window has one folder. **Done
 when:** with an agent that lists (claude-agent-acp, Qwen Code), the picker
-shows its sessions, one resumes without replay, one is deleted on the
-agent, a tab renamed keeps its title there.
+shows its sessions, one opens with its history (one resumes where the
+agent does not load), one is deleted on the agent, a tab renamed keeps its
+title there.
 
-### A6 — Sign-in ⬜
+### A6 — Sign-in ✅
 
 Client `auth.terminal` declared. An auth method of type `terminal` (its
 `args`, `env`): the agent's program run with them in a terminal the user
 types in — Konsoll when installed, else Terminal.app (`open`; on a host,
 `ssh -t` to it through Kode's master connection) — and, once the user says
-it is done, the session asked again; never passed to `authenticate`.
+it is done, the session asked again; never passed to `authenticate`. For
+now Terminal.app alone: Konsoll has no way yet to run a command another
+app gives it. The method's older form (`_meta.type`, Qwen Code's) read too.
+The state, the ways and Sign Out are in the agent's screen (the picker's,
+A5).
 Where `auth.status`: `auth/status` when the page opens on the agent and
 after a sign-in, `auth/status_update` followed, the state in the agent's
 menu (+'s list): signed in, signed out, not required. Where
