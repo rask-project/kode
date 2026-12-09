@@ -168,7 +168,8 @@ Stop (`session/cancel`, the permissions still asked answered cancelled);
 `authMethods` of type agent as buttons when a session needs a sign-in
 (`authenticate`); the session picker (`session/load` when the agent can,
 else a new one; the last 20 sessions per folder in the plugin's settings,
-titled by the agent's `session_info_update` or the first prompt); the
+titled by the agent's `session_info_update` or the first prompt; × takes one
+off the list — the ACP has no stable way to delete it, the agent keeps it); the
 session's config options (select ones: model, mode, thought level…, as
 pop-up buttons in the prompt; `session/set_config_option`; the older
 modes, `session/set_mode`, while no option is a mode); the agent's
