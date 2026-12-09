@@ -1748,7 +1748,11 @@ Window {
             }
 
             Loader {
+                id: pluginPage
+
                 Layout.fillWidth: true
+                // A page whose root fills the height gets what the window has left.
+                Layout.fillHeight: (pluginPage.item as Item)?.Layout.fillHeight ?? false
                 active: pluginsPage.shown !== ""
                 sourceComponent: pluginsPage.shown !== "" ? Plugins.placeComponent(Plugins.settingsPageOf(pluginsPage.shown)) : null
             }

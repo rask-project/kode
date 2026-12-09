@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **planned**, no stage started. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0 done, A1 under way. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -116,29 +116,36 @@ Each ends with something usable and tested; none depends on a later one.
 
 | Stage | Status |
 |---|---|
-| A0 — The registry: fetched, consented, cached, listed | ⬜ |
-| A1 — Agents configured; the plugin's settings; `depends` | ⬜ |
+| A0 — The registry: fetched, consented, cached, listed | ✅ |
+| A1 — Agents configured; the plugin's settings; `depends` | 🚧 |
 | A2 — Sessions and the chat page | ⬜ |
 | A3 — The client side: files, permissions, terminals | ⬜ |
 | A4 — Context: document, selection, problems; the host | ⬜ |
 | A5 — Tests, the guide, the release | ⬜ |
 
-### A0 — The registry ⬜
+### A0 — The registry ✅
 
 `AgentRegistry` (the plugin's C++): `registry.json` fetched with `sdk::Http`
 after the consent dialog (Rask.Dialogs' `Alert`; the decision remembered in
 the plugin's settings — always/block once remembered only for the session),
 parsed, cached in the plugin's cache folder (the JSON and the icons; an icon
-cached by its URL), a refresh on request. The list model: `<Custom>` first,
+cached by its URL and color, its `currentColor` replaced, rendered to a PNG
+on a worker — Quick's `Image` reads no SVG without a plugin), a refresh on
+request. The list model: `<Custom>` first,
 then `name (version)` with the description and the icon. **Done when:** the
 list shows in Settings, the consent is asked once, a failed fetch says why.
 
-### A1 — Agents configured ⬜
+### A1 — Agents configured 🚧
 
-The settings page: the configured agents (name, command, args, env — the
-registry's template filling them; `Secrets` for keys), add from the registry
-or `<Custom>`, remove; the agent's command checked with `Process` (found or
-not). Kode's side: the manifest's `depends` in `Manifest`/`Plugins` (a
+The settings page, as Qt Creator's ACP Servers: the registry with Add
+beside it, the configured agents (`ConfiguredAgents`, in the plugin's
+settings as JSON) filling the page under them; Add or a click on one opens
+its form below, sharing the height — Template (the registry's agents with
+their icons, or `<Custom>`), Name, Executable (Choose…), Arguments,
+Environment changes (Change…, a sheet) — a draft kept by Save, dropped by
+Cancel, Remove for one already kept (Kode's settings give a plugin's page
+the height when its root fills it); `Secrets` for keys; the agent's
+command checked with `Process` (found or not). Kode's side: the manifest's `depends` in `Manifest`/`Plugins` (a
 plugin off while a dependency is off, its reason listed), `kode-markdown`'s
 rendering component. **Done when:** claude-code-acp configured from the
 registry and a custom one too, both listed.
