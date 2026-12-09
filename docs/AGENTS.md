@@ -176,8 +176,10 @@ modes, `session/set_mode`, while no option is a mode); the agent's
 commands (`available_commands_update`) completed as `/name` is typed; the
 context in use and the cost (`usage_update`); each turn's time and tokens
 (the draft's `usage` when the agent sends it, else ~4 characters a token,
-marked "~"; the rate timed only within bursts of writing — a gap over
-750 ms is a tool, a tool call or the next request's prompt). The tabs
+marked "~"; the rate estimated from the characters written in bursts — a
+gap over 750 ms is a tool, a tool call or the next request's prompt — and
+shown only past a second of them: an agent that sends its text in a few
+large pieces tells nothing). The tabs
 and processes outlive the page, which is made while shown
 (`Chats.at(folder)`). Tested against a stand-in
 agent (`tests/acp-standin`). **Done when:** a conversation with
@@ -190,7 +192,11 @@ and `limit`), `fs/write_text_file` (into an open document as one undo step —
 only the lines that change, `Diff::lines` — else written; reviewed by the
 setting, on by default: a card in the page with the lines added and
 removed, Review opens `Workspace.compare()`, Accept makes it, Reject answers
-an error; Stop refuses those still waiting), `terminal/*` (`Process` through
+an error; Stop refuses those still waiting) — an agent that edits files itself
+(claude-agent-acp: its Edit and Write tools, after a permission) is reviewed
+from the `diff` its tool call carries: the permission and the tool call show
+its lines added and removed and Review (the whole file where its text is
+found, else the snippet), `terminal/*` (`Process` through
 `sh -c` where the folder is, stderr with stdout, kept within
 `outputByteLimit`; its output in the tool call that shows the terminal, the
 last lines while closed). The plugin needs SDK 1.6. **Done
