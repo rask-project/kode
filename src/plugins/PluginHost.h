@@ -73,6 +73,7 @@ public:
     [[nodiscard]] QString line(quint64 id, qint64 line) const override;
     [[nodiscard]] qint64 lineAt(quint64 id, qint64 position) const override;
     [[nodiscard]] qint64 lineStart(quint64 id, qint64 line) const override;
+    [[nodiscard]] QList<sdk::Problem> problems(quint64 id) const override;
     bool applyEdits(quint64 id, const QList<sdk::Edit> &edits) override;
     bool save(quint64 id) override;
     void setMarks(quint64 id, const QList<sdk::LineMark> &marks, QObject *tip) override;

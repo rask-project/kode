@@ -609,7 +609,9 @@ Guidance for AI agents working in this repository.
   `Workspace.setBuildFolder()`, `Builds.h` (`BuildExtension`,
   `BuildExtensions` — a singleton of the SDK's library, no `Host` —,
   `Platform`, `BuildProject`: one plugin adding to another's builds, the
-  Qt plugin to the CMake plugin's) — SDK 1.10. Plugins see only these: nothing of the
+  Qt plugin to the CMake plugin's) — SDK 1.10; `DocumentRef.problems()` (the
+  document's diagnostics, `Host::problems()`, `documentProblemsChanged`) —
+  SDK 1.11. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

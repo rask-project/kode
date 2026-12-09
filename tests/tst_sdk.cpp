@@ -325,6 +325,16 @@ void TestSdk::showsAPluginsProblems()
     QCOMPARE(text.diagnostics().at(2).end, 20);
     QCOMPARE(text.errorCount(), 2);
     QCOMPARE(text.warningCount(), 1);
+    // A plugin reads them back, by place.
+    const DocumentRef *const ref{Workspace::shared()->document(built)};
+    QVERIFY(ref != nullptr);
+    const QList<Problem> read{ref->problems()};
+    QCOMPARE(read.size(), 3);
+    QCOMPARE(read.at(1).message, u"b"_s);
+    QCOMPARE(read.at(1).line, 1);
+    QCOMPARE(read.at(1).column, 4);
+    QCOMPARE(read.at(1).endColumn, 5);
+    QCOMPARE(read.at(2).severity, Problem::Warning);
 
     // Each source its own set: another beside it, the server's kept.
     Diagnostics::set(u"other"_s, built, {{.message = u"o"_s, .line = 0}});

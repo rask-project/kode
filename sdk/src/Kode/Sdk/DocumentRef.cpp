@@ -102,6 +102,11 @@ qint64 DocumentRef::lineStart(qint64 line) const
     return d->host->lineStart(d->id, std::clamp(line, qint64{0}, std::max(qint64{0}, lineCount() - 1)));
 }
 
+QList<Problem> DocumentRef::problems() const
+{
+    return d->host->problems(d->id);
+}
+
 QString DocumentRef::line(qint64 line) const
 {
     if (line < 0 || line >= lineCount()) {

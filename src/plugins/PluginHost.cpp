@@ -336,6 +336,9 @@ void PluginHost::follow(Document *document, quint64 id)
         followEdits(document, id);
     }
     connect(document->textDocument(), &TextDocument::syntaxChanged, this, state);
+    connect(document->textDocument(), &TextDocument::diagnosticsChanged, this, [this, id]() {
+        emit documentProblemsChanged(id);
+    });
     // New text (loaded, reloaded) drops every diagnostic: the plugins' again.
     connect(document->textDocument(), &TextDocument::reset, this, [this, document]() { showProblems(*document); });
     connect(document, &Document::loadingChanged, this, [this, document]() { showProblems(*document); });
@@ -406,6 +409,40 @@ qint64 PluginHost::lineAt(quint64 id, qint64 position) const
 {
     Document *const document{this->document(id)};
     return document != nullptr ? document->textDocument()->buffer().lineAt(position) : 0;
+}
+
+QList<sdk::Problem> PluginHost::problems(quint64 id) const
+{
+    Document *const document{this->document(id)};
+    if (document == nullptr) {
+        return {};
+    }
+    const TextDocument &text{*document->textDocument()};
+    const TextBuffer &buffer{text.buffer()};
+    const auto place{[&buffer](qsizetype position) {
+        const qsizetype line{buffer.lineAt(std::clamp<qsizetype>(position, 0, buffer.length()))};
+        return std::pair{qint64{line}, qint64{position - buffer.lineStart(line)}};
+    }};
+    QList<sdk::Problem> problems;
+    std::ranges::transform(
+        document->textDocument()->diagnostics(),
+        std::back_inserter(problems),
+        [&place](const TextDocument::Diagnostic &diagnostic) {
+            const auto [line, column]{place(diagnostic.start)};
+            const auto [endLine, endColumn]{place(diagnostic.end)};
+            return sdk::Problem{
+                .message = diagnostic.message,
+                .code = diagnostic.code,
+                .link = diagnostic.link,
+                .line = line,
+                .column = column,
+                .endLine = endLine,
+                .endColumn = endColumn,
+                .severity = diagnostic.severity,
+            };
+        }
+    );
+    return problems;
 }
 
 qint64 PluginHost::lineStart(quint64 id, qint64 line) const

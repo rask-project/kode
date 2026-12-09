@@ -67,6 +67,8 @@ public:
     // The line `position` is on, and where `line` starts (SDK 1.2).
     Q_INVOKABLE [[nodiscard]] qint64 lineAt(qint64 position) const;
     Q_INVOKABLE [[nodiscard]] qint64 lineStart(qint64 line) const;
+    // Its problems as Kode shows them, by place (SDK 1.11); problemsChanged() when they change.
+    [[nodiscard]] QList<Problem> problems() const;
     // `edits` by position, apart, for the text of `version`: one undo step.
     // False, nothing made, when the text changed since or they do not fit.
     bool applyEdits(const QList<Edit> &edits, qint64 version);
@@ -93,6 +95,7 @@ public:
     void noteStateChanged();
 
 signals:
+    void problemsChanged();
     void changed();
     void stateChanged();
     void saved();

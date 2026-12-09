@@ -54,6 +54,11 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
             document->noteStateChanged();
         }
     });
+    connect(&host, &Host::documentProblemsChanged, this, [this](quint64 id) {
+        if (DocumentRef *const document{d->find(id)}; document != nullptr) {
+            emit document->problemsChanged();
+        }
+    });
     connect(&host, &Host::documentSaved, this, [this](quint64 id) {
         if (DocumentRef *const document{d->find(id)}; document != nullptr) {
             emit document->saved();

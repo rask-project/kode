@@ -136,6 +136,8 @@ public:
     virtual void setProblems(const QString &source, const QUrl &file, const QList<Problem> &problems) = 0;
     // Every file's problems of `source` gone.
     virtual void clearProblems(const QString &source) = 0;
+    // A document's problems as it shows them (its server's, linter's, plugins'), SDK 1.11.
+    [[nodiscard]] virtual QList<Problem> problems(quint64 id) const;
     // `before`'s lines that differ from `after`'s, worked out off the GUI thread (Diff's, SDK 1.6).
     virtual void diffLines(
         const QString &before,
@@ -175,6 +177,8 @@ signals:
     // Its url, name, syntax, modified or loading.
     void documentStateChanged(quint64 id);
     void documentSaved(quint64 id);
+    // Its problems changed (SDK 1.11).
+    void documentProblemsChanged(quint64 id);
     // One of its line actions was clicked (SDK 1.6).
     void documentActionTriggered(quint64 id, qint64 line, const QString &key);
     void activeDocumentChanged();

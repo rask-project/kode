@@ -64,4 +64,9 @@ void Host::withdraw(Notification &notification)
     }
 }
 
+QList<Problem> Host::problems(quint64 /*id*/) const
+{
+    return {};
+}
+
 } // namespace kode::sdk

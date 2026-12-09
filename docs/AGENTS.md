@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A2 done, A3 under way. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0–A2 done, A3 and A4 under way. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -198,12 +198,19 @@ when:** the agent edits a file and the change is accepted in the `DiffView`
 (then in the document as one undo step, or written when the file is closed);
 a terminal command run and shown.
 
-### A4 — Context and the host ⬜
+### A4 — Context and the host 🚧
 
-Attach to a prompt: the current document (its text), its selection, its
-problems (its diagnostics); the agent run where the folder is — an `ssh://`
-folder's agent through `Process`'s folder, its files over the host's
-`fs/*`. **Done when:** P10's done-when (`docs/PLUGINS.md`): a prompt to
+Attach to a prompt (the composer's paperclip, a native menu; chips above the
+text, × leaves one out; the transcript names them under the prompt): the
+current document (its text when sent, a `resource` where the agent takes
+`embeddedContext`, else a `resource_link`), its selection (read when
+attached; a `resource` at `uri#La-Lb`, else text in a fence), its problems
+(SDK 1.11's `DocumentRef.problems()`, "line:column severity: message
+[code]" as text); on a host the URI is its path there. The agent run where
+the folder is — an `ssh://`
+folder's agent through `Process`'s folder (its program by name on the
+host's PATH; its environment through `env(1)`, which a host's process does
+not take; its terminals too), its files over the host's `fs/*`. **Done when:** P10's done-when (`docs/PLUGINS.md`): a prompt to
 claude-code-acp edits an open document after the change is accepted, on a
 local folder and on a host's.
 
