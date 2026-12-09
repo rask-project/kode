@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A3 done, A4 under way. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0–A4 done. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -205,7 +205,7 @@ edit from its permission; `fs/write_text_file` into the document as one undo
 step, or written when the file is closed, against the stand-in agent); a
 command run and its output shown.
 
-### A4 — Context and the host 🚧
+### A4 — Context and the host ✅
 
 The document in view goes along with each prompt as a `resource_link` (the
 first chip, an eye; × leaves it out until another is in view; the agent
