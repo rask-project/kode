@@ -153,8 +153,12 @@ registry and a custom one too, both listed.
 
 ### A2 — Sessions and the chat page 🚧
 
-The Agent page (`panelPages`, at the right): pick the agent, `initialize` +
-`session/new` (the folder), the prompt field (Return sends, ⇧Return a new
+The Agent page (`panelPages`, at the right): the folder's sessions as tabs
+(`ChatTabs`), any agent in each; + or no tab lists the agents configured
+with their icons — a click opens a session, a spinner while the agent
+starts — and the recent sessions; `initialize` once per agent and folder
+(`AgentConnection`, its process shared by its sessions, ended with its last
+tab) + `session/new` (the folder), the prompt field (Return sends, ⇧Return a new
 line), `session/prompt`, the `session/update` stream as messages
 (`Transcript`: chunks joined, tool calls by id, the turn's plan replaced;
 the agent's text through `kode-markdown`'s `MarkdownView`, plain text
@@ -171,9 +175,9 @@ modes, `session/set_mode`, while no option is a mode); the agent's
 commands (`available_commands_update`) completed as `/name` is typed; the
 context in use and the cost (`usage_update`); each turn's time and tokens
 (the draft's `usage` when the agent sends it, else ~4 characters a token,
-marked "~"). One
-agent's process per folder (`Chats.at(folder)`, `Chat`): it outlives the
-page, which is made while shown; End stops it. Tested against a stand-in
+marked "~"). The tabs
+and processes outlive the page, which is made while shown
+(`Chats.at(folder)`). Tested against a stand-in
 agent (`tests/acp-standin`). **Done when:** a conversation with
 claude-code-acp in the page, messages and a plan shown as they stream.
 
