@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A2 done, A3 and A4 under way. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0–A3 done, A4 under way. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -185,7 +185,7 @@ and processes outlive the page, which is made while shown
 agent (`tests/acp-standin`). **Done when:** a conversation with
 claude-code-acp in the page, messages and a plan shown as they stream.
 
-### A3 — The client side 🚧
+### A3 — The client side ✅
 
 `fs/read_text_file` (the open document as edited, else the disk; `line`
 and `limit`), `fs/write_text_file` (into an open document as one undo step —
@@ -199,10 +199,11 @@ its lines added and removed and Review (the whole file where its text is
 found, else the snippet), `terminal/*` (`Process` through
 `sh -c` where the folder is, stderr with stdout, kept within
 `outputByteLimit`; its output in the tool call that shows the terminal, the
-last lines while closed). The plugin needs SDK 1.6. **Done
-when:** the agent edits a file and the change is accepted in the `DiffView`
-(then in the document as one undo step, or written when the file is closed);
-a terminal command run and shown.
+last lines while closed). **Done when:** the agent edits a file and the
+change is reviewed in the `DiffView` and accepted (claude-agent-acp's own
+edit from its permission; `fs/write_text_file` into the document as one undo
+step, or written when the file is closed, against the stand-in agent); a
+command run and its output shown.
 
 ### A4 — Context and the host 🚧
 
