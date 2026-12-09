@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A7 done; A8–A16 bring the
+Status: **in progress** — A0–A8 done; A9–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -125,7 +125,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A5 — Sessions from the agent: list, resume, delete, close, title | ✅ |
 | A6 — Sign-in: terminal methods, status, sign out | ✅ |
 | A7 — Elicitation: the agent's forms and links | ✅ |
-| A8 — Images and audio in a prompt | ⬜ |
+| A8 — Images and audio in a prompt | ✅ |
 | A9 — MCP servers given to the agent | ⬜ |
 | A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ⬜ |
 | A11 — Following the agent: its tool calls' places | ⬜ |
@@ -307,7 +307,7 @@ questions as a permission instead (`toolCall._meta.qwenQuestions`) and reads
 the answers from `answers` beside the outcome, by question index: shown as the
 same card, a choice per question and an Other field.
 
-### A8 — Images and audio in a prompt ⬜
+### A8 — Images and audio in a prompt ✅
 
 Where `promptCapabilities.image`: an image pasted (⌘V) or dropped on the
 composer, or chosen with the paperclip (Image…), goes as an `image` block
@@ -316,7 +316,12 @@ first, on a worker); a chip with its thumbnail, × takes it out; the
 transcript shows it under the prompt. Where `audio`: an audio file the
 same way, as an `audio` block (no recording). Without the capability the
 paperclip's items are off and a drop says why. **Done when:** a screenshot
-pasted reaches claude-agent-acp and it describes it.
+pasted reaches claude-agent-acp and it describes it. A file dropped anywhere on
+the conversation (not only the composer: else Kode opens it); an image
+in view attached with Document goes as its bytes, not a link (Qwen Code does not
+open one). Images as they are when PNG, JPEG, GIF or WebP within 1568 px and
+3.75 MB, else scaled and re-encoded (PNG, else JPEG). claude-agent-acp and
+codex-acp take images; Qwen Code images and audio.
 
 ### A9 — MCP servers ⬜
 
