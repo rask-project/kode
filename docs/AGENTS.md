@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A6 done; A7–A16 bring the
+Status: **in progress** — A0–A7 done; A8–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -124,7 +124,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A4 — Context: document, selection, problems; the host | ✅ |
 | A5 — Sessions from the agent: list, resume, delete, close, title | ✅ |
 | A6 — Sign-in: terminal methods, status, sign out | ✅ |
-| A7 — Elicitation: the agent's forms and links | ⬜ |
+| A7 — Elicitation: the agent's forms and links | ✅ |
 | A8 — Images and audio in a prompt | ⬜ |
 | A9 — MCP servers given to the agent | ⬜ |
 | A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ⬜ |
@@ -286,7 +286,7 @@ menu (+'s list): signed in, signed out, not required. Where
 an agent whose only method is a terminal one signs in from Kode, its state
 shows, Sign Out signs it out.
 
-### A7 — Elicitation ⬜
+### A7 — Elicitation ✅
 
 Client `elicitation` declared (`form`, `url`). `elicitation/create`, of a
 session (with its tool call, if any) or of a request, as a card in the
@@ -298,6 +298,10 @@ the schema — or a link (`url`: opened in the browser on a click, the card
 waiting for `elicitation/complete`); Accept, Decline, Cancel answered;
 Stop answers those still open as cancelled. **Done when:** the stand-in's
 form and link are answered from the page, each kind of field included.
+An elicitation of a request (no session yet: during `session/new` or a
+sign-in) goes to the tab opening its session, shown while it starts. A link
+opens only when it is http or https; Open Link answers `accept` and the card
+waits.
 
 ### A8 — Images and audio in a prompt ⬜
 
