@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0 done, A1 under way. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0 and A1 done, A2 under way. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -117,8 +117,8 @@ Each ends with something usable and tested; none depends on a later one.
 | Stage | Status |
 |---|---|
 | A0 — The registry: fetched, consented, cached, listed | ✅ |
-| A1 — Agents configured; the plugin's settings; `depends` | 🚧 |
-| A2 — Sessions and the chat page | ⬜ |
+| A1 — Agents configured; the plugin's settings; `depends` | ✅ |
+| A2 — Sessions and the chat page | 🚧 |
 | A3 — The client side: files, permissions, terminals | ⬜ |
 | A4 — Context: document, selection, problems; the host | ⬜ |
 | A5 — Tests, the guide, the release | ⬜ |
@@ -135,7 +135,7 @@ request. The list model: `<Custom>` first,
 then `name (version)` with the description and the icon. **Done when:** the
 list shows in Settings, the consent is asked once, a failed fetch says why.
 
-### A1 — Agents configured 🚧
+### A1 — Agents configured ✅
 
 The settings page, as Qt Creator's ACP Servers: the registry with Add
 beside it, the configured agents (`ConfiguredAgents`, in the plugin's
@@ -144,33 +144,41 @@ its form below, sharing the height — Template (the registry's agents with
 their icons, or `<Custom>`), Name, Executable (Choose…), Arguments,
 Environment changes (Change…, a sheet) — a draft kept by Save, dropped by
 Cancel, Remove for one already kept (Kode's settings give a plugin's page
-the height when its root fills it); `Secrets` for keys; the agent's
-command checked with `Process` (found or not). Kode's side: the manifest's `depends` in `Manifest`/`Plugins` (a
+the height when its root fills it); the agent's command checked with
+`Process` (found or not, 400 ms after the last keystroke); keys go in its
+environment changes or through the agent's own sign-in (A2). Kode's side: the manifest's `depends` in `Manifest`/`Plugins` (a
 plugin off while a dependency is off, its reason listed), `kode-markdown`'s
 rendering component. **Done when:** claude-code-acp configured from the
 registry and a custom one too, both listed.
 
-### A2 — Sessions and the chat page ⬜
+### A2 — Sessions and the chat page 🚧
 
-The Agent page (`panelPages`): pick the agent, `initialize` + `session/new`
-(the workspace's folders), the prompt field, `session/prompt`, the
-`session/update` stream as messages (Markdown through `kode-markdown`),
-plans and tool calls collapsible, cancel (`session/cancel`); the session
-picker (`session/load`, the sessions kept per workspace in the plugin's
-settings). One agent's process per window, ended when the window's last
-page closes. **Done when:** a conversation with claude-code-acp in the page,
-messages and a plan shown as they stream.
+The Agent page (`panelPages`, at the right): pick the agent, `initialize` +
+`session/new` (the folder), the prompt field (Return sends, ⇧Return a new
+line), `session/prompt`, the `session/update` stream as messages
+(`Transcript`: chunks joined, tool calls by id, the turn's plan replaced;
+the agent's text through `kode-markdown`'s `MarkdownView`, plain text
+without it), thoughts and tool output collapsed to a line until clicked,
+Stop (`session/cancel`, the permissions still asked answered cancelled);
+`session/request_permission`'s options as buttons (from A3); the agent's
+`authMethods` of type agent as buttons when a session needs a sign-in
+(`authenticate`); the session picker (`session/load` when the agent can,
+else a new one; the last 20 sessions per folder in the plugin's settings,
+titled by the agent's `session_info_update` or the first prompt). One
+agent's process per folder (`Chats.at(folder)`, `Chat`): it outlives the
+page, which is made while shown; End stops it. Tested against a stand-in
+agent (`tests/acp-standin`). **Done when:** a conversation with
+claude-code-acp in the page, messages and a plan shown as they stream.
 
 ### A3 — The client side ⬜
 
 `fs/read_text_file` (the open document as edited, else the disk),
 `fs/write_text_file` (into an open document as one undo step, else written;
 the review in `DiffView` by the setting — accept applies, reject answers
-denied), `session/request_permission` (the options as buttons, the choice
-answered), `terminal/*` (`Process`, its output shown on the page). **Done
+denied), `terminal/*` (`Process`, its output shown on the page). **Done
 when:** the agent edits a file and the change is accepted in the `DiffView`
 (then in the document as one undo step, or written when the file is closed);
-a permission asked and answered; a terminal command run and shown.
+a terminal command run and shown.
 
 ### A4 — Context and the host ⬜
 
