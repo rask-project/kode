@@ -4,7 +4,8 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P9 done). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: **in progress** (P0–P9 done; P10 in part — A0–A4 done, A5 not
+started). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -648,7 +649,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P7 — Decorations, diagnostics, the diff view; Git                    | ✅     |
 | P8 — Inline completion; Sufflør                                      | ✅     |
 | P9 — Building; CMake                                                 | ✅     |
-| P10 — Agents (ACP)                                                   | ⬜     |
+| P10 — Agents (ACP)                                                  | 🟡     |
 
 ### P0 — The SDK library and the host ✅
 

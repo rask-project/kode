@@ -119,8 +119,8 @@ Each ends with something usable and tested; none depends on a later one.
 | A0 — The registry: fetched, consented, cached, listed | ✅ |
 | A1 — Agents configured; the plugin's settings; `depends` | ✅ |
 | A2 — Sessions and the chat page | ✅ |
-| A3 — The client side: files, permissions, terminals | ⬜ |
-| A4 — Context: document, selection, problems; the host | ⬜ |
+| A3 — The client side: files, permissions, terminals | ✅ |
+| A4 — Context: document, selection, problems; the host | ✅ |
 | A5 — Tests, the guide, the release | ⬜ |
 
 ### A0 — The registry ✅
