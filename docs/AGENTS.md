@@ -200,7 +200,9 @@ a terminal command run and shown.
 
 ### A4 — Context and the host 🚧
 
-Attach to a prompt (the composer's paperclip, a native menu; chips above the
+The document in view goes along with each prompt as a `resource_link` (the
+first chip, an eye; × leaves it out until another is in view; the agent
+reads it through `fs/read_text_file` if it needs to). Attach to a prompt (the composer's paperclip, a native menu; chips above the
 text, × leaves one out; the transcript names them under the prompt): the
 current document (its text when sent, a `resource` where the agent takes
 `embeddedContext`, else a `resource_link`), its selection (read when
