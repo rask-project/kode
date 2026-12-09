@@ -909,6 +909,8 @@ Android; Qt for Android as a platform), joined through SDK 1.10's `Builds`
 The Agents plugin (section 11), with the review of edits in `DiffView`.
 **Done when:** a prompt to claude-code-acp edits an open document after the
 change is accepted, on a local folder and on a host's.
+**Status:** ⬜ planned: `docs/AGENTS.md` (the stages A0–A5, and how Qt
+Creator's `acpclient` fetches its agent list from the ACP's registry).
 
 ---
 
@@ -917,4 +919,6 @@ change is accepted, on a local folder and on a host's.
 - Plugins for Linux hosts' sides (a plugin's part running in `kode-remote`):
   not needed by any plugin above, which run processes there instead.
 - Plugins depending on others (Markdown's view for other plugins), or the
-  SDK keeps growing what they share.
+  SDK keeps growing what they share. Answered for the Agents: `kode-agents`
+  renders its chat through `kode-markdown` — the manifest's `depends`, a
+  plugin off while a dependency is off (`docs/AGENTS.md`, section 3).

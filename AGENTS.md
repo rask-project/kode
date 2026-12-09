@@ -1012,7 +1012,7 @@ Guidance for AI agents working in this repository.
   the plan, its stages marked as done), `PLUGINS.md` (plugins: the SDK,
   what they access and contribute, packaging, the stages), `GIT.md` (the
   Git plugin: what editors do, blame first, the stages), `CMAKE.md` (the CMake
-  plugin's running, deploying and testing: devices, presets' `vendor` maps, the stages), `RELEASE.md` (releasing; the bundle; Developer
+  plugin's running, deploying and testing: devices, presets' `vendor` maps, the stages), `AGENTS.md` (the Agents plugin over the ACP: the stages, how Qt Creator lists its agents), `RELEASE.md` (releasing; the bundle; Developer
   ID), `releases/` (each release's notes), `editor-bench.md`, `SCREENSHOTS.md` (how each
   image in `docs/images/` is taken; retake them when the UI they show
   changes).
