@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0 and A1 done, A2 under way. Stages are marked ✅ done · 🚧 in
+Status: **in progress** — A0–A2 done, A3 under way. Stages are marked ✅ done · 🚧 in
 progress · ⬜ not started.
 
 ---
@@ -118,7 +118,7 @@ Each ends with something usable and tested; none depends on a later one.
 |---|---|
 | A0 — The registry: fetched, consented, cached, listed | ✅ |
 | A1 — Agents configured; the plugin's settings; `depends` | ✅ |
-| A2 — Sessions and the chat page | 🚧 |
+| A2 — Sessions and the chat page | ✅ |
 | A3 — The client side: files, permissions, terminals | ⬜ |
 | A4 — Context: document, selection, problems; the host | ⬜ |
 | A5 — Tests, the guide, the release | ⬜ |
@@ -151,7 +151,7 @@ plugin off while a dependency is off, its reason listed), `kode-markdown`'s
 rendering component. **Done when:** claude-code-acp configured from the
 registry and a custom one too, both listed.
 
-### A2 — Sessions and the chat page 🚧
+### A2 — Sessions and the chat page ✅
 
 The Agent page (`panelPages`, at the right): the folder's sessions as tabs
 (`ChatTabs`), any agent in each; + or no tab lists the agents configured
@@ -175,18 +175,24 @@ modes, `session/set_mode`, while no option is a mode); the agent's
 commands (`available_commands_update`) completed as `/name` is typed; the
 context in use and the cost (`usage_update`); each turn's time and tokens
 (the draft's `usage` when the agent sends it, else ~4 characters a token,
-marked "~"). The tabs
+marked "~"; the rate timed only within bursts of writing — a gap over
+750 ms is a tool, a tool call or the next request's prompt). The tabs
 and processes outlive the page, which is made while shown
 (`Chats.at(folder)`). Tested against a stand-in
 agent (`tests/acp-standin`). **Done when:** a conversation with
 claude-code-acp in the page, messages and a plan shown as they stream.
 
-### A3 — The client side ⬜
+### A3 — The client side 🚧
 
-`fs/read_text_file` (the open document as edited, else the disk),
-`fs/write_text_file` (into an open document as one undo step, else written;
-the review in `DiffView` by the setting — accept applies, reject answers
-denied), `terminal/*` (`Process`, its output shown on the page). **Done
+`fs/read_text_file` (the open document as edited, else the disk; `line`
+and `limit`), `fs/write_text_file` (into an open document as one undo step —
+only the lines that change, `Diff::lines` — else written; reviewed by the
+setting, on by default: a card in the page with the lines added and
+removed, Review opens `Workspace.compare()`, Accept makes it, Reject answers
+an error; Stop refuses those still waiting), `terminal/*` (`Process` through
+`sh -c` where the folder is, stderr with stdout, kept within
+`outputByteLimit`; its output in the tool call that shows the terminal, the
+last lines while closed). The plugin needs SDK 1.6. **Done
 when:** the agent edits a file and the change is accepted in the `DiffView`
 (then in the document as one undo step, or written when the file is closed);
 a terminal command run and shown.
