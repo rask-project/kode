@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A8 done; A9–A16 bring the
+Status: **in progress** — A0–A9 done; A10–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -126,7 +126,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A6 — Sign-in: terminal methods, status, sign out | ✅ |
 | A7 — Elicitation: the agent's forms and links | ✅ |
 | A8 — Images and audio in a prompt | ✅ |
-| A9 — MCP servers given to the agent | ⬜ |
+| A9 — MCP servers given to the agent | ✅ |
 | A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ⬜ |
 | A11 — Following the agent: its tool calls' places | ⬜ |
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ⬜ |
@@ -323,7 +323,7 @@ open one). Images as they are when PNG, JPEG, GIF or WebP within 1568 px and
 3.75 MB, else scaled and re-encoded (PNG, else JPEG). claude-agent-acp and
 codex-acp take images; Qwen Code images and audio.
 
-### A9 — MCP servers ⬜
+### A9 — MCP servers ✅
 
 Settings: MCP servers (a list as the agents', a form under it): stdio
 (`command` — an absolute path, Choose… —, `args`, `env`), http and sse
@@ -333,7 +333,13 @@ and `session/resume`; http and sse only where `mcpCapabilities` says so,
 the rest left out with a notice in the transcript. On a host the stdio
 command is the host's (its path there; Choose… browses the host). **Done
 when:** a stdio server's tool is used by claude-agent-acp in a session, and
-an http one where the agent takes it.
+an http one where the agent takes it. In Settings beside the agents (Agents,
+MCP Servers); the servers by name, a secret header under
+`mcp/<server>/<header>` in the plugin's Keychain items, moved on a rename.
+Choose… still picks a file of this Mac: a host's path is typed. Tried with
+Qt's documentation server (`https://qt-docs-mcp.qt.io/mcp`), DeepWiki's and
+Context7's. claude-agent-acp takes http and sse, codex-acp http, Qwen Code
+both.
 
 ### A10 — The stream's newer updates ⬜
 
