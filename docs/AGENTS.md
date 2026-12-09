@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A9 done; A10–A16 bring the
+Status: **in progress** — A0–A10 done; A11–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -127,7 +127,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A7 — Elicitation: the agent's forms and links | ✅ |
 | A8 — Images and audio in a prompt | ✅ |
 | A9 — MCP servers given to the agent | ✅ |
-| A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ⬜ |
+| A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ✅ |
 | A11 — Following the agent: its tool calls' places | ⬜ |
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ⬜ |
 | A13 — Review by change; a turn's edits undone | ⬜ |
@@ -341,7 +341,7 @@ Qt's documentation server (`https://qt-docs-mcp.qt.io/mcp`), DeepWiki's and
 Context7's. claude-agent-acp takes http and sse, codex-acp http, Qwen Code
 both.
 
-### A10 — The stream's newer updates ⬜
+### A10 — The stream's newer updates ✅
 
 Client `plan`, `session.notices`, `session.compaction` and `subagents`
 declared. `plan_update` (a plan by id, several per turn, each replaced by
@@ -356,7 +356,14 @@ elicitation, a write to review), the card answered with -32800 and
 closed; sent when a request of the plugin's is given up (a `session/load`
 or `session/list` the user leaves). **Done when:** the stand-in's plans,
 notices, compaction and a subagent show, and a permission it cancels
-leaves the page.
+leaves the page. A subagent (claude-agent-acp's "rfd" form, once `subagents`
+is declared: its Agent/Task call no longer shown) is a card where the
+announcement comes — its title, task and state —, the prompt to it a "To
+<subagent>" message, its own updates (by its session id, routed to the chat
+that announced it) a conversation of its own nested under the card, its
+requests in the main one. Sending `$/cancel_request` waits for the SDK to tell
+a request's id (`JsonRpc::request()` returns none): a given-up request's
+answer is dropped meanwhile, as before.
 
 ### A11 — Following the agent ⬜
 
