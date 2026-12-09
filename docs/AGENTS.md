@@ -164,7 +164,14 @@ Stop (`session/cancel`, the permissions still asked answered cancelled);
 `authMethods` of type agent as buttons when a session needs a sign-in
 (`authenticate`); the session picker (`session/load` when the agent can,
 else a new one; the last 20 sessions per folder in the plugin's settings,
-titled by the agent's `session_info_update` or the first prompt). One
+titled by the agent's `session_info_update` or the first prompt); the
+session's config options (select ones: model, mode, thought level…, as
+pop-up buttons in the prompt; `session/set_config_option`; the older
+modes, `session/set_mode`, while no option is a mode); the agent's
+commands (`available_commands_update`) completed as `/name` is typed; the
+context in use and the cost (`usage_update`); each turn's time and tokens
+(the draft's `usage` when the agent sends it, else ~4 characters a token,
+marked "~"). One
 agent's process per folder (`Chats.at(folder)`, `Chat`): it outlives the
 page, which is made while shown; End stops it. Tested against a stand-in
 agent (`tests/acp-standin`). **Done when:** a conversation with
