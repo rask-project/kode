@@ -301,7 +301,11 @@ form and link are answered from the page, each kind of field included.
 An elicitation of a request (no session yet: during `session/new` or a
 sign-in) goes to the tab opening its session, shown while it starts. A link
 opens only when it is http or https; Open Link answers `accept` and the card
-waits.
+waits. Claude asks its AskUserQuestion this way (claude-agent-acp turns
+the tool off for a client without `elicitation.form`). Qwen Code asks its
+questions as a permission instead (`toolCall._meta.qwenQuestions`) and reads
+the answers from `answers` beside the outcome, by question index: shown as the
+same card, a choice per question and an Other field.
 
 ### A8 — Images and audio in a prompt ⬜
 
