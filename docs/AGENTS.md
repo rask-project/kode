@@ -466,6 +466,17 @@ the button, which is Stop only while nothing is typed) waits above the
 composer (`Chat.queued`), editable in place, × takes it out; the next goes
 when a turn ends, not after a Stop: then ↑ sends one now.
 
+Find: done — the page's magnifying glass (no shortcut: ⌘F stays the editor's)
+shows `Rask.Controls`' `SearchBar` over the conversation, its case and
+regular expression options too; `Transcript.find()` lists the rows holding
+the text (their text, title, output, plan entries), followed as items come,
+the last one shown; Return, ⇧Return and its arrows go through them, each opened and scrolled
+to its first mark, framed and its matches in full color (the rest faint,
+as the editor's). The matches are marked in the texts by Rask's
+`TextMarks` (new: a find's matches in a TextEdit), the Markdown plugin's
+`MarkdownView` through its `marked` (kode-markdown 0.4.0); thoughts and
+tool output, plain labels, are opened unmarked.
+
 ### A15 — The registry ⬜
 
 Binary distributions (as Qt Creator's `dlwrapper`): the entry's archive
