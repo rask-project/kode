@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P9 done; P10 in part — A0–A4 done, A5–A17 not
+Status: **in progress** (P0–P9 done; P10 in part — A0–A12 done, A13–A17 not
 started). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
@@ -19,8 +19,8 @@ What drives the design: what each planned plugin needs from Kode.
 | Markdown     | `kode-markdown`      | Markdown formatted as it is written, in the editor itself (only the caret's line shows its syntax), and a formatting bar (bold, italic, lists, quotes, tables, code, math…) | a **presenter** (how each line looks) and a **toolbar** under a split's bar, for a syntax; the view's selection and edits in one undo step  |
 | Images       | `kode-images`        | images in a split instead of the system's app (zoom, crop, resize, adjust, markup, export), SVGs drawn beside their text, Icon Composer icons                               | a **viewer** for file types, a **preview** for SVG; a file's bytes (here or on a host); saving through Kode                                 |
 | Git          | `kode-git`           | the changes in the sidebar, stage/commit, the branch in the status bar, changed lines in the gutter, the tree's files colored, a diff                                       | processes (`git`), here or on the host; **sidebar pages**, **status items**, **gutter marks**, **file decorations**, a **diff view**        |
-| CMake        | `kode-plugin-cmake`  | configure, build, run, presets and targets; errors in the documents                                                                                                         | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder                 |
-| Agents (ACP) | `kode-plugin-agents` | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…)                                                                                | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
+| CMake        | `kode-cmake`         | configure, build, run, presets and targets; errors in the documents                                                                                                         | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder                 |
+| Agents (ACP) | `kode-agents`        | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…)                                                                                | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
 | Sufflør      | `kode-sufflor`       | suggestions after the caret as one types (ghost text) from a local model: llama.cpp's server (fill-in-the-middle, `/infill`); its model and speed in the status bar         | a **suggester** in the editor; HTTP (local first; TLS with P6); the API key in the Keychain; settings; a **status item** (model, tokens/s)  |
 
 Later ones fit the same points: a terminal (or handing off to Konsoll),
@@ -605,7 +605,8 @@ document as one undo step, else written; shown in `DiffView` to accept or
 reject first, per the setting), `session/request_permission` (the options
 as buttons), `terminal/*` (a `Process` with its output). The agent runs
 where the folder is (on a host, there). The current document, selection
-and problems attachable to a prompt.
+and problems attachable to a prompt. All of it in `rask-project/kode-agents`,
+with the rest of the protocol (`docs/AGENTS.md`).
 
 ### Sufflør
 
@@ -884,7 +885,7 @@ Sufflør 0.2.0 (SDK 1.5), in the index.
 **Done when:** suggestions from a local Qwen appear as one pauses and Tab
 takes them; typing costs nothing more than before (`editor-bench`).
 
-### P9 — Building; CMake
+### P9 — Building; CMake ✅
 
 `Workspace.buildFolder` into `LanguageServers` and `Linters`. The CMake
 plugin, its errors through `Diagnostics` (P7).
@@ -910,13 +911,26 @@ plugin, `rask-project/kode-qt`, released as 0.1.0 (New Qt Configuration: this Ma
 Android; Qt for Android as a platform), joined through SDK 1.10's `Builds`
 (tests: `tst_sdk::registersBuildExtensions`, `kode-qt`'s `tst_qt`).
 
-### P10 — Agents (ACP)
+### P10 — Agents (ACP) 🟡
 
 The Agents plugin (section 11), with the review of edits in `DiffView`.
 **Done when:** a prompt to claude-code-acp edits an open document after the
 change is accepted, on a local folder and on a host's.
-**Status:** ⬜ planned: `docs/AGENTS.md` (the stages A0–A17, and how Qt
-Creator's `acpclient` fetches its agent list from the ACP's registry).
+**Status:** 🟡 `rask-project/kode-agents`, in the stages of `docs/AGENTS.md`
+(A0–A17). ✅ A0–A12: the ACP's registry (fetched with consent, cached) and
+the agents configured in Settings; the Agent page (sessions as tabs, the
+stream as Markdown through `kode-markdown` — the manifest's `depends` —,
+plans, tool calls, permissions, the session's settings, `/` commands);
+Kode answering files, writes (reviewed in `DiffView`) and terminals, here
+and on a host; the document, selection and problems attached (SDK 1.11's
+`DocumentRef.problems()`); the agent's sessions listed, resumed, deleted,
+renamed; sign-in; elicitation; images and audio; MCP servers; plans by id,
+notices, compaction, subagents; Follow (SDK 1.12's `Workspace.preview()`);
+Ask Agent, `@` files and files dropped (SDK 1.13's `Files::find()`, the
+sidebar's drag). ⬜ A13 review by change and a turn's edits undone, A14 the
+page (queue, a turn's end told, search, export), A15 binary
+distributions, A16 one selection in `MarkdownView`, A17 tests and the
+release.
 
 ---
 
