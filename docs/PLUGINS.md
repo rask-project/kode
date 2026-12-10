@@ -4,8 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P9 done; P10 in part — A0–A16 done, A17 not
-started). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: **done** (P0–P10; P10's Agents 0.1.0 in the index). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -650,7 +649,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P7 — Decorations, diagnostics, the diff view; Git                    | ✅     |
 | P8 — Inline completion; Sufflør                                      | ✅     |
 | P9 — Building; CMake                                                 | ✅     |
-| P10 — Agents (ACP)                                                  | 🟡     |
+| P10 — Agents (ACP)                                                  | ✅     |
 
 ### P0 — The SDK library and the host ✅
 
@@ -911,13 +910,13 @@ plugin, `rask-project/kode-qt`, released as 0.1.0 (New Qt Configuration: this Ma
 Android; Qt for Android as a platform), joined through SDK 1.10's `Builds`
 (tests: `tst_sdk::registersBuildExtensions`, `kode-qt`'s `tst_qt`).
 
-### P10 — Agents (ACP) 🟡
+### P10 — Agents (ACP) ✅
 
 The Agents plugin (section 11), with the review of edits in `DiffView`.
 **Done when:** a prompt to claude-code-acp edits an open document after the
 change is accepted, on a local folder and on a host's.
 **Status:** 🟡 `rask-project/kode-agents`, in the stages of `docs/AGENTS.md`
-(A0–A17). ✅ A0–A13: the ACP's registry (fetched with consent, cached) and
+(A0–A17), all done: the ACP's registry (fetched with consent, cached) and
 the agents configured in Settings; the Agent page (sessions as tabs, the
 stream as Markdown through `kode-markdown` — the manifest's `depends` —,
 plans, tool calls, permissions, the session's settings, `/` commands);
@@ -932,8 +931,8 @@ sidebar's drag); review by change and Undo Turn (SDK 1.14's
 1.15's `Workspace.notify()`); queued prompts, find in the conversation
 (Rask's `TextMarks`), export (SDK 1.16's `Workspace.openNew()`); binary
 distributions downloaded here and on a host, the registry refreshed daily;
-one selection across a message's text and drawings, copied as Markdown. ⬜
-A17 tests and the release.
+one selection across a message's text and drawings, copied as Markdown;
+released (Agents 0.1.0, Markdown 0.5.0) and in the index.
 
 ---
 

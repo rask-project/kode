@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A16 done; A17 releases the plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
+Status: **done** — A0–A17: Agents 0.1.0 in the plugins index (Kode 1.5.0 beta 13, SDK 1.16). Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
 ---
 
@@ -132,7 +132,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A14 — The page: queued prompts, a turn's end told, search, export | ✅ |
 | A15 — The registry: binary distributions, refreshed | ✅ |
 | A16 — `MarkdownView`: one selection across text and drawings | ✅ |
-| A17 — Tests, the guide, the release | ⬜ |
+| A17 — Tests, the guide, the release | ✅ |
 
 ### A0 — The registry ✅
 
@@ -534,7 +534,7 @@ text with the focus outside the editor (they acted on the editor's
 selection), so the key reaches it. `tst_view` (kode-markdown): two diagrams
 drawn, selected whole and between them.
 
-### A17 — Tests, the guide, the release ⬜
+### A17 — Tests, the guide, the release ✅
 
 The stand-in ACP server (as Qt Creator's `testserver`), with everything
 A5–A16 taught it, driven end to end by `tst_agents` (a session, a streamed
@@ -543,6 +543,13 @@ can reach); the plugin's CI; the release of `kode-markdown` 0.4.0 first
 (the `MarkdownView` it needs), then the plugin's repository and its
 release to the index; the guide (`docs/GUIDE.md`, as the others'). **Done
 when:** the tests pass in CI and both plugins are in the index.
+
+Done: `tst_chat` drives the stand-in agent end to end (a session, a streamed
+turn, a write reviewed, each stage's done-when it can reach); Kode 1.5.0
+beta 13 ships SDK 1.16; Markdown 0.5.0 (`MarkdownView` with marks and one
+selection; its `tst_view` drives `MarkdownText`, Rask's modules being
+Kode's, not the SDK's) and Agents 0.1.0 (`rask-project/kode-agents`, its
+`docs/GUIDE.md`) are released and in the index.
 
 ## 5. Left out (for now)
 
