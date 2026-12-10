@@ -651,7 +651,10 @@ void PluginHost::open(const QUrl &file, qint32 line, qint32 column)
 
 void PluginHost::preview(const QUrl &file, qint32 line)
 {
-    emit previewRequested(file, line);
+    // A folder (an agent's listing, followed): nothing to show in a split.
+    if (!m_open->isFolder(file)) {
+        emit previewRequested(file, line);
+    }
 }
 
 void PluginHost::openFolder(const QUrl &folder, bool here)

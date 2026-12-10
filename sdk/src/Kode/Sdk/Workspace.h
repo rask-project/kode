@@ -61,7 +61,8 @@ public:
     // split of the active window, the focus left where it is, as an editor's
     // preview tab: the document a preview opened, unedited, is closed when the
     // next one shows another (one it did not open is left alone). For
-    // following what another program does (an agent's reads and edits).
+    // following what another program does (an agent's reads and edits). A
+    // folder is not shown.
     Q_INVOKABLE void preview(const QUrl &file, qint32 line = -1);
     // SDK 1.6: `before` and `after`, two texts of `file`, side by side in a
     // split of the active window, read-only (Kode's DiffView): removed lines

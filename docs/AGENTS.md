@@ -132,7 +132,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ✅ |
 | A13 — Review by change; a turn's edits undone | ✅ |
 | A14 — The page: queued prompts, a turn's end told, search, export | ✅ |
-| A15 — The registry: binary distributions, refreshed | ⬜ |
+| A15 — The registry: binary distributions, refreshed | ✅ |
 | A16 — `MarkdownView`: one selection across text and drawings | ⬜ |
 | A17 — Tests, the guide, the release | ⬜ |
 
@@ -484,7 +484,7 @@ as New Document (Markdown) or Save as Markdown… (`Files.writeText()`);
 them, thoughts quoted, tool calls by title with their output fenced, plans
 as task lists, what was asked and answered in italics.
 
-### A15 — The registry ⬜
+### A15 — The registry ✅
 
 Binary distributions (as Qt Creator's `dlwrapper`): the entry's archive
 for this platform (on a host, the host's: `uname`) downloaded with
@@ -496,6 +496,25 @@ removed. The registry refreshed by itself once a day while an always-allow
 is remembered (as Qt Creator), a failed refresh keeping the cache. **Done
 when:** an agent distributed only as a binary is configured and runs, here
 and on a host.
+
+Done: the registry's `binary` builds by platform (`Binary`: archive, `cmd`,
+args, env, sha256); such an agent is startable, its configuration
+`download` (no executable; Settings says Kode downloads it), its arguments
+and environment this Mac's build's. As it starts, `BinaryInstall` (one
+shell script, run here or on the host by `Process`, not `sdk::Http`: the
+same steps both sides) picks the build (`uname -sm`, `ldd` for musl), downloads
+it with curl or wget, checks its SHA-256 (sha256sum or shasum), extracts it
+(tar, zip by unzip, bsdtar or Python) into the cache by agent and version
+(this Mac's, a host's `~/.cache/kode/agents`), removes the other versions
+and gives the program's path; a version there is not downloaded again, a
+failed install leaves nothing. An agent the registry gives both as npx or uvx
+and as a binary (Claude Agent) starts with the runner, and with the binary
+when the runner is not there (it did not start; on a host, 127). An agent that does not tell its sign-in state but offers ways to sign in
+(OpenCode: it runs without, `--login` picks a provider) shows them behind its
+page's Sign In button; Continue starts it again, to read the new sign-in. The registry is read again once a day when
+its page shows (`AgentRegistry.load()`, consented), a failed refresh keeping
+the cache. Tried with the stand-in agent as an archive (tst_chat), goose
+(.tar.bz2) on a Linux host and opencode (.zip) here.
 
 ### A16 — `MarkdownView`: one selection ⬜
 
