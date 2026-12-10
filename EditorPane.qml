@@ -235,8 +235,21 @@ Item {
         else
             textEditor.editor.jumpTo(pane.pendingPosition.line, pane.pendingPosition.column);
         textEditor.center(textEditor.editor.cursorRectangle);
+        const keepFocus = pane.pendingPosition.keepFocus === true;
         pane.pendingPosition = null;
-        pane.focusEditor();
+        if (!keepFocus)
+            pane.focusEditor();
+    }
+
+    // A plugin's preview: its document at `line`, the focus left where it is.
+    function showLine(line: int) {
+        pane.pendingPosition = {
+            line: line,
+            column: 0,
+            restore: false,
+            keepFocus: true
+        };
+        pane.showPendingPosition();
     }
 
     onDocumentChanged: {

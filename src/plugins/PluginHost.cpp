@@ -642,6 +642,11 @@ void PluginHost::open(const QUrl &file, qint32 line, qint32 column)
     emit openRequested(file, line, column);
 }
 
+void PluginHost::preview(const QUrl &file, qint32 line)
+{
+    emit previewRequested(file, line);
+}
+
 void PluginHost::openFolder(const QUrl &folder, bool here)
 {
     emit folderOpenRequested(folder, here);

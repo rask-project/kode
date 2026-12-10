@@ -139,6 +139,11 @@ void Workspace::open(const QUrl &file, qint32 line, qint32 column)
     d->host->open(file, line, column);
 }
 
+void Workspace::preview(const QUrl &file, qint32 line)
+{
+    d->host->preview(file, line);
+}
+
 void Workspace::openFolder(const QUrl &folder, bool here)
 {
     d->host->openFolder(folder, here);

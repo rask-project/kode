@@ -462,6 +462,13 @@ Item {
             });
         }
 
+        function onPreviewRequested(file: url, line: int) {
+            if (app.lastActiveWindow)
+                app.lastActiveWindow.previewFile(file, line);
+            else
+                app.openFiles([file], null);
+        }
+
         function onPageRequested(place: string) {
             if (app.lastActiveWindow)
                 app.lastActiveWindow.showPage(place);

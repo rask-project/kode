@@ -89,6 +89,7 @@ public:
     [[nodiscard]] bool labelColumn(quint64 id) const override;
     void setLabelColumn(quint64 id, bool shown) override;
     void open(const QUrl &file, qint32 line, qint32 column) override;
+    void preview(const QUrl &file, qint32 line) override;
     void openFolder(const QUrl &folder, bool here) override;
     void closeFolder(const QUrl &folder) override;
     void followMove(const QUrl &from, const QUrl &to) override;
@@ -130,6 +131,8 @@ public:
 signals:
     // A plugin asks for `file` (line and column 0-based, -1: the file only).
     void openRequested(const QUrl &file, qint32 line, qint32 column);
+    // Workspace.preview(): `file` at `line` in the active split, the focus left alone.
+    void previewRequested(const QUrl &file, qint32 line);
     void folderOpenRequested(const QUrl &folder, bool here);
     void folderCloseRequested(const QUrl &folder);
     // After followMove() moved the documents: the windows on `from` take `to`.

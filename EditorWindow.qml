@@ -107,6 +107,34 @@ ApplicationWindow {
             root.app.release(root, [replaced]);
     }
 
+    // The document the last preview opened (Workspace.preview()): closed when the next shows another, unless edited or in another split.
+    property Document previewed: null
+
+    function previewFile(file: url, line: int) {
+        const target = root.activeView;
+        if (!target)
+            return;
+        const known = OpenDocuments.find(file);
+        const document = known ?? OpenDocuments.open(file);
+        if (!document)
+            return;
+        const previous = root.previewed;
+        const replaced = target.untouched && target.document !== document ? target.document : null;
+        if (target.document !== document) {
+            target.document = document;
+            OpenDocuments.touch(document);
+        }
+        if (!known)
+            root.previewed = document;
+        else if (document !== previous)
+            root.previewed = null;
+        const left = [replaced, previous !== document ? previous : null].filter(old => old && !old.modified && !windowSplits.views.some(view => (view as EditorPane).document === old));
+        if (left.length > 0)
+            root.app.release(root, left);
+        if (line >= 0)
+            target.showLine(line);
+    }
+
     // A sheet, made now: they are made when opened and gone when closed (a window keeps none it does not show).
     function sheet(loader: Loader): var {
         loader.active = true;

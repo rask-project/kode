@@ -104,6 +104,8 @@ public:
     virtual void setLabelColumn(quint64 id, bool shown) = 0;
     // In the active window (a new one without); line and column 0-based, -1: the file only.
     virtual void open(const QUrl &file, qint32 line, qint32 column) = 0;
+    // Workspace's preview() (SDK 1.12); a host without previews opens it.
+    virtual void preview(const QUrl &file, qint32 line) { open(file, line, -1); }
     // `before` and `after` of `file` side by side in the active window (`titles`: each side's).
     virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
     virtual void openText(const QUrl &file, const QString &text, const QString &title) = 0;

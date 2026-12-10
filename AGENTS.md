@@ -611,7 +611,10 @@ Guidance for AI agents working in this repository.
   `Platform`, `BuildProject`: one plugin adding to another's builds, the
   Qt plugin to the CMake plugin's) — SDK 1.10; `DocumentRef.problems()` (the
   document's diagnostics, `Host::problems()`, `documentProblemsChanged`) —
-  SDK 1.11. Plugins see only these: nothing of the
+  SDK 1.11; `Workspace.preview()` (a file at a line in the active split, the
+  focus left alone, the document a preview opened closed by the next unless
+  edited: `PluginHost::previewRequested`, `EditorWindow.previewFile()`,
+  `EditorPane.showLine()`; the Agents plugin's Follow) — SDK 1.12. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

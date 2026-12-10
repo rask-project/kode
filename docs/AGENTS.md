@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A10 done; A11–A16 bring the
+Status: **in progress** — A0–A11 done; A12–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -128,7 +128,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A8 — Images and audio in a prompt | ✅ |
 | A9 — MCP servers given to the agent | ✅ |
 | A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ✅ |
-| A11 — Following the agent: its tool calls' places | ⬜ |
+| A11 — Following the agent: its tool calls' places | ✅ |
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ⬜ |
 | A13 — Review by change; a turn's edits undone | ⬜ |
 | A14 — The page: queued prompts, a turn's end told, search, export | ⬜ |
@@ -365,7 +365,7 @@ requests in the main one. Sending `$/cancel_request` waits for the SDK to tell
 a request's id (`JsonRpc::request()` returns none): a given-up request's
 answer is dropped meanwhile, as before.
 
-### A11 — Following the agent ⬜
+### A11 — Following the agent ✅
 
 A tool call's `locations` (absolute path, 1-based line): its first place
 under its title as now, every place a link (opened in the active split at
@@ -374,6 +374,14 @@ each new place of a running tool call opens there — a document reused, not
 one per call — so the editor shows what the agent reads and edits. **Done
 when:** with Follow on, claude-agent-acp's reads and edits are shown in the
 editor as they happen.
+
+Done as SDK 1.12's `Workspace.preview(url, line)`: the file at the line in
+the active split, the focus left in the conversation, as a preview tab (the
+document a preview opened closed when the next shows another, unless edited
+or in another split; one already open left alone). Follow is the eye in the
+tabs' bar, kept in the plugin's settings; a subagent's places followed too.
+Places come only with the agent's file tools (Claude's Read, Edit, Write,
+Grep, Glob): its shell commands carry none.
 
 ### A12 — From the editor ⬜
 
