@@ -242,7 +242,8 @@ Guidance for AI agents working in this repository.
   server of the document in view and what it is busy with (a spinner, a
   help tag; a remote folder's host instead while it is not online), its
   width bounded; before it the active plugins' `statusItems` and their
-  `Notification` (`PluginHost.notification`); the bottom panel's pages
+  `Notification` (`PluginHost.notification`), and the plugins' updates
+  (`Plugins.updates`: a click opens Settings > Plugins, `Main.showPluginSettings()`); the bottom panel's pages
   from the left up to them (a right click: Move to Right Panel) (`SegmentedControl` with icons, icons alone
   when narrow); a page's button shows it, or hides the bottom panel when it is
   the one shown.
@@ -668,7 +669,10 @@ Guidance for AI agents working in this repository.
   `placeComponent()` (only a manifest's places), `settingsPageOf()`;
   `suggesterFor()`, a manifest's suggester (`"*"`: any syntax), made once,
   an adapter per document; `settings`, the manifests' settings, for
-  a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron),
+  a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron;
+  `detailsOf()` heads that page: loaded or not, what loads it, what it adds, its repository and folder;
+  `updates`, the index's newer versions — read by `Main.qml` at launch and daily while Sparkle's automatic
+  checks are on, shown in the status bars until Settings > Plugins shows: `dismissUpdates()`),
   `PluginProcess` (a plugin's `Process`: a `QProcess` here, the program
   found in `LanguageServers::searchPath()` — started before the login
   shell's PATH is read, a `WaitingRun` keeps its input until then; a `RemoteProcess` on an ssh://

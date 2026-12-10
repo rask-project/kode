@@ -113,6 +113,8 @@ class Plugins : public QAbstractListModel
     // The index being read (readIndex()), and why the last read failed (empty: it did not).
     Q_PROPERTY(bool readingIndex READ readingIndex NOTIFY indexChanged)
     Q_PROPERTY(QString indexError READ indexError NOTIFY indexChanged)
+    // The installed plugins the index has a newer version of, each "Name version", but those dismissUpdates() saw.
+    Q_PROPERTY(QStringList updates READ updates NOTIFY updatesChanged)
 public:
     enum Role : quint16 {
         IdRole = Qt::UserRole + 1,
@@ -174,6 +176,9 @@ public:
     [[nodiscard]] QVariantList statusItems() const { return m_statusItems; }
     [[nodiscard]] bool readingIndex() const noexcept { return m_indexReply != nullptr || m_signatureReply != nullptr; }
     [[nodiscard]] QString indexError() const { return m_indexError; }
+    [[nodiscard]] QStringList updates() const;
+    // The updates there are now told: updates leaves them out until newer ones come.
+    Q_INVOKABLE void dismissUpdates();
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
     [[nodiscard]] QHash<qint32, QByteArray> roleNames() const override;
@@ -208,6 +213,9 @@ public:
     Q_INVOKABLE [[nodiscard]] QQmlComponent *placeComponent(const QString &key);
     // The key of a plugin's component for its page in Settings; empty: none.
     Q_INVOKABLE [[nodiscard]] QString settingsPageOf(const QString &id) const;
+    // What a plugin is, for its page in Settings: {repository, license, folder, folderUrl, usable, loaded, loads — what
+    // loads its code —, contributes — each {title, detail} —}.
+    Q_INVOKABLE [[nodiscard]] QVariantMap detailsOf(const QString &id) const;
     // The toolbar a plugin gives documents of `syntax` (the plugin activated); null: none.
     Q_INVOKABLE [[nodiscard]] QQmlComponent *toolbarFor(const QString &syntax);
     // How a plugin shows `document`'s lines, it being of `syntax` (a binding asks
@@ -244,6 +252,7 @@ signals:
     void contributionsChanged();
     void installingChanged();
     void indexChanged();
+    void updatesChanged();
     // Each only when it changed: making a page activates its plugin, which must not change the pages.
     void panelPagesChanged();
     void sidebarPagesChanged();
@@ -295,6 +304,8 @@ private:
     // The folders removed while their plugins were loaded (remove()), now.
     void removePending();
     [[nodiscard]] const plugins::Listed *listed(const QString &id) const;
+    // The index's newer version of `entry`; empty: none.
+    [[nodiscard]] QString updateOf(const Entry &entry) const;
     // The usable plugins' places of `list`; `active`: only those of active plugins.
     [[nodiscard]] QVariantList places(QList<plugins::Place> plugins::Manifest::*list, bool active) const;
     void updatePlaces();
@@ -357,6 +368,8 @@ private:
     // Each adapter's, so their tickets differ.
     qint64 m_suggesterSerial{0};
     QStringList m_reserved;
+    // The updates dismissed, each "id version".
+    QStringList m_seenUpdates;
     quint64 m_flags{0};
 };
 

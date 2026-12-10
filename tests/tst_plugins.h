@@ -36,6 +36,7 @@ private slots:
     void loadsNothingInSafeMode();
     void givesWayToKodesShortcuts();
     void keepsSettings();
+    void describesAPlugin();
     void placesPagesAndItems();
     void showsPagesForTheirFolders();
     void keepsBadgesByFolder();

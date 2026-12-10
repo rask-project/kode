@@ -1,5 +1,21 @@
 cmake_minimum_required(VERSION 3.21.1)
 
+# Qt's tools that run while configuring (qmlimportscanner, qtpaths…) print
+# "Detected locale "C" … which is not UTF-8" when CMake starts without a
+# locale, as IDEs and `env -i` do. They read LC_ALL, LC_CTYPE, then LANG:
+# give them a UTF-8 one. Builds started the same way still warn
+# (Ninja runs the tools with the IDE's environment).
+foreach(locale_variable LC_ALL LC_CTYPE LANG)
+    if(NOT "$ENV{${locale_variable}}" STREQUAL "")
+        set(kode_locale "$ENV{${locale_variable}}")
+        break()
+    endif()
+endforeach()
+if(NOT kode_locale MATCHES "[Uu][Tt][Ff]-?8")
+    set(ENV{LC_ALL} "en_US.UTF-8")
+endif()
+unset(kode_locale)
+
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "macOS target architecture")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum supported macOS version")
 

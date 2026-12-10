@@ -270,6 +270,15 @@ Item {
         settings.requestActivate();
     }
 
+    function showPluginSettings() {
+        settingsLoader.active = true;
+        const settings = app.settingsWindow;
+        settings.showPlugins();
+        settings.show();
+        settings.raise();
+        settings.requestActivate();
+    }
+
     function showAbout() {
         aboutDialog.open();
     }
@@ -494,6 +503,15 @@ Item {
         }
 
         target: Notifications
+    }
+
+    // The plugins' updates, checked as Kode's are (Sparkle's automatic checks): once a day; the status bars tell them.
+    Timer {
+        interval: 24 * 60 * 60 * 1000
+        repeat: true
+        triggeredOnStart: true
+        running: Updater.automaticChecks && Plugins.count > 0 && !Plugins.safeMode
+        onTriggered: Plugins.readIndex()
     }
 
     // The language servers follow Settings.

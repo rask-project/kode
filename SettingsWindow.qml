@@ -33,8 +33,16 @@ Window {
     flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowCloseButtonHint | Qt.WindowMinimizeButtonHint | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
     color: "transparent"
 
+    // Settings > Plugins' index in the sections.
+    readonly property int pluginsSection: 7
+
     signal aboutRequested
     signal aboutQtRequested
+
+    // Settings > Plugins (the status bar's updates).
+    function showPlugins() {
+        settings.currentIndex = root.pluginsSection;
+    }
 
     // Its own: while it is the key window AppKit uses it, so ⌘W and ⌘M act
     // on Settings instead of an editor window's document.
@@ -1493,13 +1501,15 @@ Window {
             }
         }
         // Plugins: those found (installed, or being made: kode --plugin),
-        // each on or off, or why it was refused; one with settings opens a
-        // page of its own (its manifest's settings), as System Settings'.
+        // each on or off, or why it was refused; each opens a page of its own
+        // (what it adds, what loads it, its manifest's settings), as System Settings'.
         ColumnLayout {
             id: pluginsPage
 
             // The plugin whose page shows (the layout's sub-page); empty: the list.
             readonly property string shown: settings.subpage
+            readonly property var details: pluginsPage.shown !== "" ? Plugins.detailsOf(pluginsPage.shown) : ({})
+            readonly property bool usable: pluginsPage.details.usable ?? false
             // What the last install, update or removal did.
             property string outcome
 
@@ -1510,8 +1520,10 @@ Window {
             spacing: 6
             // The index, each time the page shows: what can be installed or updated.
             onVisibleChanged: {
-                if (visible)
-                    Plugins.readIndex();
+                if (!visible)
+                    return;
+                Plugins.readIndex();
+                Plugins.dismissUpdates();
             }
 
             FormGroup {
@@ -1542,11 +1554,11 @@ Window {
                         required property var settings
                         required property string update
                         required property bool removed
-                        readonly property bool configurable: pluginRow.on && pluginRow.error === "" && pluginRow.unmet === "" && (pluginRow.settings.length > 0 || Plugins.settingsPageOf(pluginRow.pluginId) !== "") && !pluginRow.removed
+                        readonly property bool openable: pluginRow.error === "" && !pluginRow.removed
 
                         label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
                         detail: Plugins.installingId === pluginRow.pluginId ? qsTr("Updating to %1…").arg(pluginRow.update) : pluginRow.removed ? qsTr("Removed: it goes the next time Kode opens") : pluginRow.error !== "" ? pluginRow.error : pluginRow.on && pluginRow.unmet !== "" ? pluginRow.unmet : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
-                        selectable: pluginRow.configurable
+                        selectable: pluginRow.openable
                         onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         leading: IconImage {
                             name: pluginRow.symbol !== "" ? pluginRow.symbol : "puzzlepiece.extension"
@@ -1579,9 +1591,9 @@ Window {
                             }
                         }
                         BarButton {
-                            visible: pluginRow.configurable
+                            visible: pluginRow.openable
                             icon.name: "chevron.right"
-                            toolTip: qsTr("%1's settings").arg(pluginRow.name)
+                            toolTip: qsTr("About %1").arg(pluginRow.name)
                             onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         }
                     }
@@ -1697,9 +1709,51 @@ Window {
                 }
             }
 
-            // A plugin's page (back to the list: the title bar's back button): its manifest's settings, then its own component.
+            // A plugin's page (back to the list: the title bar's back button): what it is and adds (the plan's
+            // Trust section: nothing loads unseen), its manifest's settings, then its own component.
             FormGroup {
-                visible: pluginsPage.shown !== "" && Plugins.settingsOf(pluginsPage.shown).length > 0
+                visible: pluginsPage.shown !== ""
+
+                FormRow {
+                    label: !pluginsPage.usable ? qsTr("Off") : pluginsPage.details.loaded ? qsTr("Loaded") : qsTr("Not loaded yet")
+                    detail: (pluginsPage.details.loads ?? []).length > 0 ? qsTr("Its code loads when %1.").arg((pluginsPage.details.loads ?? []).join(qsTr(", or "))) : qsTr("Nothing loads its code: Kode reads what it adds from its manifest.")
+                    showSeparator: false
+                }
+                Repeater {
+                    model: pluginsPage.details.contributes ?? []
+
+                    delegate: FormRow {
+                        required property var modelData
+
+                        label: modelData.title
+                        detail: modelData.detail
+                    }
+                }
+                FormRow {
+                    visible: (pluginsPage.details.repository ?? "") !== ""
+                    label: qsTr("Repository")
+                    detail: pluginsPage.details.license ? qsTr("%1 · %2").arg(pluginsPage.details.repository).arg(pluginsPage.details.license) : pluginsPage.details.repository ?? ""
+
+                    BarButton {
+                        icon.name: "arrow.up.forward.square"
+                        toolTip: qsTr("Open in the browser")
+                        onClicked: Qt.openUrlExternally(pluginsPage.details.repository)
+                    }
+                }
+                FormRow {
+                    label: qsTr("Folder")
+                    detail: pluginsPage.details.folder ?? ""
+
+                    BarButton {
+                        icon.name: "folder"
+                        toolTip: qsTr("Show in Finder")
+                        onClicked: Qt.openUrlExternally(pluginsPage.details.folderUrl)
+                    }
+                }
+            }
+
+            FormGroup {
+                visible: pluginsPage.shown !== "" && pluginsPage.usable && Plugins.settingsOf(pluginsPage.shown).length > 0
 
                 Repeater {
                     model: pluginsPage.shown !== "" ? Plugins.settingsOf(pluginsPage.shown) : []
@@ -1754,8 +1808,8 @@ Window {
                 Layout.fillWidth: true
                 // A page whose root fills the height gets what the window has left.
                 Layout.fillHeight: (pluginPage.item as Item)?.Layout.fillHeight ?? false
-                active: pluginsPage.shown !== ""
-                sourceComponent: pluginsPage.shown !== "" ? Plugins.placeComponent(Plugins.settingsPageOf(pluginsPage.shown)) : null
+                active: pluginsPage.shown !== "" && pluginsPage.usable
+                sourceComponent: pluginsPage.shown !== "" && pluginsPage.usable ? Plugins.placeComponent(Plugins.settingsPageOf(pluginsPage.shown)) : null
             }
         }
 

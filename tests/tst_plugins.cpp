@@ -535,6 +535,12 @@ void TestPlugins::installsAndUpdatesFromTheIndex()
     QTRY_VERIFY(!plugins.readingIndex());
     QVERIFY2(plugins.indexError().isEmpty(), qPrintable(plugins.indexError()));
     QCOMPARE(roleOf(plugins, u"demo"_s, kode::Plugins::UpdateRole).toString(), u"2.0.0"_s);
+    QCOMPARE(plugins.updates().size(), 1);
+    QVERIFY(plugins.updates().constFirst().endsWith(u" 2.0.0"_s));
+    // Told once: dismissed until a newer one comes.
+    plugins.dismissUpdates();
+    QVERIFY(plugins.updates().isEmpty());
+    QCOMPARE(roleOf(plugins, u"demo"_s, kode::Plugins::UpdateRole).toString(), u"2.0.0"_s);
     QCOMPARE(plugins.available().size(), 1);
     QCOMPARE(plugins.available().constFirst().toMap().value(u"pluginId"_s).toString(), u"zeta"_s);
 
@@ -890,6 +896,26 @@ void TestPlugins::keepsSettings()
     plugins.run(u"hello.greet"_s);
     QCOMPARE(kode.service()->property("lastGreeting").toString(), u"Hi, Kode"_s);
     QCOMPARE(plugins.setting(u"nobody"_s, u"greeting"_s), QVariant{});
+}
+
+void TestPlugins::describesAPlugin()
+{
+    Kode kode;
+    kode::Plugins &plugins{kode.plugins()};
+    const QVariantMap details{plugins.detailsOf(u"hello"_s)};
+    QCOMPARE(details.value(u"license"_s).toString(), u"MIT"_s);
+    QVERIFY(details.value(u"usable"_s).toBool());
+    QVERIFY(!details.value(u"loaded"_s).toBool());
+    const QStringList loads{details.value(u"loads"_s).toStringList()};
+    QCOMPARE(loads.size(), 3);
+    QVERIFY(loads.constFirst().contains(u"Markdown"_s));
+    QStringList titles;
+    for (const QVariant &row : details.value(u"contributes"_s).toList()) {
+        titles.append(row.toMap().value(u"title"_s).toString());
+    }
+    QCOMPARE(titles, (QStringList{u"Commands"_s, u"Sidebar pages"_s, u"Panel pages"_s, u"Status bar"_s}));
+    QVERIFY(!plugins.isActive(u"hello"_s));
+    QVERIFY(plugins.detailsOf(u"missing"_s).isEmpty());
 }
 
 void TestPlugins::placesPagesAndItems()

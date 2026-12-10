@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl
 
 import Rask.Controls
 import Rask.Platform
@@ -39,6 +40,8 @@ Item {
     signal pageActivated(int index)
     // A right click on a page's button: its menu.
     signal pageMenuRequested(int index)
+    // The plugins' updates clicked.
+    signal pluginUpdatesRequested
 
     // Where the pages' icons alone end: nothing on their right comes closer.
     readonly property real pagesEnd: pagesShown ? pageButtons.x + pageButtons.iconsWidth + 14 : 12
@@ -133,6 +136,43 @@ Item {
                     value: bar.folder
                     when: itemLoader.item !== null
                 }
+            }
+        }
+
+        // The plugins' updates the index has (Main.qml's daily check): Settings > Plugins, where they go.
+        AbstractButton {
+            id: updatesButton
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Plugins.updates.length > 0
+            focusPolicy: Qt.NoFocus
+            implicitWidth: updatesRow.implicitWidth
+            implicitHeight: updatesRow.implicitHeight
+            onClicked: bar.pluginUpdatesRequested()
+
+            Row {
+                id: updatesRow
+
+                spacing: 4
+
+                IconImage {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "arrow.down.circle"
+                    sourceSize.width: 12
+                    sourceSize.height: 12
+                    color: updatesButton.hovered ? SystemColors.label : SystemColors.secondaryLabel
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("%n plugin update(s)", "", Plugins.updates.length)
+                    color: updatesButton.hovered ? SystemColors.label : SystemColors.secondaryLabel
+                    font.pixelSize: 11
+                }
+            }
+
+            HelpTag {
+                text: qsTr("%1: in Settings > Plugins.").arg(Plugins.updates.join(", "))
+                delay: 500
             }
         }
 

@@ -1978,6 +1978,7 @@ ApplicationWindow {
                         root.bottomPanelVisible = true;
                     }
                     onPageMenuRequested: index => root.showPageMenu(root.bottomPages[index].key)
+                    onPluginUpdatesRequested: root.app.showPluginSettings()
                 }
             }
         }

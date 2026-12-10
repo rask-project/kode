@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QKeySequence>
+#include <QLocale>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QSettings>
@@ -84,6 +85,112 @@ QString moduleOf(const QUrl &source)
         return {};
     }
     return u"KodePlugins."_s + parts.at(at + 1);
+}
+
+QString inWords(const QStringList &items)
+{
+    return QLocale{}.createSeparatedList(items);
+}
+
+QString documentsOf(const QStringList &syntaxes)
+{
+    return syntaxes.contains(u"*"_s) ? Plugins::tr("any document") : Plugins::tr("%1 documents").arg(inWords(syntaxes));
+}
+
+QString documentsOf(const QList<plugins::ComponentFor> &components)
+{
+    QStringList syntaxes;
+    for (const plugins::ComponentFor &component : components) {
+        syntaxes.append(component.syntaxes);
+    }
+    syntaxes.removeDuplicates();
+    return syntaxes.isEmpty() ? QString{} : documentsOf(syntaxes);
+}
+
+QString titlesOf(const QList<plugins::Place> &places)
+{
+    QStringList titles;
+    std::ranges::transform(places, std::back_inserter(titles), &plugins::Place::title);
+    return inWords(titles);
+}
+
+// Extensions as ".png", types as macOS names them.
+QString filesOf(const QList<plugins::Viewer> &viewers)
+{
+    QStringList kinds;
+    for (const plugins::Viewer &viewer : viewers) {
+        std::ranges::transform(viewer.extensions, std::back_inserter(kinds), [](const QString &extension) {
+            return u'.' + extension;
+        });
+        kinds.append(viewer.types);
+    }
+    kinds.removeDuplicates();
+    return inWords(kinds);
+}
+
+// Each "syntax: program".
+QString toolsOf(const QList<plugins::Tool> &tools)
+{
+    QStringList entries;
+    std::ranges::transform(tools, std::back_inserter(entries), [](const plugins::Tool &tool) {
+        return tool.syntax + u": "_s + tool.command.section(u' ', 0, 0, QString::SectionSkipEmpty);
+    });
+    return inWords(entries);
+}
+
+// What a manifest adds to Kode, each {title, detail}.
+QVariantList contributionsOf(const plugins::Manifest &manifest)
+{
+    QVariantList rows;
+    const auto add{[&rows](const QString &title, const QString &detail) {
+        if (!detail.isEmpty()) {
+            rows.append(QVariantMap{{u"title"_s, title}, {u"detail"_s, detail}});
+        }
+    }};
+    QStringList commands;
+    std::ranges::transform(manifest.commands, std::back_inserter(commands), &plugins::Command::title);
+    add(Plugins::tr("Commands"), inWords(commands));
+    add(Plugins::tr("Sidebar pages"), titlesOf(manifest.sidebarPages));
+    add(Plugins::tr("Panel pages"), titlesOf(manifest.panelPages));
+    const auto items{static_cast<qint32>(manifest.statusItems.size())};
+    add(Plugins::tr("Status bar"), items > 0 ? Plugins::tr("%n item(s)", "", items) : QString{});
+    add(Plugins::tr("Formatting bar"), documentsOf(manifest.toolbars));
+    add(Plugins::tr("Formatted text"), documentsOf(manifest.presenters));
+    add(Plugins::tr("Suggestions"), documentsOf(manifest.suggesters));
+    add(Plugins::tr("Shows files"), filesOf(manifest.viewers));
+    add(Plugins::tr("Previews files"), filesOf(manifest.previews));
+    add(Plugins::tr("Language servers"), toolsOf(manifest.languageServers));
+    add(Plugins::tr("Formatters"), toolsOf(manifest.formatters));
+    add(Plugins::tr("Linters"), toolsOf(manifest.linters));
+    return rows;
+}
+
+// What loads a manifest's code (Plugins::activate()'s callers).
+QStringList activationOf(const plugins::Manifest &manifest)
+{
+    QStringList events;
+    if (!manifest.syntaxes.isEmpty()) {
+        events.append(Plugins::tr("opening %1").arg(documentsOf(manifest.syntaxes)));
+    }
+    if (!manifest.folderContains.isEmpty()) {
+        events.append(Plugins::tr("opening a folder holding %1").arg(inWords(manifest.folderContains)));
+    }
+    if (!manifest.commands.isEmpty() || !manifest.activationCommands.isEmpty()) {
+        events.append(Plugins::tr("running one of its commands"));
+    }
+    if (!manifest.sidebarPages.isEmpty() || !manifest.panelPages.isEmpty()) {
+        events.append(Plugins::tr("showing one of its pages"));
+    }
+    if (!manifest.viewers.isEmpty() || !manifest.previews.isEmpty()) {
+        events.append(Plugins::tr("opening a file it shows"));
+    }
+    const bool documents{
+        !manifest.toolbars.isEmpty() || !manifest.presenters.isEmpty() || !manifest.suggesters.isEmpty()
+    };
+    if (documents && manifest.syntaxes.isEmpty()) {
+        events.append(Plugins::tr("opening a document it works on"));
+    }
+    return events;
 }
 
 } // namespace
@@ -174,6 +281,10 @@ Plugins::Plugins(PluginHost &host, QQmlEngine *engine) : m_host{&host}, m_engine
     connect(this, &Plugins::countChanged, this, &Plugins::updatePlaces);
     connect(this, &Plugins::dataChanged, this, &Plugins::updatePlaces);
     connect(this, &Plugins::modelReset, this, &Plugins::updatePlaces);
+    connect(this, &Plugins::indexChanged, this, &Plugins::updatesChanged);
+    connect(this, &Plugins::dataChanged, this, &Plugins::updatesChanged);
+    connect(this, &Plugins::modelReset, this, &Plugins::updatesChanged);
+    connect(this, &Plugins::rowsRemoved, this, &Plugins::updatesChanged);
 }
 
 Plugins::~Plugins() = default;
@@ -771,6 +882,57 @@ QString Plugins::settingsPageOf(const QString &id) const
     return id + u'/' + entry->manifest.settingsPage;
 }
 
+QVariantMap Plugins::detailsOf(const QString &id) const
+{
+    const Entry *const entry{find(id)};
+    if (entry == nullptr) {
+        return {};
+    }
+    const plugins::Manifest &manifest{entry->manifest};
+    return {
+        {u"repository"_s, manifest.repository},
+        {u"license"_s, manifest.license},
+        {u"folder"_s, entry->folder},
+        {u"folderUrl"_s, QUrl::fromLocalFile(entry->folder)},
+        {u"usable"_s, entry->usable() && !entry->has(Entry::Removed)},
+        {u"loaded"_s, entry->has(Entry::Active)},
+        {u"loads"_s, activationOf(manifest)},
+        {u"contributes"_s, contributionsOf(manifest)},
+    };
+}
+
+QString Plugins::updateOf(const Entry &entry) const
+{
+    const plugins::Listed *const plugin{listed(entry.manifest.id)};
+    const bool newer{
+        plugin != nullptr && entry.error.isEmpty() && !entry.has(Entry::Development) && !entry.has(Entry::Removed) &&
+        plugins::newer(plugin->release.version, entry.manifest.version)
+    };
+    return newer ? plugin->release.version : QString{};
+}
+
+QStringList Plugins::updates() const
+{
+    QStringList names;
+    for (const Entry &entry : m_plugins) {
+        const QString version{updateOf(entry)};
+        if (!version.isEmpty() && !m_seenUpdates.contains(entry.manifest.id + u' ' + version)) {
+            names.append(tr("%1 %2").arg(entry.manifest.name, version));
+        }
+    }
+    return names;
+}
+
+void Plugins::dismissUpdates()
+{
+    for (const Entry &entry : m_plugins) {
+        if (const QString version{updateOf(entry)}; !version.isEmpty()) {
+            m_seenUpdates.append(entry.manifest.id + u' ' + version);
+        }
+    }
+    emit updatesChanged();
+}
+
 QQmlComponent *Plugins::toolbarFor(const QString &syntax)
 {
     const auto [entry, name]{componentFor(&plugins::Manifest::toolbars, syntax)};
@@ -917,14 +1079,8 @@ QVariant Plugins::data(const QModelIndex &index, qint32 role) const
     }
     case SettingsRole:
         return settingsOf(manifest.id);
-    case UpdateRole: {
-        const plugins::Listed *const plugin{listed(manifest.id)};
-        const bool newer{
-            plugin != nullptr && entry.error.isEmpty() && !entry.has(Entry::Development) &&
-            !entry.has(Entry::Removed) && plugins::newer(plugin->release.version, manifest.version)
-        };
-        return newer ? plugin->release.version : QString{};
-    }
+    case UpdateRole:
+        return updateOf(entry);
     case RemovedRole:
         return entry.has(Entry::Removed);
     case UnmetRole:
