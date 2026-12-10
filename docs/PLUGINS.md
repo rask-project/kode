@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **in progress** (P0–P9 done; P10 in part — A0–A15 done, A16–A17 not
+Status: **in progress** (P0–P9 done; P10 in part — A0–A16 done, A17 not
 started). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
@@ -931,9 +931,9 @@ sidebar's drag); review by change and Undo Turn (SDK 1.14's
 `Workspace.review()`); a turn's end told while the user is elsewhere (SDK
 1.15's `Workspace.notify()`); queued prompts, find in the conversation
 (Rask's `TextMarks`), export (SDK 1.16's `Workspace.openNew()`); binary
-distributions downloaded here and on a host, the registry refreshed daily. ⬜
-A16 one selection in `MarkdownView`, A17 tests and the
-release.
+distributions downloaded here and on a host, the registry refreshed daily;
+one selection across a message's text and drawings, copied as Markdown. ⬜
+A17 tests and the release.
 
 ---
 

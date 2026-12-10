@@ -77,7 +77,8 @@ Guidance for AI agents working in this repository.
   it, or hides the sidebar or its panel when it is the one shown), its splits reach the top
   (the bars of the splits there fill the title bar, the top-left one after
   the window buttons), Ctrl+Tab for the active split's switcher, its splits (`Splits` + `PaneLayout`), the menus
-  (actions go to the active split), the editor's right-click menu (the
+  (actions go to the active split; Cut, Copy, Paste and Select All to text
+  with the focus elsewhere, `textElsewhere`), the editor's right-click menu (the
   same `Action`s, so their shortcuts show; `Popup.Native`; then the plugins'
   `editor/context` commands), the file dialogs and the "Save
   changes?" sheet (`review()` asks about each modified document in turn);

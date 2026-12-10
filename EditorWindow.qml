@@ -79,6 +79,10 @@ ApplicationWindow {
     // Null on the start page.
     // A previewed document's text too (Undo, Save…), while its preview shows.
     readonly property EditorView editor: activeDocument && activeDocument.viewer === "" ? activeView.editor : null
+    // Text with the focus outside the editor (a field, a plugin's page): the clipboard's actions
+    // left to it, their keys reaching it.
+    readonly property bool textElsewhere: activeFocusItem !== null && activeFocusItem !== editor && "selectedText" in activeFocusItem
+    readonly property EditorView clipboardEditor: textElsewhere ? null : editor
     // The active split's plugin viewer (an image's, an SVG's preview): View's zoom goes to it.
     readonly property PluginViewer viewer: activeView ? activeView.viewer : null
     // A viewed file's (not a preview's, whose text Kode undoes): Undo and Redo go to it.
@@ -958,9 +962,9 @@ ApplicationWindow {
 
                     text: qsTr("Cut")
                     // The sidebar's file while its tree has the focus, as in the Finder.
-                    enabled: sidebar.treeFocused ? sidebar.canCut : (root.editor?.hasSelection ?? false)
+                    enabled: sidebar.treeFocused ? sidebar.canCut : (root.clipboardEditor?.hasSelection ?? false)
                     shortcut: StandardKey.Cut
-                    onTriggered: sidebar.treeFocused ? sidebar.cutSelected(true) : root.editor.cut()
+                    onTriggered: sidebar.treeFocused ? sidebar.cutSelected(true) : root.clipboardEditor.cut()
                 }
             }
             MenuItem {
@@ -968,9 +972,9 @@ ApplicationWindow {
                     id: copyAction
 
                     text: qsTr("Copy")
-                    enabled: sidebar.treeFocused || (root.editor?.hasSelection ?? false)
+                    enabled: sidebar.treeFocused || (root.clipboardEditor?.hasSelection ?? false)
                     shortcut: StandardKey.Copy
-                    onTriggered: sidebar.treeFocused ? sidebar.cutSelected(false) : root.editor.copy()
+                    onTriggered: sidebar.treeFocused ? sidebar.cutSelected(false) : root.clipboardEditor.copy()
                 }
             }
             MenuItem {
@@ -978,9 +982,9 @@ ApplicationWindow {
                     id: pasteAction
 
                     text: qsTr("Paste")
-                    enabled: sidebar.treeFocused ? sidebar.canPaste : (root.editor?.canPaste ?? false)
+                    enabled: sidebar.treeFocused ? sidebar.canPaste : (root.clipboardEditor?.canPaste ?? false)
                     shortcut: StandardKey.Paste
-                    onTriggered: sidebar.treeFocused ? sidebar.pasteHere() : root.editor.paste()
+                    onTriggered: sidebar.treeFocused ? sidebar.pasteHere() : root.clipboardEditor.paste()
                 }
             }
             MenuItem {
@@ -988,9 +992,9 @@ ApplicationWindow {
                     id: selectAllAction
 
                     text: qsTr("Select All")
-                    enabled: root.editor !== null
+                    enabled: root.clipboardEditor !== null
                     shortcut: StandardKey.SelectAll
-                    onTriggered: root.editor.selectAll()
+                    onTriggered: root.clipboardEditor.selectAll()
                 }
             }
             MenuItem {

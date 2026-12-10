@@ -8,9 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A13 done; A14–A16 bring the
-rest of the protocol and what editors add around it, A17 releases the
-plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
+Status: **in progress** — A0–A16 done; A17 releases the plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
 ---
 
@@ -133,7 +131,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A13 — Review by change; a turn's edits undone | ✅ |
 | A14 — The page: queued prompts, a turn's end told, search, export | ✅ |
 | A15 — The registry: binary distributions, refreshed | ✅ |
-| A16 — `MarkdownView`: one selection across text and drawings | ⬜ |
+| A16 — `MarkdownView`: one selection across text and drawings | ✅ |
 | A17 — Tests, the guide, the release | ⬜ |
 
 ### A0 — The registry ✅
@@ -516,7 +514,7 @@ its page shows (`AgentRegistry.load()`, consented), a failed refresh keeping
 the cache. Tried with the stand-in agent as an archive (tst_chat), goose
 (.tar.bz2) on a Linux host and opencode (.zip) here.
 
-### A16 — `MarkdownView`: one selection ⬜
+### A16 — `MarkdownView`: one selection ✅
 
 `kode-markdown`: the message one `TextEdit` again, its drawings inside the
 text — each an image in the `QTextDocument` (added as a resource at its
@@ -525,6 +523,16 @@ size, scaled down to the width), put there from C++ through the
 drawings (an image copied as its Markdown source) and the height is known
 at once (no `Column`). **Done when:** a message with two diagrams is
 selected whole and pasted as its Markdown.
+
+Done: `MarkdownText` (was `MarkdownParts`) fills the `TextEdit`'s document,
+placed again from the first part that changed (a reply streams at its end);
+each drawing an image read at once, its width scaled down to the text's
+(`ImageMaxWidth` 100 %). ⌘C copies `markdownOf()` the selection: whole runs
+and drawings as written, a run's part as the document gives it, everything
+as the message. Kode's Edit menu leaves Cut, Copy, Paste and Select All to
+text with the focus outside the editor (they acted on the editor's
+selection), so the key reaches it. `tst_view` (kode-markdown): two diagrams
+drawn, selected whole and between them.
 
 ### A17 — Tests, the guide, the release ⬜
 
