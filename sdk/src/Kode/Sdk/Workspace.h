@@ -69,6 +69,11 @@ public:
     // "Working Tree"). Asked again with the same file and titles, the texts
     // are replaced.
     Q_INVOKABLE void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // SDK 1.14: the same to review, change by change: Accept and Reject above
+    // each change, Done gives back `before` with the changes accepted
+    // (reviewCompleted()): writing it is the plugin's. Asked again with the
+    // same file and titles, the texts are replaced and the choices start over.
+    Q_INVOKABLE void review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
     // SDK 1.6: `file`'s `text` as it was (`title`: the revision, as "a1b2c3d"), read-only in a
     // split, highlighted by the file's name; again for the same file and title: the same document.
     Q_INVOKABLE void openText(const QUrl &file, const QString &text, const QString &title);
@@ -113,6 +118,9 @@ signals:
     void folderClosed(const QUrl &folder, bool closed);
     // SDK 1.6: the merge editor's Complete Merge for `file`: `text` is the result.
     void mergeCompleted(const QUrl &file, const QString &text);
+    // SDK 1.14: review()'s Done for `file`: `text` is `before` with the
+    // changes accepted; `rejected`, the changes left out, by line.
+    void reviewCompleted(const QUrl &file, const QString &text, const QList<kode::sdk::LineChange> &rejected);
     // SDK 1.10: setBuildFolder() changed `folder`'s.
     void buildFolderChanged(const QUrl &folder);
 

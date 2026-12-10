@@ -781,6 +781,7 @@ Item {
         sourceComponent: DiffView {
             comparison: pane.document.comparison
             backgroundColor: textEditor.backgroundColor
+            onFinished: pane.closeDocumentRequested()
         }
         onLoaded: {
             if (pane.active)

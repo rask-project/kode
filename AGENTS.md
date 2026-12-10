@@ -103,7 +103,11 @@ Guidance for AI agents working in this repository.
   together; Navigate > Next/Previous Change, `goToChange()`), a `Document`
   of its own (`OpenDocuments::compare()`, a `kode-compare:` URL, viewed:
   no language server, linter or plugin sees it; opened by a plugin's
-  `Workspace.compare()`, `PluginHost::showRequested`); a merge (`merging`)
+  `Workspace.compare()`, `PluginHost::showRequested`); a review
+  (`Comparison::reviewing`, `OpenDocuments::review()`, a `kode-review:` URL,
+  a plugin's `Workspace.review()`): Accept and Reject above each change on
+  both sides, Accept All, Reject All, Done (`complete()`: `before` with the
+  changes accepted, `reviewed()`, → `Workspace.reviewCompleted()`); a merge (`merging`)
   shows `MergeView.qml`: a file's conflicts from its markers (`src/Merge`:
   incoming and current read-only, lines facing lines, an Accept action above
   each conflict; the result editable, each conflict's state read from its
@@ -618,7 +622,10 @@ Guidance for AI agents working in this repository.
   edited: `PluginHost::previewRequested`, `EditorWindow.previewFile()`,
   `EditorPane.showLine()`; the Agents plugin's Follow) — SDK 1.12;
   `Files::find()` (a folder's files by name: `PluginHost`'s `FileSearch`,
-  dropped a minute after the last find; the Agents plugin's `@`) — SDK 1.13. Plugins see only these: nothing of the
+  dropped a minute after the last find; the Agents plugin's `@`) — SDK 1.13;
+  `Workspace.review()` (a comparison accepted or rejected change by change,
+  `reviewCompleted()` with the text and the rejected changes: the Agents
+  plugin's review of a write) — SDK 1.14. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

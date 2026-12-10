@@ -211,6 +211,21 @@ OpenDocuments::compare(const QUrl &file, const QString &before, const QString &a
     return adopt(std::move(document));
 }
 
+Document *
+OpenDocuments::review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+{
+    QUrl key{file};
+    key.setScheme(QStringLiteral("kode-review"));
+    key.setQuery(titles.join(u'|'), QUrl::DecodedMode);
+    if (Document *const open{find(key)}; open != nullptr) {
+        open->review(key, file, before, after, titles);
+        return open;
+    }
+    Pointer document{std::make_unique<Document>().release()};
+    document->review(key, file, before, after, titles);
+    return adopt(std::move(document));
+}
+
 Document *OpenDocuments::merge(const QUrl &file, const QString &text)
 {
     QUrl key{file};

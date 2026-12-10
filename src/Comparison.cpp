@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <ranges>
 
+using namespace Qt::StringLiterals;
+
 namespace kode
 {
 
@@ -206,13 +208,17 @@ void markWords(
     const QList<QStringView> b{linesOf(after)};
     Side one;
     QList<qint32> changes;
+    QList<qint32> ends;
+    QList<qint32> shown;
     qsizetype nextB{0};
     const auto same{[&](qsizetype untilB) {
         for (; nextB < untilB; ++nextB) {
             one.add(b.at(nextB), nextB);
         }
     }};
-    for (const format::LineChange &change : format::lineDiff(before, after)) {
+    QList<format::LineChange> lineChanges{format::lineDiff(before, after)};
+    for (qsizetype index{0}; index < lineChanges.size(); ++index) {
+        const format::LineChange &change{lineChanges.at(index)};
         const qsizetype removed{std::min(change.beforeCount, a.size() - change.before)};
         const qsizetype added{std::min(change.afterCount, b.size() - change.after)};
         same(std::min(change.after, b.size()));
@@ -221,6 +227,7 @@ void markWords(
         }
         const qsizetype at{one.lines.size()};
         changes.append(static_cast<qint32>(at));
+        shown.append(static_cast<qint32>(index));
         for (qsizetype pair{0}; pair < std::min(removed, added); ++pair) {
             markWords(a.at(change.before + pair), b.at(change.after + pair), at + pair, at + removed + pair, one, one);
         }
@@ -228,6 +235,7 @@ void markWords(
         // Removed lines go unnumbered: the numbers are the after side's.
         std::fill(one.numbers.end() - removed, one.numbers.end(), 0);
         one.addTinted(b, change.after, added, addedTint);
+        ends.append(static_cast<qint32>(one.lines.size()));
         nextB = change.after + added;
     }
     same(b.size());
@@ -238,8 +246,33 @@ void markWords(
         .afterBands = std::move(one.bands),
         .afterSpans = std::move(one.spans),
         .changes = std::move(changes),
+        .changeEnds = std::move(ends),
+        .lineChanges = std::move(lineChanges),
+        .shownChanges = std::move(shown),
     };
 }
+
+// A text's line starts, and its end: where line `n` starts is the `n`th.
+[[nodiscard]] QList<qsizetype> lineStarts(QStringView text)
+{
+    QList<qsizetype> starts{0};
+    for (qsizetype at{text.indexOf(u'\n')}; at >= 0; at = text.indexOf(u'\n', at + 1)) {
+        starts.append(at + 1);
+    }
+    if (starts.constLast() != text.size()) {
+        starts.append(text.size());
+    }
+    return starts;
+}
+
+[[nodiscard]] qsizetype startOf(const QList<qsizetype> &starts, qsizetype line)
+{
+    return starts.at(std::clamp(line, qsizetype{0}, starts.size() - 1));
+}
+
+// Tints over both appearances for a review's actions.
+const QColor acceptColor{0x3f, 0xb9, 0x50};
+const QColor rejectColor{0xf8, 0x51, 0x49};
 
 } // namespace
 
@@ -248,6 +281,11 @@ Comparison::Comparison(QObject *parent) : QObject{parent}
     m_before.setReadOnly(true);
     m_after.setReadOnly(true);
     m_unified.setReadOnly(true);
+    for (TextDocument const *const document : {&m_before, &m_after, &m_unified}) {
+        connect(document, &TextDocument::actionActivated, this, [this](qsizetype, const QString &key) {
+            actionActivated(key);
+        });
+    }
 }
 
 Comparison::Sides Comparison::align(const QString &before, const QString &after, bool unified)
@@ -260,6 +298,8 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after,
     Side left;
     Side right;
     QList<qint32> changes;
+    QList<qint32> ends;
+    QList<qint32> shown;
     qsizetype nextA{0};
     qsizetype nextB{0};
     const auto same{[&](qsizetype untilA) {
@@ -268,7 +308,9 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after,
             right.add(b.at(nextB), nextB);
         }
     }};
-    for (const format::LineChange &change : format::lineDiff(before, after)) {
+    QList<format::LineChange> lineChanges{format::lineDiff(before, after)};
+    for (qsizetype index{0}; index < lineChanges.size(); ++index) {
+        const format::LineChange &change{lineChanges.at(index)};
         // A text's last line differs by its '\n' alone: past the lines read here.
         const qsizetype removed{std::min(change.beforeCount, a.size() - change.before)};
         const qsizetype added{std::min(change.afterCount, b.size() - change.after)};
@@ -278,6 +320,7 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after,
         }
         const qsizetype at{left.lines.size()};
         changes.append(static_cast<qint32>(at));
+        shown.append(static_cast<qint32>(index));
         for (qsizetype pair{0}; pair < std::min(removed, added); ++pair) {
             markWords(a.at(change.before + pair), b.at(change.after + pair), at + pair, at + pair, left, right);
         }
@@ -285,6 +328,7 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after,
         right.addTinted(b, change.after, added, addedTint);
         left.addFiller(added - removed);
         right.addFiller(removed - added);
+        ends.append(static_cast<qint32>(left.lines.size()));
         nextA = change.before + removed;
         nextB = change.after + added;
     }
@@ -299,7 +343,39 @@ Comparison::Sides Comparison::align(const QString &before, const QString &after,
         .beforeSpans = std::move(left.spans),
         .afterSpans = std::move(right.spans),
         .changes = std::move(changes),
+        .changeEnds = std::move(ends),
+        .lineChanges = std::move(lineChanges),
+        .shownChanges = std::move(shown),
     };
+}
+
+QString Comparison::reviewed(
+    const QString &before,
+    const QString &after,
+    const QList<format::LineChange> &changes,
+    const QList<bool> &takes
+)
+{
+    const QList<qsizetype> beforeStarts{lineStarts(before)};
+    const QList<qsizetype> afterStarts{lineStarts(after)};
+    QString text;
+    text.reserve(std::max(before.size(), after.size()));
+    qsizetype from{0};
+    for (qsizetype index{0}; index < changes.size(); ++index) {
+        const format::LineChange &change{changes.at(index)};
+        const qsizetype start{startOf(beforeStarts, change.before)};
+        text.append(QStringView{before}.sliced(from, start - from));
+        from = startOf(beforeStarts, change.before + change.beforeCount);
+        if (index < takes.size() && takes.at(index)) {
+            const qsizetype afterStart{startOf(afterStarts, change.after)};
+            text.append(QStringView{after}
+                            .sliced(afterStart, startOf(afterStarts, change.after + change.afterCount) - afterStart));
+        } else {
+            text.append(QStringView{before}.sliced(start, from - start));
+        }
+    }
+    text.append(QStringView{before}.sliced(from));
+    return text;
 }
 
 void Comparison::setTexts(
@@ -315,7 +391,16 @@ void Comparison::setTexts(
     m_titles = titles;
     m_beforeText = before;
     m_afterText = after;
+    m_decisions.clear();
+    m_fresh = 1U;
     compare();
+}
+
+void Comparison::review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+{
+    m_file = file;
+    m_reviewing = 1U;
+    setTexts(file.fileName(), before, after, titles);
 }
 
 void Comparison::setUnified(bool unified)
@@ -357,28 +442,119 @@ void Comparison::show(Sides sides)
         m_after.setText({});
         m_unified.setLineNumbers(std::move(sides.afterNumbers));
         m_unified.setText(sides.after);
-        m_unified.decorations().setBands(std::move(sides.afterBands));
         m_unified.decorations().setSpans(std::move(sides.afterSpans));
-        emit m_unified.decorationsChanged();
-        m_changes = std::move(sides.changes);
-        m_ready = 1U;
-        emit changed();
-        return;
+    } else {
+        m_unified.setText({});
+        m_before.setLineNumbers(std::move(sides.beforeNumbers));
+        m_after.setLineNumbers(std::move(sides.afterNumbers));
+        m_before.setText(sides.before);
+        m_after.setText(sides.after);
+        m_before.decorations().setSpans(std::move(sides.beforeSpans));
+        m_after.decorations().setSpans(std::move(sides.afterSpans));
     }
-    m_unified.setText({});
-    m_before.setLineNumbers(std::move(sides.beforeNumbers));
-    m_after.setLineNumbers(std::move(sides.afterNumbers));
-    m_before.setText(sides.before);
-    m_after.setText(sides.after);
-    m_before.decorations().setBands(std::move(sides.beforeBands));
-    m_after.decorations().setBands(std::move(sides.afterBands));
-    m_before.decorations().setSpans(std::move(sides.beforeSpans));
-    m_after.decorations().setSpans(std::move(sides.afterSpans));
-    emit m_before.decorationsChanged();
-    emit m_after.decorationsChanged();
+    m_beforeBands = std::move(sides.beforeBands);
+    m_afterBands = std::move(sides.afterBands);
     m_changes = std::move(sides.changes);
+    m_changeEnds = std::move(sides.changeEnds);
+    m_lineChanges = std::move(sides.lineChanges);
+    m_shownChanges = std::move(sides.shownChanges);
+    if (m_decisions.size() != m_changes.size()) {
+        m_decisions = QList<Decision>(m_changes.size(), Undecided);
+    }
+    decorate();
     m_ready = 1U;
     emit changed();
+    if (m_fresh != 0U) {
+        m_fresh = 0U;
+        emit textsShown();
+    }
+}
+
+void Comparison::decorate()
+{
+    QList<Decorations::Band> beforeBands{m_beforeBands};
+    QList<Decorations::Band> afterBands{m_afterBands};
+    QList<Decorations::Action> actions;
+    for (qsizetype change{0}; reviewing() && change < m_changes.size(); ++change) {
+        const qsizetype line{m_changes.at(change)};
+        const QString number{QString::number(change)};
+        switch (m_decisions.at(change)) {
+        case Undecided:
+            actions.append({.key = u"accept:"_s + number, .text = tr("Accept"), .color = acceptColor, .line = line});
+            actions.append({.key = u"reject:"_s + number, .text = tr("Reject"), .color = rejectColor, .line = line});
+            continue;
+        case Accepted:
+            actions.append({.key = u"undo:"_s + number, .text = tr("✓ Accepted"), .color = acceptColor, .line = line});
+            break;
+        case Rejected:
+            actions.append({.key = u"undo:"_s + number, .text = tr("✗ Rejected"), .color = rejectColor, .line = line});
+            // Its lines as they stay: plain.
+            for (QList<Decorations::Band> *const bands : {&beforeBands, &afterBands}) {
+                for (Decorations::Band &band : *bands) {
+                    if (band.first >= line && band.first < m_changeEnds.at(change)) {
+                        band.color = fillerTint;
+                    }
+                }
+            }
+            break;
+        }
+        actions.append({.key = u"undo:"_s + number, .text = tr("Undo"), .color = {}, .line = line});
+    }
+    // Side by side, both sides get the actions: their rows above the change keep lines facing lines.
+    const QList<TextDocument *> shown{
+        unified() ? QList<TextDocument *>{&m_unified} : QList<TextDocument *>{&m_before, &m_after}
+    };
+    if (unified()) {
+        m_unified.decorations().setBands(std::move(afterBands));
+    } else {
+        m_before.decorations().setBands(std::move(beforeBands));
+        m_after.decorations().setBands(std::move(afterBands));
+    }
+    for (TextDocument *const document : shown) {
+        document->decorations().setActions(actions);
+        emit document->decorationsChanged();
+    }
+    emit decisionsChanged();
+}
+
+void Comparison::actionActivated(const QString &key)
+{
+    const qint32 change{key.section(u':', 1).toInt()};
+    if (key.startsWith(u"accept:")) {
+        decide(change, Accepted);
+    } else if (key.startsWith(u"reject:")) {
+        decide(change, Rejected);
+    } else if (key.startsWith(u"undo:")) {
+        decide(change, Undecided);
+    }
+}
+
+void Comparison::decide(qint32 change, Decision decision)
+{
+    if (change < 0 || change >= m_decisions.size() || m_decisions.at(change) == decision) {
+        return;
+    }
+    m_decisions[change] = decision;
+    decorate();
+}
+
+void Comparison::decideAll(Decision decision)
+{
+    std::ranges::fill(m_decisions, decision);
+    decorate();
+}
+
+void Comparison::complete()
+{
+    QList<bool> takes(m_lineChanges.size(), true);
+    QList<format::LineChange> rejected;
+    for (qsizetype change{0}; change < m_shownChanges.size() && change < m_decisions.size(); ++change) {
+        if (m_decisions.at(change) == Rejected) {
+            takes[m_shownChanges.at(change)] = false;
+            rejected.append(m_lineChanges.at(m_shownChanges.at(change)));
+        }
+    }
+    emit reviewCompleted(m_file, reviewed(m_beforeText, m_afterText, m_lineChanges, takes), rejected);
 }
 
 qint32 Comparison::changeFrom(qint32 line, bool forward) const

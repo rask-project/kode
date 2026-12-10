@@ -10,7 +10,8 @@ import Rask.Platform
 // side, each line facing the same line of the other, scrolled together, or
 // one inline (`Preferences.unifiedDiff`, the bar's button);
 // Navigate > Next/Previous Change (⌥F5, ⌥⇧F5) and the bar's arrows go from
-// change to change.
+// change to change. A review (a plugin's): Accept and Reject above each
+// change, Accept All, Reject All and Done, which gives the result back.
 Item {
     id: root
 
@@ -20,9 +21,24 @@ Item {
 
     readonly property bool unified: Preferences.unifiedDiff
 
+    // A review's Done gave the result back: the split leaves it.
+    signal finished
+
     function goToChange(forward: bool) {
         const side = root.unified ? single : (before.editor.activeFocus ? before : after);
         const line = root.comparison.changeFrom(side.editor.cursorLine, forward);
+        if (line < 0)
+            return;
+        if (root.unified) {
+            single.editor.jumpTo(line, 0);
+            return;
+        }
+        before.editor.jumpTo(line, 0);
+        after.editor.jumpTo(line, 0);
+    }
+
+    function goToFirstChange() {
+        const line = root.comparison.changeFrom(-1, true);
         if (line < 0)
             return;
         if (root.unified) {
@@ -43,6 +59,20 @@ Item {
         value: root.unified
     }
 
+    // Opened, or its texts replaced: at the first change, not the top.
+    Component.onCompleted: {
+        if (root.comparison.ready)
+            Qt.callLater(root.goToFirstChange);
+    }
+
+    Connections {
+        target: root.comparison
+
+        function onTextsShown() {
+            Qt.callLater(root.goToFirstChange);
+        }
+    }
+
     // Each side's title, the count of changes and the arrows.
     Rectangle {
         id: header
@@ -50,7 +80,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 26
+        height: root.comparison.reviewing ? 30 : 26
         color: Qt.alpha(SystemColors.text, 0.03)
 
         Label {
@@ -84,7 +114,7 @@ Item {
             }
             Label {
                 visible: root.comparison.ready
-                text: root.comparison.changeCount === 0 ? qsTr("No changes") : root.comparison.changeCount === 1 ? qsTr("1 change") : qsTr("%1 changes").arg(root.comparison.changeCount)
+                text: root.comparison.changeCount === 0 ? qsTr("No changes") : root.comparison.reviewing && root.comparison.undecided > 0 ? qsTr("%1 of %2 to review").arg(root.comparison.undecided).arg(root.comparison.changeCount) : root.comparison.changeCount === 1 ? qsTr("1 change") : qsTr("%1 changes").arg(root.comparison.changeCount)
                 font.pixelSize: 11
                 color: SystemColors.tertiaryLabel
             }
@@ -116,6 +146,32 @@ Item {
                 icon.height: 12
                 toolTip: root.unified ? qsTr("Side by Side") : qsTr("Inline")
                 onClicked: Preferences.unifiedDiff = !root.unified
+            }
+            Button {
+                visible: root.comparison.reviewing
+                text: qsTr("Reject All")
+                enabled: root.comparison.ready && root.comparison.changeCount > 0
+                onClicked: root.comparison.decideAll(Comparison.Rejected)
+            }
+            Button {
+                visible: root.comparison.reviewing
+                text: qsTr("Accept All")
+                enabled: root.comparison.ready && root.comparison.changeCount > 0
+                onClicked: root.comparison.decideAll(Comparison.Accepted)
+            }
+            Button {
+                visible: root.comparison.reviewing
+                text: qsTr("Done")
+                highlighted: true
+                enabled: root.comparison.ready && root.comparison.undecided === 0
+                onClicked: {
+                    root.comparison.complete();
+                    root.finished();
+                }
+
+                HelpTag {
+                    text: qsTr("Keep the changes accepted, leave out those rejected")
+                }
             }
         }
 

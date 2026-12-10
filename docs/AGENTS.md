@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A12 done; A13–A16 bring the
+Status: **in progress** — A0–A13 done; A14–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -130,7 +130,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ✅ |
 | A11 — Following the agent: its tool calls' places | ✅ |
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ✅ |
-| A13 — Review by change; a turn's edits undone | ⬜ |
+| A13 — Review by change; a turn's edits undone | ✅ |
 | A14 — The page: queued prompts, a turn's end told, search, export | ⬜ |
 | A15 — The registry: binary distributions, refreshed | ⬜ |
 | A16 — `MarkdownView`: one selection across text and drawings | ⬜ |
@@ -404,7 +404,7 @@ Agent is the plugin's first command (`agents.ask`, ⌘⌥⌃A), its service
 selection waits for the next one. A dropped file that is not an image or
 audio goes as a `resource_link`, as a mention does.
 
-### A13 — Review by change; a turn's edits undone ⬜
+### A13 — Review by change; a turn's edits undone ✅
 
 A write being reviewed (A3) accepted or rejected change by change: Kode's
 `DiffView` gains an action above each change (Accept, Reject) for a
@@ -418,6 +418,24 @@ them (an open document as one undo step, else written, only while the file
 is as the turn left it; otherwise listed as not restored). **Done when:** a
 write with two changes is half accepted, and a turn's three edits are
 undone at once.
+
+Done with SDK 1.14's `Workspace.review(file, before, after, titles)`: Kode's
+`DiffView` with Accept and Reject above each change on both sides (their rows
+keep lines facing lines), a rejected change's lines plain, ✓ Accepted / ✗
+Rejected and Undo once decided, Accept All, Reject All and Done (once none is
+left undecided), which gives back `before` with the changes accepted and the
+rejected ones by line (`reviewCompleted(file, text, rejected)`; a
+`kode-review:` document of its own, its choices kept through Inline). The
+plugin's Review asks for it: all accepted, the write is made; none, refused;
+some, the text given back is written and the agent refused with what was left
+out ("lines 3–4 of your content…, read the file again"), the card "Partly
+accepted". A turn's files are recorded from `fs/write_text_file` (the text
+before it, or none: made by the turn) and from the agent's own completed tool
+calls' diffs (the file with the edit taken back), read again as the turn
+leaves them; Undo Turn under its stats puts each back (an open document as
+one undo step, a file the turn made to the Trash) while it is as the turn left
+it, the rest listed as not restored. A write or an undo into an open document
+with nothing unsaved saves it too: an agent's own tools read the file.
 
 ### A14 — The page ⬜
 

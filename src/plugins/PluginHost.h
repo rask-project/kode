@@ -100,6 +100,7 @@ public:
     // Main.qml's answer to folderCloseRequested().
     Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
+    void review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
     void openText(const QUrl &file, const QString &text, const QString &title) override;
     void merge(const QUrl &file, const QString &text) override;
     void watch(const QUrl &url) override;
@@ -159,6 +160,8 @@ private:
     static constexpr quint64 FindGuarded{2U};
 
     void sync();
+    // A review's Done (Comparison::reviewCompleted()): Workspace's reviewCompleted().
+    void reviewed(const QUrl &file, const QString &text, const QList<format::LineChange> &rejected);
     // The usable plugins' contributed language servers, formatters and linters, pushed to the tables.
     void pushContributions();
     void follow(Document *document, quint64 id);

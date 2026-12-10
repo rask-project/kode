@@ -108,6 +108,12 @@ public:
     virtual void preview(const QUrl &file, qint32 line) { open(file, line, -1); }
     // `before` and `after` of `file` side by side in the active window (`titles`: each side's).
     virtual void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) = 0;
+    // The same to review, change by change; reviewCompleted() then (Workspace's, SDK 1.14). A host
+    // without reviews compares.
+    virtual void review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+    {
+        compare(file, before, after, titles);
+    }
     virtual void openText(const QUrl &file, const QString &text, const QString &title) = 0;
     // `file`'s `text`, with conflict markers, in the merge editor of the active window; mergeCompleted() then.
     virtual void merge(const QUrl &file, const QString &text) = 0;
@@ -180,6 +186,7 @@ signals:
     void settingChanged(const QString &plugin, const QString &key);
     void documentOpened(quint64 id);
     void mergeCompleted(const QUrl &file, const QString &text);
+    void reviewCompleted(const QUrl &file, const QString &text, const QList<kode::sdk::LineChange> &rejected);
     void buildFolderChanged(const QUrl &folder);
     void documentClosed(quint64 id);
     // Its text changed (an edit, a reload).

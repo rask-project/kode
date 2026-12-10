@@ -418,6 +418,55 @@ void TestDocument::unifiesAComparison()
     QVERIFY(one.before.isEmpty());
 }
 
+void TestDocument::reviewsAComparison()
+{
+    using namespace Qt::StringLiterals;
+    const QString before{u"a\nb\nc\nd\ne\n"_s};
+    const QString after{u"a\nB\nc\nd\nx\ne\n"_s};
+    kode::Comparison comparison;
+    QSignalSpy completed{&comparison, &kode::Comparison::reviewCompleted};
+    const QSignalSpy shown{&comparison, &kode::Comparison::textsShown};
+    comparison.review(QUrl{u"file:///x.txt"_s}, before, after, {u"Now"_s, u"Agent"_s});
+    QTRY_VERIFY(comparison.ready());
+    QCOMPARE(shown.size(), 1);
+    QVERIFY(comparison.reviewing());
+    QCOMPARE(comparison.changeCount(), 2);
+    QCOMPARE(comparison.undecided(), 2);
+    // Each side's actions above each change: lines still face lines.
+    QCOMPARE(comparison.before()->decorations().actionLines(), (QList<qsizetype>{1, 4}));
+    QCOMPARE(comparison.after()->decorations().actionLines(), (QList<qsizetype>{1, 4}));
+
+    comparison.decide(0, kode::Comparison::Accepted);
+    emit comparison.after()->actionActivated(4, u"reject:1"_s);
+    QCOMPARE(comparison.undecided(), 0);
+    comparison.complete();
+    QCOMPARE(completed.size(), 1);
+    QCOMPARE(completed.at(0).at(1).toString(), u"a\nB\nc\nd\ne\n"_s);
+    const auto rejected{completed.at(0).at(2).value<QList<kode::format::LineChange>>()};
+    QCOMPARE(rejected.size(), 1);
+    QCOMPARE(rejected.at(0).after, 4);
+    QCOMPARE(rejected.at(0).afterCount, 1);
+
+    // Undone, then all rejected: the text as it was; the decisions kept through Inline.
+    emit comparison.before()->actionActivated(1, u"undo:0"_s);
+    QCOMPARE(comparison.undecided(), 1);
+    comparison.decideAll(kode::Comparison::Rejected);
+    comparison.setUnified(true);
+    QTRY_VERIFY(comparison.ready());
+    QCOMPARE(comparison.undecided(), 0);
+    // Inline is not new texts: the view stays where it is.
+    QCOMPARE(shown.size(), 1);
+    comparison.complete();
+    QCOMPARE(completed.at(1).at(1).toString(), before);
+
+    // Without a final line break, and a file made from nothing.
+    const QList<kode::format::LineChange> changes{kode::format::lineDiff(u"a\nb"_s, u"a\nc"_s)};
+    QCOMPARE(kode::Comparison::reviewed(u"a\nb"_s, u"a\nc"_s, changes, {true}), u"a\nc"_s);
+    QCOMPARE(kode::Comparison::reviewed(u"a\nb"_s, u"a\nc"_s, changes, {false}), u"a\nb"_s);
+    const QList<kode::format::LineChange> made{kode::format::lineDiff({}, u"x\n"_s)};
+    QCOMPARE(kode::Comparison::reviewed({}, u"x\n"_s, made, {true}), u"x\n"_s);
+}
+
 void TestDocument::marksTheChangedWords()
 {
     using namespace Qt::StringLiterals;

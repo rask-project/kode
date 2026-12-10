@@ -692,6 +692,31 @@ void PluginHost::compare(const QUrl &file, const QString &before, const QString 
     }
 }
 
+void PluginHost::review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
+{
+    Document *const document{m_open->review(file, before, after, titles)};
+    if (document == nullptr || document->comparison() == nullptr) {
+        return;
+    }
+    connect(document->comparison(), &Comparison::reviewCompleted, this, &PluginHost::reviewed, Qt::UniqueConnection);
+    emit showRequested(document);
+}
+
+void PluginHost::reviewed(const QUrl &file, const QString &text, const QList<format::LineChange> &rejected)
+{
+    QList<sdk::LineChange> changes;
+    changes.reserve(rejected.size());
+    std::ranges::transform(rejected, std::back_inserter(changes), [](const format::LineChange &change) {
+        return sdk::LineChange{
+            .before = change.before,
+            .beforeCount = change.beforeCount,
+            .after = change.after,
+            .afterCount = change.afterCount,
+        };
+    });
+    emit reviewCompleted(file, text, changes);
+}
+
 void PluginHost::merge(const QUrl &file, const QString &text)
 {
     Document *const document{m_open->merge(file, text)};

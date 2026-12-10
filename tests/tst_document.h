@@ -35,6 +35,7 @@ private slots:
     void alignsAComparison();
     void marksTheChangedWords();
     void unifiesAComparison();
+    void reviewsAComparison();
     void keepsAReadOnlyTextAsItIs();
     void readsAMergesConflicts();
     void takesAConflictsSides();

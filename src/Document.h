@@ -108,6 +108,9 @@ public:
     // known by `key`: no text of its own, never modified.
     void
     compare(const QUrl &key, const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // The same to review, change by change (Comparison::review()).
+    void
+    review(const QUrl &key, const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
     // `file`'s `text` with conflict markers in the merge editor, known by `key`: no text of its own.
     void merge(const QUrl &key, const QUrl &file, const QString &text);
     // `text`, read-only, known by `key` (`title`: what it is, as a revision): never modified nor saved.

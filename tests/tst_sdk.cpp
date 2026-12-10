@@ -669,6 +669,46 @@ void TestSdk::comparesThroughKode()
     QCOMPARE(documents.count(), 1);
 }
 
+void TestSdk::reviewsThroughKode()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    const QSignalSpy shown{&host, &kode::PluginHost::showRequested};
+    const QSignalSpy completed{Workspace::shared(), &Workspace::reviewCompleted};
+    const QUrl file{createFile(m_files, u"reviewed.txt"_s, "a\nb\nc\n")};
+    Workspace::shared()->review(file, u"a\nb\nc\n"_s, u"A\nb\nC\n"_s, {u"Now"_s, u"Agent"_s});
+    QCOMPARE(shown.count(), 1);
+    auto *const review{shown.at(0).at(0).value<kode::Document *>()};
+    QVERIFY(review != nullptr && review->comparison() != nullptr);
+    kode::Comparison *const comparison{review->comparison()};
+    QVERIFY(comparison->reviewing());
+    QTRY_VERIFY(comparison->ready());
+    QCOMPARE(comparison->changeCount(), 2);
+    // Not the same file's comparison.
+    Workspace::shared()->compare(file, u"a\n"_s, u"b\n"_s, {u"Now"_s, u"Agent"_s});
+    QVERIFY(shown.at(1).at(0).value<kode::Document *>() != review);
+
+    comparison->decide(0, kode::Comparison::Rejected);
+    comparison->decide(1, kode::Comparison::Accepted);
+    comparison->complete();
+    QCOMPARE(completed.count(), 1);
+    QCOMPARE(completed.at(0).at(0).toUrl(), file);
+    QCOMPARE(completed.at(0).at(1).toString(), u"a\nb\nC\n"_s);
+    const auto rejected{completed.at(0).at(2).value<QList<kode::sdk::LineChange>>()};
+    QCOMPARE(rejected.size(), 1);
+    QCOMPARE(rejected.at(0).before, 0);
+    QCOMPARE(rejected.at(0).beforeCount, 1);
+
+    // Asked again: the same document, one answer per Done.
+    Workspace::shared()->review(file, u"a\n"_s, u"b\n"_s, {u"Now"_s, u"Agent"_s});
+    QCOMPARE(shown.at(2).at(0).value<kode::Document *>(), review);
+    QTRY_COMPARE(comparison->undecided(), 1);
+    comparison->decideAll(kode::Comparison::Accepted);
+    comparison->complete();
+    QCOMPARE(completed.count(), 2);
+    QCOMPARE(completed.at(1).at(1).toString(), u"b\n"_s);
+}
+
 void TestSdk::opensTextThroughKode()
 {
     kode::OpenDocuments documents;

@@ -574,6 +574,21 @@ void Document::compare(
     view(key, QStringLiteral("kode/compare"));
 }
 
+void Document::review(
+    const QUrl &key,
+    const QUrl &file,
+    const QString &before,
+    const QString &after,
+    const QStringList &titles
+)
+{
+    if (m_comparison == nullptr) {
+        m_comparison = std::make_unique<Comparison>();
+    }
+    m_comparison->review(file, before, after, titles);
+    view(key, QStringLiteral("kode/compare"));
+}
+
 void Document::merge(const QUrl &key, const QUrl &file, const QString &text)
 {
     if (m_merge == nullptr) {
