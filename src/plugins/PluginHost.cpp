@@ -1084,6 +1084,11 @@ void PluginHost::showPage(const QString &place)
     emit pageRequested(place);
 }
 
+void PluginHost::hidePage(const QString &place, const QUrl &folder)
+{
+    emit pageHideRequested(place, folder);
+}
+
 void PluginHost::setBadge(const QString &place, const QUrl &folder, const QString &text)
 {
     m_plugins->setBadge(place, folder, text);

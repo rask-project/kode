@@ -73,6 +73,7 @@ Item {
     // A right click in the editor.
     signal contextMenuRequested
     signal applyFixesRequested
+    signal panelsDismissed
 
     // Between a previewed document's preview and its text, focused.
     function toggleSource() {
@@ -690,6 +691,7 @@ Item {
     TextEditor {
         id: textEditor
 
+        editor.onEscapeRepeated: pane.panelsDismissed()
         onFixRequested: position => {
             textEditor.editor.select(position, position);
             pane.quickFix();

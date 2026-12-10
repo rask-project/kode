@@ -232,7 +232,9 @@ Guidance for AI agents working in this repository.
   session. Shown and hidden by View > Show Right Panel (⌥⌘0, the button at
   the title bar's right, `panelButton`; the top-right split's bar ends
   before it: `trailingInset`) and Show Bottom Panel (⇧⌘Y, the status bar's
-  page buttons); View > Panel Pages, ⌥⌘1…, a page on its side. Its page,
+  page buttons); View > Panel Pages, ⌥⌘1…, a page on its side; both hidden
+  by Escape twice in the editor, as Qt Creator's (`EditorView::escapeRepeated`,
+  `EditorPane.panelsDismissed`). Its page,
   `ApplyFixes.qml` (Apply Fixes…, Analyze Project; at the bottom its
   controls beside the list: `horizontal`), is made while it shows and gone
   when it hides; what must outlive it stays outside: Apply Fixes' `Fixes`
@@ -639,7 +641,9 @@ Guidance for AI agents working in this repository.
   `remote::ssh::loginShellCommand()`), `Workspace.editorFontFamily`/`editorFontSize` (`PluginHost`'s,
   bound from `Main.qml` to `Preferences`), the `sidebar/context` menu (`Sidebar.qml`'s right-click
   menu, `PluginMenuItem.target` → `Plugins::run(command, target)` → `Command.target`; the Konsoll
-  plugin's terminal) — SDK 1.17. Plugins see only these: nothing of the
+  plugin's terminal), `Plugin.hidePage(page, folder)` (`PluginHost::pageHideRequested`,
+  `EditorWindow.hidePage()` in the windows on that folder: the terminal's last tab closed) —
+  SDK 1.17. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -799,7 +803,8 @@ Guidance for AI agents working in this repository.
     row above/below at the same column (⌥⇧: with the selection's columns, a
     block); typing, deleting, pasting, ←/→ (with ⌥, ⌘, ⇧) and Home/End act at each,
     any other move or Escape leaves one (an Escape nothing used emits
-    `escapePressed()`, for a plugin's `ViewRef`). A right click (⌃click) moves
+    `escapePressed()`, for a plugin's `ViewRef`; another right after it,
+    no key nor click between, `escapeRepeated()`: the window hides its panels). A right click (⌃click) moves
     the caret there unless it lands on the selection and emits
     `contextMenuRequested()`, queued (a native menu runs its own loop). It
     sits in a `Flickable` (`contentX/Y`, `contentWidth/Height`); its edits

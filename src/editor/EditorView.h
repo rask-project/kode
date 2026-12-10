@@ -396,6 +396,8 @@ signals:
     void textTyped(const QString &text);
     // Escape pressed with nothing of the view's to leave (carets, a suggestion).
     void escapePressed();
+    // Escape pressed so again, nothing between: the window hides its panels (as Qt Creator's).
+    void escapeRepeated();
     // A place for the split's navigation history (as Qt Creator's): where it
     // edited, once the caret leaves for another line; where a jump left from.
     void navigationPoint(qint64 line, qint64 column);
@@ -616,6 +618,8 @@ private:
     static constexpr quint64 TintsChanged{1U << 16U};
     // The pointer is on a line action (the pointing hand shown).
     static constexpr quint64 OverAction{1U << 17U};
+    // The last key was an Escape nothing used.
+    static constexpr quint64 Escaped{1U << 18U};
 
     [[nodiscard]] const TextBuffer &buffer() const noexcept { return m_document->buffer(); }
     [[nodiscard]] SyntaxHighlighter &highlighter() const noexcept { return m_document->highlighter(); }

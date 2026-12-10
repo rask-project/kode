@@ -1311,6 +1311,30 @@ void TestEditorView::movingOrEscapeDismissesTheSuggestion()
     QVERIFY(editor.text() != QStringLiteral("ab"));
 }
 
+void TestEditorView::escapeTwiceIsRepeated()
+{
+    kode::EditorView editor;
+    StandInSuggester suggester;
+    editor.setSuggester(&suggester);
+    editor.setText(QStringLiteral("ab"));
+    editor.setCursorPosition(1);
+    const QSignalSpy repeated{&editor, &kode::EditorView::escapeRepeated};
+    editor.suggest();
+    suggester.answer(QStringLiteral("xyz"));
+    // The first leaves the suggestion; then two that nothing uses.
+    press(editor, Qt::Key_Escape);
+    press(editor, Qt::Key_Escape);
+    QCOMPARE(repeated.count(), 0);
+    press(editor, Qt::Key_Escape);
+    QCOMPARE(repeated.count(), 1);
+    press(editor, Qt::Key_Escape);
+    QCOMPARE(repeated.count(), 2);
+    // Another key between: a sequence again.
+    press(editor, Qt::Key_Right);
+    press(editor, Qt::Key_Escape);
+    QCOMPARE(repeated.count(), 2);
+}
+
 void TestEditorView::staleSuggestionsAreDropped()
 {
     kode::EditorView editor;

@@ -102,6 +102,13 @@ void PluginAttached::showPage(const QString &page)
     }
 }
 
+void PluginAttached::hidePage(const QString &page, const QUrl &folder)
+{
+    if (d->host != nullptr && !d->info.id.isEmpty()) {
+        d->host->hidePage(d->info.id + u'/' + page, folder);
+    }
+}
+
 PluginAttached *Plugin::qmlAttachedProperties(QObject *object)
 {
     // Owned by `object`, its parent.

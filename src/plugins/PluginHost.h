@@ -147,6 +147,7 @@ public:
     void setBadge(const QString &place, const QUrl &folder, const QString &text) override;
     void setContext(const QString &key, const QString &value) override;
     void showPage(const QString &place) override;
+    void hidePage(const QString &place, const QUrl &folder) override;
     void registerCommand(sdk::Command &command) override;
     [[nodiscard]] std::unique_ptr<sdk::ProcessRun> startProcess(sdk::Process &process) override;
 
@@ -165,6 +166,7 @@ signals:
     void notificationRequested(const QString &title, const QString &body, const QString &tag);
     // showPage(): the active window shows the place.
     void pageRequested(const QString &place);
+    void pageHideRequested(const QString &place, const QUrl &folder);
 
 private:
     // A host's watched path changed: its URLs' fileChanged().

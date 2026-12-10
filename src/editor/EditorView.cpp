@@ -4963,6 +4963,8 @@ void EditorView::keyPressEvent(QKeyEvent *event)
     if (event->key() == Qt::Key_Control) {
         updateLink(event->modifiers());
     }
+    const bool escaped{(m_flags & Escaped) != 0U};
+    m_flags &= ~Escaped;
     if (handleSuggestionKey(event) || handleMoveEach(event) || handleNavigation(event) || handleDeletion(event)) {
         return;
     }
@@ -5004,7 +5006,11 @@ void EditorView::keyPressEvent(QKeyEvent *event)
         return;
     }
     if (event->key() == Qt::Key_Escape) {
+        m_flags |= Escaped;
         emit escapePressed();
+        if (escaped) {
+            emit escapeRepeated();
+        }
     }
     event->ignore();
 }
@@ -5078,6 +5084,7 @@ QVariant EditorView::inputMethodQuery(Qt::InputMethodQuery query) const
 
 void EditorView::mousePressEvent(QMouseEvent *event)
 {
+    m_flags &= ~Escaped;
     forceActiveFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::RightButton) {
         pressForContextMenu(event->position());
@@ -5301,6 +5308,7 @@ void EditorView::focusInEvent(QFocusEvent *event)
 void EditorView::focusOutEvent(QFocusEvent *event)
 {
     QQuickItem::focusOutEvent(event);
+    m_flags &= ~Escaped;
     dismissSuggestion();
     restartBlink();
 }

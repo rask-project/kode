@@ -818,6 +818,10 @@ void TestSdk::showsTheActiveViewAndPages()
     host.showPage(u"git/GitPage"_s);
     QCOMPARE(pages.count(), 1);
     QCOMPARE(pages.at(0).at(0).toString(), u"git/GitPage"_s);
+    const QSignalSpy hidden{&host, &kode::PluginHost::pageHideRequested};
+    host.hidePage(u"git/GitPage"_s, QUrl::fromLocalFile(u"/srv/app"_s));
+    QCOMPARE(hidden.count(), 1);
+    QCOMPARE(hidden.at(0).at(1).toUrl(), QUrl::fromLocalFile(u"/srv/app"_s));
 }
 
 void TestSdk::watchesFilesAndFolders()

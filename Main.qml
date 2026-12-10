@@ -494,6 +494,11 @@ Item {
                 app.lastActiveWindow.showPage(place);
         }
 
+        function onPageHideRequested(place: string, folder: url) {
+            for (const window of app.windows.filter(candidate => candidate.folder.toString() === folder.toString()))
+                window.hidePage(place);
+        }
+
         function onShowRequested(document: Document) {
             const window = app.lastActiveWindow;
             if (window)

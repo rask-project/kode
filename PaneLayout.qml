@@ -39,6 +39,7 @@ Item {
     signal recentFolderChosen(url folder)
     signal contextMenuRequested
     signal applyFixesRequested
+    signal panelsDismissed
 
     NodeLoader {
         anchors.fill: parent
@@ -151,6 +152,9 @@ Item {
                 }
                 function onApplyFixesRequested() {
                     layout.applyFixesRequested();
+                }
+                function onPanelsDismissed() {
+                    layout.panelsDismissed();
                 }
             }
         }

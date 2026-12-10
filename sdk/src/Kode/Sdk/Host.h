@@ -203,6 +203,12 @@ public:
     virtual void setContext(const QString &key, const QString &value) = 0;
     // A place ("plugin/Component", a sidebar or panel page) shown in the active window (Plugin's, SDK 1.6).
     virtual void showPage(const QString &place) = 0;
+    // That place hidden in the windows on `folder` that show it (Plugin's, SDK 1.17).
+    virtual void hidePage(const QString &place, const QUrl &folder)
+    {
+        Q_UNUSED(place)
+        Q_UNUSED(folder)
+    }
     // A command's handler, until it is destroyed.
     virtual void registerCommand(Command &command) = 0;
 

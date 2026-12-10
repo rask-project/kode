@@ -208,6 +208,18 @@ ApplicationWindow {
         root.showPanelPage(key);
     }
 
+    // A plugin's page hidden (Plugin.hidePage()): its panel, while it shows it; a sidebar page gives way to Files.
+    function hidePage(key: string) {
+        if (sidebar.pluginPages[sidebar.page - 1]?.key === key) {
+            sidebar.page = 0;
+            return;
+        }
+        if (root.rightShown && root.rightPage === key)
+            root.panelVisible = false;
+        if (root.bottomShown && root.bottomPage === key)
+            root.bottomPanelVisible = false;
+    }
+
     function showPanelPage(key: string) {
         const page = root.panelPages.find(page => page.key === key);
         if (!page)
@@ -1855,6 +1867,11 @@ ApplicationWindow {
                         onRecentFolderChosen: folder => root.app.openFolder(folder, root)
                         onContextMenuRequested: editorMenu.popup()
                         onApplyFixesRequested: applyFixesAction.trigger()
+                        // Escape twice in the editor, as Qt Creator's.
+                        onPanelsDismissed: {
+                            root.panelVisible = false;
+                            root.bottomPanelVisible = false;
+                        }
                     }
 
                     // At the right, the whole height: its pages in the title bar, before the panel button.

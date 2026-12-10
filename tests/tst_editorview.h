@@ -71,6 +71,7 @@ private slots:
     void typedOverTheSuggestionStays();
     void suggestionTakenByLineAndWord();
     void movingOrEscapeDismissesTheSuggestion();
+    void escapeTwiceIsRepeated();
     void staleSuggestionsAreDropped();
     void suggestionAskedOnlyOnceTypingPauses();
     void presentedLinesChangeAlone();
