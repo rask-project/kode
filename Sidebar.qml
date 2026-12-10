@@ -775,6 +775,22 @@ Item {
                 }
             }
 
+            // Dragged out as the Finder's files are (their URLs): to the Finder, Terminal, a plugin's page.
+            Drag.dragType: Drag.Automatic
+            Drag.supportedActions: Qt.CopyAction
+            Drag.mimeData: ({
+                    "text/uri-list": entry.fileUrl.toString()
+                })
+            Drag.imageSource: entry.iconSource
+            Drag.active: dragger.active
+
+            DragHandler {
+                id: dragger
+
+                enabled: !entry.renaming
+                target: null
+            }
+
             HoverHandler {
                 id: hover
             }

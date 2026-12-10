@@ -127,6 +127,14 @@ public:
     virtual void writeFile(const QUrl &file, const QByteArray &bytes, const QObject *context, Written done) = 0;
     virtual void stat(const QUrl &url, const QObject *context, Stated done) = 0;
     virtual void list(const QUrl &folder, const QObject *context, Listed done) = 0;
+    // Files' find() (SDK 1.13); a host without it finds none.
+    virtual void findFiles(
+        const QUrl &folder,
+        const QString &query,
+        qint32 limit,
+        const QObject *context,
+        const std::function<void(QList<QUrl>)> &done
+    );
     // To the Trash (a host's: its agent's), SDK 1.6.
     virtual void trash(const QUrl &url, const QObject *context, Written done) = 0;
     // Changes to `url` reach fileChanged() until as many unwatch() (FileWatch's, SDK 1.6).

@@ -146,7 +146,9 @@ Guidance for AI agents working in this repository.
   as mkdir -p, a trailing '/' a folder —, Open ⌘↓, Rename in place F2, Duplicate, Move to Trash ⌘Delete or
   Delete, confirmed, Cut/Copy/Paste — the Edit menu's, acting on the tree
   while it has the focus —, Copy Path ⌥⌘C, Reveal in Finder ⌥⌘R; shortcuts
-  only while the tree has the focus); a plugin's letter and color per file
+  only while the tree has the focus); its rows dragged out as file URLs (as
+  the Finder's: onto the Finder, a terminal, the Agents plugin's
+  conversation); a plugin's letter and color per file
   (git's status: `FileDecorations`, a QML singleton the SDK's
   `Files::decorate()` fills by folder; `at(url)` again when `revision`
   moves; a folder above one gets a dot, an ignored file is dimmed); text, icon
@@ -614,7 +616,9 @@ Guidance for AI agents working in this repository.
   SDK 1.11; `Workspace.preview()` (a file at a line in the active split, the
   focus left alone, the document a preview opened closed by the next unless
   edited: `PluginHost::previewRequested`, `EditorWindow.previewFile()`,
-  `EditorPane.showLine()`; the Agents plugin's Follow) — SDK 1.12. Plugins see only these: nothing of the
+  `EditorPane.showLine()`; the Agents plugin's Follow) — SDK 1.12;
+  `Files::find()` (a folder's files by name: `PluginHost`'s `FileSearch`,
+  dropped a minute after the last find; the Agents plugin's `@`) — SDK 1.13. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

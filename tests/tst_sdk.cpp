@@ -800,6 +800,17 @@ void TestSdk::readsAndWritesFilesHere()
     QCOMPARE(listed.constFirst().name, u"in"_s);
     QVERIFY(listed.constFirst().folder());
 
+    // As Find File finds them: by name, best first.
+    createFile(m_files, u"made/infolders.cpp"_s, "x");
+    std::optional<QList<QUrl>> found;
+    kode::sdk::Files::find(QUrl::fromLocalFile(m_files.path()), u"folders"_s, 5, nullptr, [&found](QList<QUrl> urls) {
+        found = std::move(urls);
+    });
+    QTRY_VERIFY(found.has_value());
+    QCOMPARE(found->size(), 2);
+    QCOMPARE(found->constFirst().fileName(), u"folders.txt"_s);
+    QCOMPARE(found->constLast().fileName(), u"infolders.cpp"_s);
+
     // Not called once its context is gone.
     bool called{false};
     {

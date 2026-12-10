@@ -10,6 +10,7 @@
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QPointer>
+#include <QTimer>
 #include <QUrl>
 
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -24,6 +25,7 @@ namespace kode
 class OpenDocuments;
 class TextDocument;
 class Plugins;
+class FileSearch;
 
 // What plugins reach of Kode (docs/PLUGINS.md, section 4): the SDK's host,
 // over OpenDocuments and the files here and on hosts. Main.qml tells it the
@@ -108,6 +110,13 @@ public:
     void stat(const QUrl &url, const QObject *context, Stated done) override;
     void trash(const QUrl &url, const QObject *context, Written done) override;
     void list(const QUrl &folder, const QObject *context, Listed done) override;
+    void findFiles(
+        const QUrl &folder,
+        const QString &query,
+        qint32 limit,
+        const QObject *context,
+        const std::function<void(QList<QUrl>)> &done
+    ) override;
     void decorateFiles(const QUrl &folder, const QList<sdk::FileDecoration> &files) override;
     void setProblems(const QString &source, const QUrl &file, const QList<sdk::Problem> &problems) override;
     void clearProblems(const QString &source) override;
@@ -146,6 +155,8 @@ private:
     // A host's watched path changed: its URLs' fileChanged().
     void hostChanged(const QString &path);
     static constexpr quint64 FollowingEdits{1U};
+    // Files::find()'s waiting answer has a context (gone: not answered).
+    static constexpr quint64 FindGuarded{2U};
 
     void sync();
     // The usable plugins' contributed language servers, formatters and linters, pushed to the tables.
@@ -156,8 +167,14 @@ private:
     [[nodiscard]] TextDocument *textOf(quint64 id) const;
     // The plugins' problems in `document`'s file, every source's.
     void showProblems(Document &document) const;
+    // Files::find()'s waiting answer, once the search has listed and filtered.
+    void answerFind();
 
     QPointer<OpenDocuments> m_open;
+    // Files::find(): made on the first, listing while finds come, dropped after a minute without.
+    std::unique_ptr<FileSearch> m_fileSearch;
+    std::function<void(QList<QUrl>)> m_findDone;
+    QPointer<const QObject> m_findContext;
     std::unique_ptr<Plugins> m_plugins;
     QPointer<Document> m_active;
     QPointer<sdk::ViewRef> m_activeView;
@@ -169,8 +186,10 @@ private:
     // The plugins' problems by source, then file: shown in a document as it opens or loads.
     QHash<QString, QHash<QUrl, QList<sdk::Problem>>> m_problems;
     QFileSystemWatcher m_watcher;
+    QTimer m_findIdle;
     quint64 m_next{1};
     quint64 m_flags{0};
+    qint64 m_findLimit{0};
 };
 
 } // namespace kode

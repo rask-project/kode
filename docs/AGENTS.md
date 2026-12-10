@@ -8,7 +8,7 @@ on the process's stdio), `Process` runs where the folder is (a host,
 through its agent), `Http` fetches, `Secrets` keeps keys, `Workspace`
 compares and opens, `ViewRef` edits in one undo step.
 
-Status: **in progress** — A0–A11 done; A12–A16 bring the
+Status: **in progress** — A0–A12 done; A13–A16 bring the
 rest of the protocol and what editors add around it, A17 releases the
 plugin. Stages are marked ✅ done · 🚧 in progress · ⬜ not started.
 
@@ -129,7 +129,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A9 — MCP servers given to the agent | ✅ |
 | A10 — The stream's newer updates: plans by id, notices, compaction, subagents; `$/cancel_request` | ✅ |
 | A11 — Following the agent: its tool calls' places | ✅ |
-| A12 — From the editor: Ask Agent, `@` files, files dropped | ⬜ |
+| A12 — From the editor: Ask Agent, `@` files, files dropped | ✅ |
 | A13 — Review by change; a turn's edits undone | ⬜ |
 | A14 — The page: queued prompts, a turn's end told, search, export | ⬜ |
 | A15 — The registry: binary distributions, refreshed | ⬜ |
@@ -383,7 +383,7 @@ tabs' bar, kept in the plugin's settings; a subagent's places followed too.
 Places come only with the agent's file tools (Claude's Read, Edit, Write,
 Grep, Glob): its shell commands carry none.
 
-### A12 — From the editor ⬜
+### A12 — From the editor ✅
 
 Ask Agent (the editor's right-click menu, `editor/context`, and a
 shortcut): the page shown, the selection attached (as A4's), the composer
@@ -395,6 +395,14 @@ sidebar's drag (file URLs, as the Finder takes them) is Kode's side, in
 `Sidebar.qml`. **Done when:** a selection is asked about from the editor,
 a file is mentioned with `@` and another dropped from the sidebar, the
 agent reading each.
+
+Done with SDK 1.13's `Files::find(folder, query, limit, context, done)`:
+Kode's `FileSearch` (⌘K's listing and scores, here or on a host), the
+listing kept while finds come and dropped a minute after the last. Ask
+Agent is the plugin's first command (`agents.ask`, ⌘⌥⌃A), its service
+(`Service.qml`) made when it is first asked; with no conversation open the
+selection waits for the next one. A dropped file that is not an image or
+audio goes as a `resource_link`, as a mention does.
 
 ### A13 — Review by change; a turn's edits undone ⬜
 

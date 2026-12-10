@@ -87,6 +87,22 @@ void Files::trash(const QUrl &url, const QObject *context, std::function<void(st
     host->trash(url, context, std::move(done));
 }
 
+void Files::find(
+    const QUrl &folder,
+    const QString &query,
+    qint32 limit,
+    const QObject *context,
+    const std::function<void(QList<QUrl>)> &done
+)
+{
+    Host *const host{Host::instance()};
+    if (host == nullptr) {
+        done({});
+        return;
+    }
+    host->findFiles(folder, query, limit, context, done);
+}
+
 void Files::list(
     const QUrl &folder,
     const QObject *context,

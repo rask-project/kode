@@ -45,6 +45,17 @@ public:
         const QObject *context,
         std::function<void(std::expected<QList<FileEntry>, QString>)> done
     );
+    // SDK 1.13: the files under `folder` whose name matches `query`, best
+    // first, as Kode's Find File (⌘K) finds them (build folders, .git and
+    // node_modules aside; a host's listed there); at most `limit`. A newer
+    // find answers an older one still waiting with nothing.
+    static void find(
+        const QUrl &folder,
+        const QString &query,
+        qint32 limit,
+        const QObject *context,
+        const std::function<void(QList<QUrl>)> &done
+    );
     // SDK 1.6: a file or folder to the Trash (on a host, its own).
     static void trash(const QUrl &url, const QObject *context, std::function<void(std::expected<void, QString>)> done);
     // SDK 1.6: the sidebar's decorations of the files under `folder`,

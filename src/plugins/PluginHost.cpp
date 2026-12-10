@@ -1,3 +1,4 @@
+#include "FileSearch.h"
 #include "PluginHost.h"
 
 #include "PluginProcess.h"
@@ -31,6 +32,9 @@ namespace kode
 
 namespace
 {
+
+// Files::find()'s listing kept this long after the last find.
+constexpr qint32 kFindIdleMs{60'000};
 
 sdk::FileEntry entryOf(const QFileInfo &info)
 {
@@ -201,6 +205,9 @@ PluginHost::PluginHost(OpenDocuments &documents, QQmlEngine *engine, QObject *pa
         }
         emit fileChanged(QUrl::fromLocalFile(path));
     });
+    m_findIdle.setSingleShot(true);
+    m_findIdle.setInterval(kFindIdleMs);
+    connect(&m_findIdle, &QTimer::timeout, this, [this]() { m_fileSearch.reset(); });
     documents.setViewers(
         [plugins = m_plugins.get()](const QUrl &file) { return plugins->viewerFor(file); },
         [plugins = m_plugins.get()](const QUrl &file) { return plugins->previewFor(file); }
@@ -890,6 +897,54 @@ void PluginHost::diffLines(
         },
         std::move(done)
     );
+}
+
+void PluginHost::findFiles(
+    const QUrl &folder,
+    const QString &query,
+    qint32 limit,
+    const QObject *context,
+    const std::function<void(QList<QUrl>)> &done
+)
+{
+    if (m_findDone) {
+        std::exchange(m_findDone, {})({});
+    }
+    if (m_fileSearch == nullptr) {
+        m_fileSearch = std::make_unique<FileSearch>();
+        connect(m_fileSearch.get(), &FileSearch::modelReset, this, &PluginHost::answerFind);
+    }
+    m_findIdle.start();
+    const bool same{m_fileSearch->folder() == folder && m_fileSearch->query() == query && m_fileSearch->active()};
+    // Set up first: a search not yet active filters at once, before it has listed.
+    m_fileSearch->setFolder(folder);
+    m_fileSearch->setActive(true);
+    m_fileSearch->setQuery(query);
+    m_findDone = done;
+    m_findContext = context;
+    m_flags = context != nullptr ? (m_flags | FindGuarded) : (m_flags & ~FindGuarded);
+    m_findLimit = limit;
+    // Nothing new to filter: the matches stand.
+    if (same && !m_fileSearch->listing()) {
+        answerFind();
+    }
+}
+
+void PluginHost::answerFind()
+{
+    if (!m_findDone || m_fileSearch == nullptr || m_fileSearch->listing()) {
+        return;
+    }
+    QList<QUrl> found;
+    const auto count{static_cast<qint32>(std::min<qint64>(m_fileSearch->count(), m_findLimit))};
+    found.reserve(count);
+    for (qint32 row{0}; row < count; ++row) {
+        found.append(m_fileSearch->fileAt(row));
+    }
+    const auto done{std::exchange(m_findDone, {})};
+    if ((m_flags & FindGuarded) == 0U || m_findContext != nullptr) {
+        done(std::move(found));
+    }
 }
 
 void PluginHost::list(const QUrl &folder, const QObject *context, Listed done)

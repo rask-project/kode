@@ -33,6 +33,17 @@ Host::~Host()
     }
 }
 
+void Host::findFiles(
+    const QUrl & /*folder*/,
+    const QString & /*query*/,
+    qint32 /*limit*/,
+    const QObject * /*context*/,
+    const std::function<void(QList<QUrl>)> &done
+)
+{
+    done({});
+}
+
 Host *Host::instance() noexcept
 {
     return current().data();
