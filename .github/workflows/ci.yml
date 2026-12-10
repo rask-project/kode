@@ -64,7 +64,7 @@ jobs:
         run: echo "sha=$(git -C external/syntax-highlighting rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the dependency build
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             build/ci/deps
@@ -87,7 +87,7 @@ jobs:
         run: brew install ninja
 
       # The Linux hosts' agents, bundled beside this Mac's.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: kode-remote-linux-*
           path: ${{ runner.temp }}/agents
@@ -121,7 +121,7 @@ jobs:
           cmake --build build/ci --target package-macos
           codesign --verify --deep --strict build/ci/dist/Kode.app
           ditto -c -k --sequesterRsrc --keepParent build/ci/dist/Kode.app "$RUNNER_TEMP/Kode.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kode-${{ github.sha }}
           path: ${{ runner.temp }}/Kode.zip

@@ -30,7 +30,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src" -w /src alpine:3.22 \
             sh tools/build-remote.sh "${{ inputs.version }}" build/agents
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kode-remote-linux-${{ matrix.arch }}
           path: build/agents
