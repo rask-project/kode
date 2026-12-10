@@ -186,6 +186,11 @@ void Workspace::notify(const QString &title, const QString &body, const QString 
     d->host->notify(title, body, tag);
 }
 
+void Workspace::openNew(const QString &text, const QString &syntax)
+{
+    d->host->openNew(text, syntax);
+}
+
 void Workspace::openText(const QUrl &file, const QString &text, const QString &title)
 {
     d->host->openText(file, text, title);

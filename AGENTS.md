@@ -630,7 +630,9 @@ Guidance for AI agents working in this repository.
   notification: `PluginHost::notificationRequested`, posted by `Main.qml`
   through `Rask.Application`'s `Notifications`, whose `activated(tag)` goes
   back as `PluginHost.activateNotification()` → `notificationActivated()`;
-  the Agents plugin's turn's end) — SDK 1.15. Plugins see only these: nothing of the
+  the Agents plugin's turn's end) — SDK 1.15; `Workspace.openNew()` (a new
+  untitled document holding a text, unsaved: `PluginHost::openNew()`,
+  `showRequested`; the Agents plugin's export) — SDK 1.16. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

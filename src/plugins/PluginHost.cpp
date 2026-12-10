@@ -744,6 +744,16 @@ void PluginHost::openText(const QUrl &file, const QString &text, const QString &
     }
 }
 
+void PluginHost::openNew(const QString &text, const QString &syntax)
+{
+    Document *const document{m_open->create()};
+    TextDocument *const content{document->textDocument()};
+    content->setSyntax(syntax);
+    // An edit, not the text it was read with: unsaved until saved.
+    content->replace(0, 0, text, false, {});
+    emit showRequested(document);
+}
+
 void PluginHost::watch(const QUrl &url)
 {
     if (++m_watched[url] > 1) {

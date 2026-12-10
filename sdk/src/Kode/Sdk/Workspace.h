@@ -74,6 +74,9 @@ public:
     // (reviewCompleted()): writing it is the plugin's. Asked again with the
     // same file and titles, the texts are replaced and the choices start over.
     Q_INVOKABLE void review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles);
+    // SDK 1.16: a new untitled document holding `text`, unsaved (saving asks where), in the
+    // active split; `syntax` a highlighting's name ("Markdown"), empty: none.
+    Q_INVOKABLE void openNew(const QString &text, const QString &syntax = {});
     // SDK 1.6: `file`'s `text` as it was (`title`: the revision, as "a1b2c3d"), read-only in a
     // split, highlighted by the file's name; again for the same file and title: the same document.
     Q_INVOKABLE void openText(const QUrl &file, const QString &text, const QString &title);

@@ -115,6 +115,13 @@ public:
         compare(file, before, after, titles);
     }
     virtual void openText(const QUrl &file, const QString &text, const QString &title) = 0;
+    // A new untitled document with `text` (Workspace's openNew(), SDK 1.16). A host without them
+    // opens none.
+    virtual void openNew(const QString &text, const QString &syntax)
+    {
+        (void) text;
+        (void) syntax;
+    }
     // The system's notification; notificationActivated(tag) on a click (Workspace's, SDK 1.15). A host
     // without them shows none.
     virtual void notify(const QString &title, const QString &body, const QString &tag)

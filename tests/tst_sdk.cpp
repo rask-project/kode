@@ -724,6 +724,22 @@ void TestSdk::notifiesThroughKode()
     QCOMPARE(activated.at(0).at(0).toString(), u"agents/s1"_s);
 }
 
+void TestSdk::opensANewDocumentThroughKode()
+{
+    kode::OpenDocuments documents;
+    const kode::PluginHost host{documents};
+    const QSignalSpy shown{&host, &kode::PluginHost::showRequested};
+    Workspace::shared()->openNew(u"# Notes\n"_s, u"Markdown"_s);
+    QCOMPARE(shown.count(), 1);
+    auto *const document{shown.at(0).at(0).value<kode::Document *>()};
+    QVERIFY(document != nullptr);
+    QVERIFY(document->fileUrl().isEmpty());
+    QCOMPARE(document->textDocument()->text(), u"# Notes\n"_s);
+    QCOMPARE(document->textDocument()->syntax(), u"Markdown"_s);
+    QVERIFY(document->modified());
+    QCOMPARE(documents.count(), 1);
+}
+
 void TestSdk::opensTextThroughKode()
 {
     kode::OpenDocuments documents;

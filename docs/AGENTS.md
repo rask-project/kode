@@ -131,7 +131,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A11 — Following the agent: its tool calls' places | ✅ |
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ✅ |
 | A13 — Review by change; a turn's edits undone | ✅ |
-| A14 — The page: queued prompts, a turn's end told, search, export | 🚧 |
+| A14 — The page: queued prompts, a turn's end told, search, export | ✅ |
 | A15 — The registry: binary distributions, refreshed | ⬜ |
 | A16 — `MarkdownView`: one selection across text and drawings | ⬜ |
 | A17 — Tests, the guide, the release | ⬜ |
@@ -437,7 +437,7 @@ one undo step, a file the turn made to the Trash) while it is as the turn left
 it, the rest listed as not restored. A write or an undo into an open document
 with nothing unsaved saves it too: an agent's own tools read the file.
 
-### A14 — The page 🚧
+### A14 — The page ✅
 
 Prompts sent while a turn runs wait in a queue above the composer (each
 editable, × removes it), sent in order as turns end; Stop keeps the queue.
@@ -476,6 +476,13 @@ as the editor's). The matches are marked in the texts by Rask's
 `TextMarks` (new: a find's matches in a TextEdit), the Markdown plugin's
 `MarkdownView` through its `marked` (kode-markdown 0.4.0); thoughts and
 tool output, plain labels, are opened unmarked.
+
+Export: done with SDK 1.16's `Workspace.openNew(text, syntax)` (a new
+untitled document holding a text, unsaved) — the page's share button: Open
+as New Document (Markdown) or Save as Markdown… (`Files.writeText()`);
+`Transcript.markdown()`: the title, the prompts and messages under who wrote
+them, thoughts quoted, tool calls by title with their output fenced, plans
+as task lists, what was asked and answered in italics.
 
 ### A15 — The registry ⬜
 

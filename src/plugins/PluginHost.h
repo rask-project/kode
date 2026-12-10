@@ -105,6 +105,7 @@ public:
     // A notification of `tag` clicked (Main.qml, from Rask's Notifications): its plugin's notificationActivated().
     Q_INVOKABLE void activateNotification(const QString &tag);
     void openText(const QUrl &file, const QString &text, const QString &title) override;
+    void openNew(const QString &text, const QString &syntax) override;
     void merge(const QUrl &file, const QString &text) override;
     void watch(const QUrl &url) override;
     void unwatch(const QUrl &url) override;
