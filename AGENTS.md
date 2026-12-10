@@ -72,8 +72,8 @@ Guidance for AI agents working in this repository.
   the sidebar gives way first, the right panel gets what is left; the
   window's minimum width fits splits, panel and sidebar, none under another): the `Sidebar` with the
   window's `folder` (hidden without one; the sidebar button after the
-  window buttons, ⌃⌘S; View > Sidebar Pages, ⌘1…⌘9, and Panel Pages,
-  ⌥⌘1…⌥⌘9, as Xcode's navigators and inspectors: a page's shortcut shows
+  window buttons, ⌃⌘S; View > Bottom Panel Pages, ⌘1…⌘9, Right Panel
+  Pages, ⌥⌘1…⌥⌘9, and Sidebar Pages, ⌃⌘1…⌃⌘9, each by its place's order: a page's shortcut shows
   it, or hides the sidebar or its panel when it is the one shown), its splits reach the top
   (the bars of the splits there fill the title bar, the top-left one after
   the window buttons), Ctrl+Tab for the active split's switcher, its splits (`Splits` + `PaneLayout`), the menus
@@ -232,7 +232,7 @@ Guidance for AI agents working in this repository.
   session. Shown and hidden by View > Show Right Panel (⌥⌘0, the button at
   the title bar's right, `panelButton`; the top-right split's bar ends
   before it: `trailingInset`) and Show Bottom Panel (⇧⌘Y, the status bar's
-  page buttons); View > Panel Pages, ⌥⌘1…, a page on its side; both hidden
+  page buttons); View > Bottom Panel Pages (⌘1…) and Right Panel Pages (⌥⌘1…); both hidden
   by Escape twice in the editor, as Qt Creator's (`EditorView::escapeRepeated`,
   `EditorPane.panelsDismissed`). Its page,
   `ApplyFixes.qml` (Apply Fixes…, Analyze Project; at the bottom its

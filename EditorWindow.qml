@@ -233,8 +233,8 @@ ApplicationWindow {
         root.panelVisible = true;
     }
 
-    function togglePanelPage(index: int) {
-        const page = root.panelPages[index];
+    function togglePanelPage(key: string) {
+        const page = root.panelPages.find(page => page.key === key);
         if (!page)
             return;
         if (!root.isPanelPageShown(page.key)) {
@@ -1307,7 +1307,56 @@ ApplicationWindow {
                     onTriggered: root.bottomPanelVisible = !root.bottomShown
                 }
             }
-            // Each page, as Xcode's navigators (⌘1…) and inspectors (⌥⌘1…): Kode's, then the plugins'.
+            // Each page by its place: the bottom panel's ⌘1…, the right one's ⌥⌘1…, the sidebar's ⌃⌘1…;
+            // Kode's, then the plugins'.
+            Menu {
+                id: bottomPagesMenu
+
+                title: qsTr("Bottom Panel Pages")
+
+                Instantiator {
+                    model: root.bottomPages
+
+                    delegate: PageMenuItem {
+                        required property var modelData
+
+                        title: modelData.title
+                        modifiers: "Ctrl"
+                        shown: root.isPanelPageShown(modelData.key)
+                        onChosen: root.togglePanelPage(modelData.key)
+                    }
+
+                    onObjectAdded: (index, object) => {
+                        bottomPagesMenu.insertItem(index, object);
+                        (object as PageMenuItem).added();
+                    }
+                    onObjectRemoved: (index, object) => bottomPagesMenu.removeItem(object)
+                }
+            }
+            Menu {
+                id: rightPagesMenu
+
+                title: qsTr("Right Panel Pages")
+
+                Instantiator {
+                    model: root.rightPages
+
+                    delegate: PageMenuItem {
+                        required property var modelData
+
+                        title: modelData.title
+                        modifiers: "Ctrl+Alt"
+                        shown: root.isPanelPageShown(modelData.key)
+                        onChosen: root.togglePanelPage(modelData.key)
+                    }
+
+                    onObjectAdded: (index, object) => {
+                        rightPagesMenu.insertItem(index, object);
+                        (object as PageMenuItem).added();
+                    }
+                    onObjectRemoved: (index, object) => rightPagesMenu.removeItem(object)
+                }
+            }
             Menu {
                 id: sidebarPagesMenu
 
@@ -1320,7 +1369,7 @@ ApplicationWindow {
                         required property string modelData
 
                         title: modelData
-                        modifiers: "Ctrl"
+                        modifiers: "Ctrl+Meta"
                         shown: root.sidebarVisible && sidebar.page === index
                         available: index === 0 || root.folder.toString() !== ""
                         onChosen: root.toggleSidebarPage(index)
@@ -1331,30 +1380,6 @@ ApplicationWindow {
                         (object as PageMenuItem).added();
                     }
                     onObjectRemoved: (index, object) => sidebarPagesMenu.removeItem(object)
-                }
-            }
-            Menu {
-                id: panelPagesMenu
-
-                title: qsTr("Panel Pages")
-
-                Instantiator {
-                    model: root.panelPages
-
-                    delegate: PageMenuItem {
-                        required property var modelData
-
-                        title: modelData.title
-                        modifiers: "Ctrl+Alt"
-                        shown: root.isPanelPageShown(modelData.key)
-                        onChosen: root.togglePanelPage(index)
-                    }
-
-                    onObjectAdded: (index, object) => {
-                        panelPagesMenu.insertItem(index, object);
-                        (object as PageMenuItem).added();
-                    }
-                    onObjectRemoved: (index, object) => panelPagesMenu.removeItem(object)
                 }
             }
             MenuItem {

@@ -227,7 +227,7 @@ so does the theme's version.
 | <kbd>⌥↩</kbd> / <kbd>⌃Space</kbd>                             | Quick fix / completions                            |
 | <kbd>⌃⇧I</kbd> / <kbd>⇧⌘B</kbd> / <kbd>⌥⇧↩</kbd>              | Format / analyze project / apply fixes             |
 | <kbd>⌥⌘0</kbd> / <kbd>⇧⌘Y</kbd>                               | Show or hide the right / bottom panel              |
-| <kbd>⌘1</kbd>… / <kbd>⌥⌘1</kbd>…                              | A sidebar / panel page                             |
+| <kbd>⌘1</kbd>… / <kbd>⌥⌘1</kbd>… / <kbd>⌃⌘1</kbd>…           | A bottom panel / right panel / sidebar page        |
 | <kbd>⌥⌘S</kbd>                                                | Save all                                           |
 | <kbd>⌃D</kbd>, <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>                  | Add a caret                                        |
 | <kbd>⌘U</kbd> / <kbd>⇧⌘U</kbd>                                | Select block / step back                           |

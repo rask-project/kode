@@ -1,13 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 
-// A page's item in View > Sidebar Pages or Panel Pages: ⌘1… by its index.
+// A page's item in View > Bottom Panel, Right Panel or Sidebar Pages: ⌘1… by its index.
 MenuItem {
     id: item
 
     required property int index
     property string title
-    // The shortcut's modifiers: "Ctrl" (⌘), "Ctrl+Alt" (⌥⌘).
+    // The shortcut's modifiers: "Ctrl" (⌘), "Ctrl+Alt" (⌥⌘), "Ctrl+Meta" (⌃⌘).
     property string modifiers
     property bool shown
     property bool available: true
