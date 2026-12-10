@@ -40,6 +40,15 @@ namespace kode::remote::ssh
 // `text` as one word for sh.
 [[nodiscard]] QString quote(const QString &text);
 
+// The command line (for sh) of an interactive login shell in `path` on
+// `destination`, through its master connection: a terminal's.
+[[nodiscard]] QString loginShellCommand(
+    const QString &destination,
+    const QString &controlFolder,
+    const QString &path,
+    const QString &identity = {}
+);
+
 // Prints the host's system, architecture, home and the SHA-256 of the
 // agent of `version` installed there ("none" when missing).
 [[nodiscard]] QString probeCommand(const QString &version);

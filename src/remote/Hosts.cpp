@@ -234,6 +234,16 @@ Setup Hosts::setup(const QString &destination) const
     };
 }
 
+QString Hosts::loginShellCommand(const QUrl &folder) const
+{
+    const QString destination{ssh::destinationOf(folder)};
+    if (destination.isEmpty()) {
+        return {};
+    }
+    const Setup ready{setup(destination)};
+    return ssh::loginShellCommand(destination, ready.controlFolder, folder.path(), ready.identity);
+}
+
 Host *Hosts::host(const QString &destination)
 {
     const QString name{destination.trimmed()};

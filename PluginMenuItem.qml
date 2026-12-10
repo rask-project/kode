@@ -7,6 +7,8 @@ MenuItem {
 
     // Its row of a PluginCommands: command, title, icon, shortcut.
     required property var model
+    // What it runs on: the sidebar's entry (its "sidebar/context" menu); empty from the others.
+    property url target
 
     // Once in its menu: Qt syncs a native item added after the menu was
     // built only when its action changes (as Open Recent's).
@@ -20,6 +22,6 @@ MenuItem {
     action: Action {
         // Not one of Kode's shortcuts: Plugins.reserveShortcuts() passes it by.
         objectName: "kode.pluginCommand"
-        onTriggered: Plugins.run(item.model.command)
+        onTriggered: Plugins.run(item.model.command, item.target)
     }
 }

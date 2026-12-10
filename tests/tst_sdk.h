@@ -27,6 +27,7 @@ private slots:
     void reviewsThroughKode();
     void notifiesThroughKode();
     void opensANewDocumentThroughKode();
+    void givesTerminalsTheirShellAndFont();
     void opensTextThroughKode();
     void showsTheActiveViewAndPages();
     void watchesFilesAndFolders();

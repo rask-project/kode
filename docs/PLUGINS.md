@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: **done** (P0–P10; P10's Agents 0.1.0 in the index). Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: P0–P10 **done** (P10's Agents 0.1.0 in the index); P11 (a terminal, `kode-konsoll`) in progress. Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -21,9 +21,10 @@ What drives the design: what each planned plugin needs from Kode.
 | CMake        | `kode-cmake`         | configure, build, run, presets and targets; errors in the documents                                                                                                         | processes with streamed output; a **panel page**; **diagnostics** of its own; telling the language servers the build folder                 |
 | Agents (ACP) | `kode-agents`        | a panel talking to an agent through the Agent Client Protocol (claude-code-acp, gemini-cli…)                                                                                | processes with JSON-RPC on stdio; documents' text as edited (unsaved), edits as one undo step, a diff to review them, prompts; a panel page |
 | Sufflør      | `kode-sufflor`       | suggestions after the caret as one types (ghost text) from a local model: llama.cpp's server (fill-in-the-middle, `/infill`); its model and speed in the status bar         | a **suggester** in the editor; HTTP (local first; TLS with P6); the API key in the Keychain; settings; a **status item** (model, tokens/s)  |
+| Konsoll      | `kode-konsoll`       | a terminal in the panel: Konsoll's own (its `terminal/` library embedded), tabs per folder, in the window's folder or on its host; the editor's font; files ⌘clicked opened in Kode            | a **panel page**; the window's folder; a login shell on a host through Kode's connection; the editor's font; the **sidebar's right-click menu** with its entry |
 
-Later ones fit the same points: a terminal (or handing off to Konsoll),
-tasks for other build systems, more viewers (PDF, hex).
+Later ones fit the same points: tasks for other build systems, more
+viewers (PDF, hex).
 
 ---
 
@@ -268,7 +269,7 @@ C++, as `LanguageServers` does; none blocks the GUI thread.
 | Service                 | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Over                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
 | `Plugin`                | its id, version, folder, `service`; `settings` (its own group of QSettings, the manifest's keys with their defaults); `activated()`; ✅ SDK 1.7: `setContext(key, value)`, a value its commands' `when` reads as `<id>.<key>` (empty: unset)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | —                                                                                             |
-| `Workspace`             | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `compare(url, before, after, titles)` (✅ SDK 1.6: two texts of a file side by side in a split, read-only: Kode's `DiffView`); ✅ SDK 1.10: `setBuildFolder(folder, build)`/`buildFolder(folder)`, `buildFolderChanged(folder)`: the build folder of a project chosen by a plugin (section 6); ✅ SDK 1.12: `preview(url, line)` (in the active split, the focus left alone, as a preview tab: the document it opened closed when the next shows another, unless edited); ✅ SDK 1.16: `openNew(text, syntax)` (a new untitled document holding `text`, unsaved); ✅ SDK 1.15: `notify(title, body, tag)` (the system's notification, Rask's `Notifications`; a click `notificationActivated(tag)`); ✅ SDK 1.14: `review(url, before, after, titles)` (a comparison accepted or rejected change by change, `reviewCompleted(url, text, rejected)`: `before` with the changes accepted)                                                                                                                                                                                                                                                                                                                                                                                                                 | `OpenDocuments`, `EditorWindow`                                                               |
+| `Workspace`             | per window (`WindowRef`): its folder (`file://` or `ssh://`), the active document and view, the open documents; `documentOpened/Closed/Saved`, `activeDocumentChanged`; `open(url, line, column)`, `compare(url, before, after, titles)` (✅ SDK 1.6: two texts of a file side by side in a split, read-only: Kode's `DiffView`); ✅ SDK 1.10: `setBuildFolder(folder, build)`/`buildFolder(folder)`, `buildFolderChanged(folder)`: the build folder of a project chosen by a plugin (section 6); ✅ SDK 1.12: `preview(url, line)` (in the active split, the focus left alone, as a preview tab: the document it opened closed when the next shows another, unless edited); ✅ SDK 1.16: `openNew(text, syntax)` (a new untitled document holding `text`, unsaved); ✅ SDK 1.17: `shellCommand(folder)` (sh's command line of a login shell in an `ssh://` folder on its host, through Kode's master connection: a terminal's; empty for a folder here) and `editorFontFamily`/`editorFontSize` (the editor's font, `editorFontChanged()`); ✅ SDK 1.15: `notify(title, body, tag)` (the system's notification, Rask's `Notifications`; a click `notificationActivated(tag)`); ✅ SDK 1.14: `review(url, before, after, titles)` (a comparison accepted or rejected change by change, `reviewCompleted(url, text, rejected)`: `before` with the changes accepted)                                                                                                                                                                                                                                                                                                                                                                                                                 | `OpenDocuments`, `EditorWindow`                                                               |
 | `DocumentRef`           | url, name, syntax, modified, version (a counter of edits), `text()` (a copy: for a preview, after `changed()` settles), `textRange(position, count)`, `line(line)`, ✅ SDK 1.2: `lineAt(position)`/`lineStart(line)` (what a suggester reads around the caret), `applyEdits([{range, text}], version)` (one undo step, refused when the version moved), `save()`; ✅ SDK 1.11: `problems()` (its problems as Kode shows them — its server's, linter's, plugins' —, by line and column) and `problemsChanged()` | `Document`, `TextDocument`                                                                    |
 | `ViewRef`               | a split's view (a toolbar's `view`): its document, caret and selection, `presenting`; `select()`, `edit(edits, selection)` (one undo step), `focus()`; ✅ SDK 1.7: `escapePressed()`, Escape the editor left unused (no completion, suggestion, carets or search to dismiss)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `EditorView` (`PluginView`)                                                                   |
 | `Presenter`, `LineLook` | how a document's lines look (a manifest's presenter, C++): spans hidden, concealed, styled; marks (bullets, checkboxes, quote bars, table edges), pads, link targets, images (local files, under the line's text or in its place), a heading's level, a line's block (code, rule, table row, centered, collapsed: no room unless the caret is on it; joined, SDK 1.9: shown as typed with the line above, a block written over several lines); the caret's lines shown as typed. `linesChanged(first, last)` (SDK 1.4): only those lines counted and laid out again; `changed()`: all of them                                                                                                                                                                                                                            | `EditorView` (`LinePresenter`)                                                                |
@@ -297,7 +298,7 @@ each needs is in the last column.
 
 | Point                                      | Where                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Its component gets                                                                                  | Kode's change                                                                                                                                                                                                                                                               |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commands`                                 | a menu (`File`, `Edit`, `View`, `Navigate`, `Tools` — a new menu, shown when a plugin puts something in it —, `editor/context` (✅ the editor's right-click menu, after Kode's items)), a shortcut, `when` (`syntax`, `scheme` and, ✅ SDK 1.7, the plugin's own context keys, `<id>.<key> == value`: `Plugin.setContext()`; another plugin's keys are refused)                                                                                                                                                                                    | — (a `Command` handler in the service or the window's component)                                    | menus built from the plugins' commands (`Instantiator` of `Action`s); shortcut conflicts: Kode's win, listed in Settings > Plugins                                                                                                                                          |
+| `commands`                                 | a menu (`File`, `Edit`, `View`, `Navigate`, `Tools` — a new menu, shown when a plugin puts something in it —, `editor/context` (✅ the editor's right-click menu, after Kode's items), `sidebar/context` (✅ SDK 1.17: the sidebar's right-click menu, after Kode's items; the handler's `Command.target` is the entry it was opened on — a file or folder, the folder where none)), a shortcut, `when` (`syntax`, `scheme` and, ✅ SDK 1.7, the plugin's own context keys, `<id>.<key> == value`: `Plugin.setContext()`; another plugin's keys are refused)                                                                                                                                                                                    | — (a `Command` handler in the service or the window's component)                                    | menus built from the plugins' commands (`Instantiator` of `Action`s); shortcut conflicts: Kode's win, listed in Settings > Plugins                                                                                                                                          |
 | `toolbars`                                 | a bar under a split's bar while its document has one of the syntaxes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `view: ViewRef`                                                                                     | `EditorPane`'s `Loader` (`Plugins.toolbarFor()`)                                                                                                                                                                                                                            |
 | `presenters`                               | how the lines of a document of the syntaxes look in the editor (live preview)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `document: DocumentRef` (a `Presenter`, C++)                                                        | `EditorView`'s `presenter` (`Plugins.presenterFor()`, one per document): rows laid out with the look, headings over several rows, shapes drawn in one geometry node                                                                                                         |
 | `previews`                                 | a text file shown another way in its split (SVG), its text a toggle away (View > Show Source, ⌥⌘↩, the split's button), by UTType or extension as `viewers`: `{types, extensions, component}`; another split shows the text beside it, following its edits                                                                                                                                                                                                                                                                                                            | `viewer` (`ViewerRef`: `document`, the text it reads and edits; Kode saves and undoes it)           | `OpenDocuments` reads it as text, `Document.preview` naming the component (asked before the viewers: an SVG is an image too); `EditorPane` shows it while not `showingSource`                                                                                               |
@@ -613,6 +614,32 @@ where the folder is (on a host, there). The current document, selection
 and problems attachable to a prompt. All of it in `rask-project/kode-agents`,
 with the rest of the protocol (`docs/AGENTS.md`).
 
+### Konsoll
+
+`rask-project/kode-konsoll` (SDK 1.17): a terminal in Kode, Konsoll's own —
+Konsoll's `terminal/` library (`Konsoll.Terminal`: the VT emulator,
+scrollback, PTY sessions, renderer, links, images, shell integration),
+embeddable since Konsoll 3.8.1, built static and position independent from a
+submodule at a release tag and linked into the plugin's library with its QML
+plugin. A `panelPages` Terminal page at the bottom (movable as any page): the
+window's folder's terminals as tabs (+, ×; a shell that exits takes its
+tab), each a `TerminalSession` owned by the plugin (`Terminals`, by folder),
+so they run while the page — made while shown — is hidden; only the tab
+shown has a `TerminalView`. In the window's folder; on an `ssh://` folder on
+its host, through Kode's master connection (`Workspace.shellCommand()`, SDK
+1.17). The editor's font (`Workspace.editorFontFamily`/`editorFontSize`).
+`commands`: Show Terminal (⌃`) and New Terminal (⌃⇧`) in View, Open in
+Terminal in the sidebar's right-click menu (`sidebar/context`, SDK 1.17's
+`Command.target`). Keys: what Kode's menus would take is the terminal's
+(Qt's ShortcutOverride accepted for every key without ⌘: ⌃D, ⌃I, ⌃G, ⌥,
+F-keys) but ⌃Tab and ⌃`; ⌘'s stay Kode's (⌘C, ⌘V, ⌘A reach the terminal
+through the Edit menu's text elsewhere). A ⌘clicked file opens in Kode at
+its line; a program's notification (OSC 9, 777) is posted while Kode is in
+the background (`Workspace.notify()`). Settings: the cursor and its
+blinking. Left out for now: splits inside the page, Konsoll's agent status
+(its socket is the app's), drag-and-drop transfers over ssh (their askpass
+is Konsoll's executable), sessions restored with the folder.
+
 ### Sufflør
 
 `suggesters` for every syntax (`"*"`). llama.cpp's `/infill` as llama.vim and
@@ -656,6 +683,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P8 — Inline completion; Sufflør                                      | ✅     |
 | P9 — Building; CMake                                                 | ✅     |
 | P10 — Agents (ACP)                                                  | ✅     |
+| P11 — A terminal; Konsoll                                            | 🟡     |
 
 ### P0 — The SDK library and the host ✅
 
@@ -940,6 +968,28 @@ distributions downloaded here and on a host, the registry refreshed daily;
 one selection across a message's text and drawings, copied as Markdown;
 released (Agents 0.1.0, Markdown 0.5.0) and in the index.
 
+### P11 — A terminal; Konsoll 🟡
+
+The Konsoll plugin (section 11): Konsoll's embeddable terminal in a panel
+page. Kode's side, SDK 1.17: `Workspace.shellCommand()` (a login shell on
+a folder's host through Kode's connection: `remote::ssh::loginShellCommand()`,
+`Hosts::loginShellCommand()`), the editor's font for plugins
+(`PluginHost`'s `editorFontFamily`/`editorFontSize`, bound from `Main.qml`
+to `Preferences`), the sidebar's right-click menu for plugins'
+commands (`sidebar/context`, `Command.target`, `Plugins::run(command,
+target)`).
+**Done when:** a terminal opens in the window's folder from View, the
+sidebar and the page's +, here and on a host's folder, ⌃C/⌃D and the
+editor's shortcuts reach the shell, and the plugin is in the index.
+**Status:** ✅ SDK 1.17 (tests: `tst_sdk::givesTerminalsTheirShellAndFont`,
+`tst_plugins`' `sidebar/context`). ✅ `rask-project/kode-konsoll` 0.1.0
+(Konsoll 3.8.1 beta 2's `terminal/`): the Terminal page, its tabs, the
+three commands, the keys, file links, notifications, settings; tests:
+`tst_shellstart`, `tst_tabs` (real shells), `tst_page` (the page loaded as
+Kode loads it). ⬜ Tried in Kode by hand, here and on a host; its repository
+on GitHub, released with a Kode that ships SDK 1.17, and its line in
+`kode-plugins`' `sources.json`.
+
 ---
 
 ## 13. Open decisions
@@ -967,4 +1017,6 @@ speculative API):
 - `Workspace.reveal(url)`: a file shown in the sidebar's tree.
 - `DocumentRef.lines(first, last)` and `textAround()`: `textRange()`,
   `line()`, `lineAt()` and `lineStart()` serve instead.
-- A `sidebar/context` menu for commands (the tree's right-click menu).
+
+(A `sidebar/context` menu for commands, planned here, came with SDK 1.17 for
+the Konsoll plugin's Open in Terminal.)

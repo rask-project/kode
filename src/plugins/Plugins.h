@@ -196,8 +196,8 @@ public:
     Q_INVOKABLE void setEnabled(const QString &id, bool enabled);
     // The commands for `menu` (File, Edit, View, Navigate, Tools).
     Q_INVOKABLE [[nodiscard]] kode::PluginCommands *commandsIn(const QString &menu) const;
-    // Runs `command`, activating its plugin first.
-    Q_INVOKABLE void run(const QString &command);
+    // Runs `command`, activating its plugin first; `target`: the sidebar's entry it runs on.
+    Q_INVOKABLE void run(const QString &command, const QUrl &target = {});
     // The shortcuts of `window`'s actions and shortcuts (the first window's): Kode's, which plugins' commands give way
     // to.
     Q_INVOKABLE void reserveShortcuts(QObject *window);

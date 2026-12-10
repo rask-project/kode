@@ -6,6 +6,7 @@
 #include <QRegularExpression>
 #include <QSet>
 
+#include <algorithm>
 #include <ranges>
 
 namespace kode::remote::ssh
@@ -133,6 +134,23 @@ QString quote(const QString &text)
     QString quoted{text};
     quoted.replace(QLatin1Char('\''), QLatin1String("'\\''"));
     return u'\'' + quoted + u'\'';
+}
+
+QString loginShellCommand(
+    const QString &destination,
+    const QString &controlFolder,
+    const QString &path,
+    const QString &identity
+)
+{
+    // Through sh whatever the login shell: its own syntax may not be sh's.
+    const QString remote{
+        shell(QStringLiteral("cd ") + quote(path) + QStringLiteral(" 2>/dev/null; exec \"${SHELL:-/bin/sh}\" -l"))
+    };
+    QStringList words{QStringLiteral("/usr/bin/ssh"), QStringLiteral("-t")};
+    words.append(arguments(destination, controlFolder, remote, identity));
+    std::ranges::transform(words, words.begin(), [](const QString &word) { return quote(word); });
+    return words.join(u' ');
 }
 
 QString probeCommand(const QString &version)

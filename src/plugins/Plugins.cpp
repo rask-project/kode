@@ -1149,14 +1149,14 @@ PluginCommands *Plugins::commandsIn(const QString &menu) const
     return m_commands.value(menu).data();
 }
 
-void Plugins::run(const QString &command)
+void Plugins::run(const QString &command, const QUrl &target)
 {
     const QString id{owner(command)};
     if (id.isEmpty() || !activate(id)) {
         return;
     }
     if (sdk::Command *const handler{m_handlers.value(command).data()}; handler != nullptr) {
-        handler->trigger();
+        handler->triggerOn(target);
     }
 }
 

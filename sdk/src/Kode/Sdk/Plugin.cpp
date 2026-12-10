@@ -121,6 +121,12 @@ void Command::setName(const QString &name)
 
 void Command::trigger()
 {
+    triggerOn({});
+}
+
+void Command::triggerOn(const QUrl &target)
+{
+    m_target = target;
     emit triggered();
 }
 

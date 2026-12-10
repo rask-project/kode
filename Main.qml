@@ -438,6 +438,17 @@ Item {
         property: "activeFolder"
         value: app.lastActiveWindow ? app.lastActiveWindow.folder : ""
     }
+    // The editor's font, which plugins' text can follow (a terminal's).
+    Binding {
+        target: PluginHost
+        property: "editorFontFamily"
+        value: Preferences.fontFamily
+    }
+    Binding {
+        target: PluginHost
+        property: "editorFontSize"
+        value: Preferences.fontSize
+    }
     Connections {
         function onFolderMoved(from: url, to: url) {
             const folder = OpenDocuments.cleanFolder(to);

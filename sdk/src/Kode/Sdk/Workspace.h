@@ -35,6 +35,9 @@ class KODE_SDK_EXPORT Workspace : public QObject
     Q_PROPERTY(kode::sdk::ViewRef *activeView READ activeView NOTIFY activeViewChanged)
     // The active window's folder (file:// or ssh://), empty without one.
     Q_PROPERTY(QUrl folder READ folder NOTIFY folderChanged)
+    // SDK 1.17: the editor's font (Settings > Editor), for a plugin's text that should look as the editor's.
+    Q_PROPERTY(QString editorFontFamily READ editorFontFamily NOTIFY editorFontChanged)
+    Q_PROPERTY(qint32 editorFontSize READ editorFontSize NOTIFY editorFontChanged)
 public:
     explicit Workspace(Host &host);
     ~Workspace() override;
@@ -51,6 +54,8 @@ public:
     [[nodiscard]] DocumentRef *activeDocument() const;
     [[nodiscard]] ViewRef *activeView() const;
     [[nodiscard]] QUrl folder() const;
+    [[nodiscard]] QString editorFontFamily() const;
+    [[nodiscard]] qint32 editorFontSize() const;
     // The open document of `file`, or null.
     Q_INVOKABLE [[nodiscard]] kode::sdk::DocumentRef *document(const QUrl &file) const;
     // The open document Kode knows by `id`, or null (Kode's, for the views it gives).
@@ -114,6 +119,11 @@ public:
     Q_INVOKABLE void setBuildFolder(const QUrl &folder, const QUrl &build);
     // SDK 1.10: what setBuildFolder() set for `folder`; empty: none.
     Q_INVOKABLE [[nodiscard]] QUrl buildFolder(const QUrl &folder) const;
+    // SDK 1.17: the command line (for sh) of a login shell in `folder` on its
+    // host, through Kode's connection to it (no second sign-in): a
+    // terminal's for an ssh:// folder. Empty for a folder of this Mac (the
+    // shell starts there) or a host Kode does not know.
+    Q_INVOKABLE [[nodiscard]] QString shellCommand(const QUrl &folder) const;
 
 signals:
     void documentsChanged();
@@ -135,6 +145,8 @@ signals:
     void notificationActivated(const QString &tag);
     // SDK 1.10: setBuildFolder() changed `folder`'s.
     void buildFolderChanged(const QUrl &folder);
+    // SDK 1.17.
+    void editorFontChanged();
 
 private:
     std::unique_ptr<WorkspacePrivate> d;

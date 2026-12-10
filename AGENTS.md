@@ -151,7 +151,7 @@ Guidance for AI agents working in this repository.
   TreeView takes as entries arrive; a name may be a path, its folders made
   as mkdir -p, a trailing '/' a folder —, Open ⌘↓, Rename in place F2, Duplicate, Move to Trash ⌘Delete or
   Delete, confirmed, Cut/Copy/Paste — the Edit menu's, acting on the tree
-  while it has the focus —, Copy Path ⌥⌘C, Reveal in Finder ⌥⌘R; shortcuts
+  while it has the focus —, Copy Path ⌥⌘C, Reveal in Finder ⌥⌘R, then the plugins' `sidebar/context` commands, run on the entry; shortcuts
   only while the tree has the focus); its rows dragged out as file URLs (as
   the Finder's: onto the Finder, a terminal, the Agents plugin's
   conversation); a plugin's letter and color per file
@@ -634,7 +634,12 @@ Guidance for AI agents working in this repository.
   back as `PluginHost.activateNotification()` → `notificationActivated()`;
   the Agents plugin's turn's end) — SDK 1.15; `Workspace.openNew()` (a new
   untitled document holding a text, unsaved: `PluginHost::openNew()`,
-  `showRequested`; the Agents plugin's export) — SDK 1.16. Plugins see only these: nothing of the
+  `showRequested`; the Agents plugin's export) — SDK 1.16; `Workspace.shellCommand()` (a login shell in an
+  ssh:// folder on its host through Kode's master connection: `Hosts::loginShellCommand()`,
+  `remote::ssh::loginShellCommand()`), `Workspace.editorFontFamily`/`editorFontSize` (`PluginHost`'s,
+  bound from `Main.qml` to `Preferences`), the `sidebar/context` menu (`Sidebar.qml`'s right-click
+  menu, `PluginMenuItem.target` → `Plugins::run(command, target)` → `Command.target`; the Konsoll
+  plugin's terminal) — SDK 1.17. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

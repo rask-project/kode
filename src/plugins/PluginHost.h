@@ -39,6 +39,9 @@ class PluginHost : public sdk::Host
                    activeDocumentChanged)
     Q_PROPERTY(QUrl activeFolder READ activeFolder WRITE setActiveFolder NOTIFY activeFolderChanged)
     Q_PROPERTY(kode::sdk::ViewRef *activeView READ activeView WRITE setActiveView NOTIFY activeViewChanged)
+    // The editor's font, for plugins (Main.qml binds Preferences').
+    Q_PROPERTY(QString editorFontFamily READ editorFontFamily WRITE setEditorFontFamily NOTIFY editorFontChanged)
+    Q_PROPERTY(qint32 editorFontSize READ editorFontSize WRITE setEditorFontSize NOTIFY editorFontChanged)
     // What the status bars show of the plugins' notifications; null: none.
     Q_PROPERTY(kode::sdk::Notification *notification READ notification NOTIFY notificationChanged)
 public:
@@ -97,6 +100,11 @@ public:
     void followMove(const QUrl &from, const QUrl &to) override;
     void setBuildFolder(const QUrl &folder, const QUrl &build) override;
     [[nodiscard]] QUrl buildFolder(const QUrl &folder) const override;
+    [[nodiscard]] QString shellCommand(const QUrl &folder) const override;
+    [[nodiscard]] QString editorFontFamily() const override { return m_fontFamily; }
+    void setEditorFontFamily(const QString &family);
+    [[nodiscard]] qint32 editorFontSize() const override { return static_cast<qint32>(m_fontSize); }
+    void setEditorFontSize(qint32 size);
     // Main.qml's answer to folderCloseRequested().
     Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
@@ -188,6 +196,7 @@ private:
     QPointer<Document> m_active;
     QPointer<sdk::ViewRef> m_activeView;
     QUrl m_folder;
+    QString m_fontFamily{QStringLiteral("Menlo")};
     QHash<quint64, QPointer<Document>> m_documents;
     QHash<const Document *, quint64> m_ids;
     // The plugins' watched URLs, counted (FileWatch); those here through m_watcher.
@@ -199,6 +208,7 @@ private:
     quint64 m_next{1};
     quint64 m_flags{0};
     qint64 m_findLimit{0};
+    qint64 m_fontSize{13};
 };
 
 } // namespace kode

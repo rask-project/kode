@@ -141,6 +141,15 @@ public:
     // The build folder of `folder`'s project; empty: Kode's choice (Workspace's, SDK 1.10).
     virtual void setBuildFolder(const QUrl &folder, const QUrl &build) = 0;
     [[nodiscard]] virtual QUrl buildFolder(const QUrl &folder) const = 0;
+    // A login shell in `folder` on its host, for sh (Workspace's shellCommand(), SDK 1.17); empty: none.
+    [[nodiscard]] virtual QString shellCommand(const QUrl &folder) const
+    {
+        (void) folder;
+        return {};
+    }
+    // The editor's font (Workspace's, SDK 1.17): editorFontChanged() when it changes.
+    [[nodiscard]] virtual QString editorFontFamily() const { return QStringLiteral("Menlo"); }
+    [[nodiscard]] virtual qint32 editorFontSize() const { return 13; }
 
     // Files here or on a host; `done` runs on the GUI thread, unless `context` went first.
     virtual void readFile(const QUrl &file, const QObject *context, BytesRead done) = 0;
@@ -204,6 +213,7 @@ signals:
     void reviewCompleted(const QUrl &file, const QString &text, const QList<kode::sdk::LineChange> &rejected);
     void notificationActivated(const QString &tag);
     void buildFolderChanged(const QUrl &folder);
+    void editorFontChanged();
     void documentClosed(quint64 id);
     // Its text changed (an edit, a reload).
     void documentEdited(quint64 id);

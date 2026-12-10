@@ -259,6 +259,15 @@ void TestPlugins::readsAManifest()
     QVERIFY2(context.has_value(), qPrintable(context.error()));
     QCOMPARE(context->commands.constFirst().menu, u"editor/context"_s);
 
+    // The sidebar's right-click menu.
+    const auto sidebarContext{kode::plugins::readManifest(
+        manifestWith(u"\"title\": \"Run\""_s, u"\"title\": \"Run\", \"menu\": \"sidebar/context\""_s),
+        1,
+        0
+    )};
+    QVERIFY2(sidebarContext.has_value(), qPrintable(sidebarContext.error()));
+    QCOMPARE(sidebarContext->commands.constFirst().menu, u"sidebar/context"_s);
+
     // A sidebar page shown in repositories only.
     const auto page{kode::plugins::readManifest(
         manifestWith(

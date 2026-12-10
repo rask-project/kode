@@ -322,7 +322,8 @@ std::expected<void, QString> readContributions(Manifest &manifest, const QJsonOb
 
 const QStringList &menus()
 {
-    static const QStringList names{u"File"_s, u"Edit"_s, u"View"_s, u"Navigate"_s, u"Tools"_s, u"editor/context"_s};
+    static const QStringList
+        names{u"File"_s, u"Edit"_s, u"View"_s, u"Navigate"_s, u"Tools"_s, u"editor/context"_s, u"sidebar/context"_s};
     return names;
 }
 

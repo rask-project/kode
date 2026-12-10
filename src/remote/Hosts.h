@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE void answer(qint32 id, bool accepted, const QString &value);
     [[nodiscard]] QVariantMap identities() const { return m_identities; }
     void setIdentities(const QVariantMap &identities);
+    // A terminal's login shell in an ssh:// folder, through its host's master connection (sh's command line); empty
+    // for another URL.
+    [[nodiscard]] QString loginShellCommand(const QUrl &folder) const;
     // What a host's ssh runs with: the askpass environment, the folders.
     [[nodiscard]] Setup setup(const QString &destination) const;
     // A program's prompts through kode-askpass (ssh's and git's: a push's

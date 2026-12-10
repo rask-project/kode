@@ -16,6 +16,7 @@
 #include <Kode/Sdk/Http.h>
 #include <Kode/Sdk/JsonRpc.h>
 #include <Kode/Sdk/Notification.h>
+#include <Kode/Sdk/Plugin.h>
 #include <Kode/Sdk/Process.h>
 #include <Kode/Sdk/Secrets.h>
 #include <Kode/Sdk/Workspace.h>
@@ -738,6 +739,38 @@ void TestSdk::opensANewDocumentThroughKode()
     QCOMPARE(document->textDocument()->syntax(), u"Markdown"_s);
     QVERIFY(document->modified());
     QCOMPARE(documents.count(), 1);
+}
+
+void TestSdk::givesTerminalsTheirShellAndFont()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    Workspace &workspace{host.workspace()};
+
+    // A folder here: the shell starts there, no command; a host's: ssh to it through Kode's master connection.
+    QVERIFY(workspace.shellCommand(QUrl::fromLocalFile(u"/tmp"_s)).isEmpty());
+    const QString remote{workspace.shellCommand(QUrl{u"ssh://me@box/srv/my app"_s})};
+    QVERIFY2(remote.startsWith(u"'/usr/bin/ssh' '-t' "_s), qPrintable(remote));
+    QVERIFY2(remote.contains(u"ControlPath="_s), qPrintable(remote));
+    QVERIFY2(remote.contains(u"'--' 'me@box' "_s), qPrintable(remote));
+    QVERIFY2(remote.contains(u"/srv/my app"_s), qPrintable(remote));
+
+    // The editor's font, followed.
+    QSignalSpy font{&workspace, &Workspace::editorFontChanged};
+    host.setEditorFontFamily(u"SF Mono"_s);
+    host.setEditorFontSize(15);
+    QCOMPARE(font.count(), 2);
+    QCOMPARE(workspace.editorFontFamily(), u"SF Mono"_s);
+    QCOMPARE(workspace.editorFontSize(), 15);
+    host.setEditorFontSize(15);
+    QCOMPARE(font.count(), 2);
+
+    // A command run from the sidebar's menu knows its entry; from another menu, none.
+    kode::sdk::Command command;
+    command.triggerOn(QUrl{u"file:///work/app/src"_s});
+    QCOMPARE(command.target(), QUrl{u"file:///work/app/src"_s});
+    command.trigger();
+    QVERIFY(command.target().isEmpty());
 }
 
 void TestSdk::opensTextThroughKode()

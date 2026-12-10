@@ -78,6 +78,7 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
     connect(&host, &Host::reviewCompleted, this, &Workspace::reviewCompleted);
     connect(&host, &Host::notificationActivated, this, &Workspace::notificationActivated);
     connect(&host, &Host::buildFolderChanged, this, &Workspace::buildFolderChanged);
+    connect(&host, &Host::editorFontChanged, this, &Workspace::editorFontChanged);
 }
 
 Workspace::~Workspace() = default;
@@ -121,6 +122,21 @@ ViewRef *Workspace::activeView() const
 QUrl Workspace::folder() const
 {
     return d->host->activeFolder();
+}
+
+QString Workspace::editorFontFamily() const
+{
+    return d->host->editorFontFamily();
+}
+
+qint32 Workspace::editorFontSize() const
+{
+    return d->host->editorFontSize();
+}
+
+QString Workspace::shellCommand(const QUrl &folder) const
+{
+    return d->host->shellCommand(folder);
 }
 
 DocumentRef *Workspace::document(const QUrl &file) const

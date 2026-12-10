@@ -77,7 +77,9 @@ public:
 };
 
 // A command of the plugin's manifest, handled: `Command { name:
-// "markdown.preview"; onTriggered: … }`. Kode runs it from its menus.
+// "markdown.preview"; onTriggered: … }`. Kode runs it from its menus; from
+// the sidebar's (`sidebar/context`, SDK 1.17) with `target` the file or
+// folder it was opened on.
 class KODE_SDK_EXPORT Command
     : public QObject
     , public QQmlParserStatus
@@ -86,12 +88,17 @@ class KODE_SDK_EXPORT Command
     QML_ELEMENT
     Q_INTERFACES(QQmlParserStatus)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
+    // SDK 1.17: what the last run was on (the sidebar's entry); empty from the other menus.
+    Q_PROPERTY(QUrl target READ target NOTIFY triggered)
 public:
     explicit Command(QObject *parent = nullptr);
 
     [[nodiscard]] QString name() const { return m_name; }
     void setName(const QString &name);
+    [[nodiscard]] QUrl target() const { return m_target; }
     void trigger();
+    // Runs it on `target` (SDK 1.17).
+    void triggerOn(const QUrl &target);
 
     void classBegin() override {}
     void componentComplete() override;
@@ -102,6 +109,7 @@ signals:
 
 private:
     QString m_name;
+    QUrl m_target;
 };
 
 // A plugin's service, the component its manifest names: made once when it

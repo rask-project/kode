@@ -300,6 +300,7 @@ Item {
         id: entryMenu
 
         property bool pasteAvailable: false
+        readonly property PluginCommands plugins: Plugins.commandsIn("sidebar/context")
 
         function show() {
             sidebar.refreshPaste();
@@ -362,6 +363,24 @@ Item {
         }
         MenuItem {
             action: sidebar.collapseAllAction
+        }
+        MenuSeparator {
+            visible: entryMenu.plugins.count > 0
+        }
+
+        // The plugins' commands for this menu (their manifests' "sidebar/context"), run on the entry.
+        Instantiator {
+            model: entryMenu.plugins
+
+            delegate: PluginMenuItem {
+                target: sidebar.target
+            }
+
+            onObjectAdded: (index, object) => {
+                entryMenu.addItem(object);
+                (object as PluginMenuItem).added();
+            }
+            onObjectRemoved: (index, object) => entryMenu.removeItem(object)
         }
     }
 

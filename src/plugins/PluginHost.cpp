@@ -747,6 +747,29 @@ void PluginHost::openText(const QUrl &file, const QString &text, const QString &
     }
 }
 
+QString PluginHost::shellCommand(const QUrl &folder) const
+{
+    return remote::Hosts::shared().loginShellCommand(folder);
+}
+
+void PluginHost::setEditorFontFamily(const QString &family)
+{
+    if (m_fontFamily == family) {
+        return;
+    }
+    m_fontFamily = family;
+    emit editorFontChanged();
+}
+
+void PluginHost::setEditorFontSize(qint32 size)
+{
+    if (m_fontSize == size) {
+        return;
+    }
+    m_fontSize = size;
+    emit editorFontChanged();
+}
+
 void PluginHost::openNew(const QString &text, const QString &syntax)
 {
     Document *const document{m_open->create()};
