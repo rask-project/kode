@@ -279,6 +279,19 @@ void TestPlugins::readsAManifest()
     )};
     QVERIFY2(page.has_value(), qPrintable(page.error()));
     QCOMPARE(page->sidebarPages.constFirst().folderContains, QStringList{u".git"_s});
+    QVERIFY(page->sidebarPages.constFirst().headed());
+
+    // A panel page heading itself: no title above it.
+    const auto bare{kode::plugins::readManifest(
+        manifestWith(
+            u"\"contributes\": {"_s,
+            u"\"contributes\": {\"panelPages\": [{\"component\": \"Page\", \"title\": \"Page\", \"icon\": \"star\", \"titled\": false}], "_s
+        ),
+        1,
+        0
+    )};
+    QVERIFY2(bare.has_value(), qPrintable(bare.error()));
+    QVERIFY(!bare->panelPages.constFirst().headed());
 
     // The tools it contributes as data.
     const auto tools{kode::plugins::readManifest(toolsManifest(), 1, 0)};

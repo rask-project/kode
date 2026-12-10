@@ -219,7 +219,7 @@ Guidance for AI agents working in this repository.
   bottom). A page's side is the user's
   (`Preferences.panelPlaces`, by key: a right click on its segment or title,
   "Move to Bottom/Right Panel", `EditorWindow.movePanelPage()`, for every
-  window) else the manifest's `at`; `EditorWindow` filters `rightPages`/
+  window) else the manifest's `at`; its title above it (`header`) unless a plugin's manifest says `"titled": false`; `EditorWindow` filters `rightPages`/
   `bottomPages` and keeps the page each shows (`rightPageKey`,
   `bottomPageKey`; a page moved away: the side's first). At the right its
   pages are a `SegmentedControl` in the title bar before the panel button

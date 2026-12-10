@@ -28,7 +28,7 @@ Item {
     property Document document: null
     property url folder
     property bool atBottom: false
-    // Its side's pages, each {key, title, icon}, and the one shown.
+    // Its side's pages, each {key, title, icon, titled}, and the one shown.
     property var pages: []
     property string pageKey
     // At the right: under the title bar, this tall; the title bar's room kept at its right (the panel button).
@@ -149,14 +149,15 @@ Item {
         }
     }
 
-    // The page's title; a right click offers to move it.
+    // The page's title (not for a plugin's page whose manifest says "titled": false); a right click offers to move it.
     Item {
         id: header
 
         anchors.top: titleBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 30
+        height: panel.shownPage?.titled === false ? 0 : 30
+        visible: height > 0
 
         Label {
             anchors.left: parent.left

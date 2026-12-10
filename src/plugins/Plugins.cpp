@@ -803,6 +803,7 @@ QVariantList Plugins::places(QList<plugins::Place> plugins::Manifest::*list, boo
                 {u"icon"_s, place.icon},
                 {u"at"_s, place.at},
                 {u"folderContains"_s, place.folderContains},
+                {u"titled"_s, place.headed()},
             });
         }
     }

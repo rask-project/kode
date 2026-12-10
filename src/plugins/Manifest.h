@@ -80,6 +80,11 @@ struct Place {
     QString at;
     // Shown only for a folder holding one of these, or under one that does (".git"); empty: always.
     QStringList folderContains;
+    // A panel page's title shown above it; without: the page heads itself (a terminal's tabs).
+    static constexpr quint64 Headed{1U};
+    quint64 flags{Headed};
+
+    [[nodiscard]] bool headed() const noexcept { return (flags & Headed) != 0U; }
 };
 
 struct Manifest {
