@@ -461,6 +461,11 @@ word in the status bars ("<agent> asks for permission: Edit main.cpp") until
 it is watched, and posts the system's notification, whose click brings the
 folder's window forward with the page on that session (`Chats.activate()`).
 
+Queued prompts: done in the plugin — a prompt sent during a turn (Return, or
+the button, which is Stop only while nothing is typed) waits above the
+composer (`Chat.queued`), editable in place, × takes it out; the next goes
+when a turn ends, not after a Stop: then ↑ sends one now.
+
 ### A15 — The registry ⬜
 
 Binary distributions (as Qt Creator's `dlwrapper`): the entry's archive
