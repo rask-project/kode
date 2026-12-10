@@ -622,8 +622,8 @@ scrollback, PTY sessions, renderer, links, images, shell integration),
 embeddable since Konsoll 3.8.1, built static and position independent from a
 submodule at a release tag and linked into the plugin's library with its QML
 plugin. A `panelPages` Terminal page at the bottom (movable as any page): the
-window's folder's terminals as tabs (Konsoll's, Rask's `TabStripButton`:
-pills, × at the left; +; a shell that exits takes its tab; no title above
+window's folder's terminals as tabs (Kode's, as the Agent page's, × at
+the left as macOS's; +; a shell that exits takes its tab; no title above
 the page: `"titled": false`), each a `TerminalSession` owned by the plugin (`Terminals`, by folder),
 so they run while the page — made while shown — is hidden; only the tab
 shown has a `TerminalView`. In the window's folder; on an `ssh://` folder on
