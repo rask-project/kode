@@ -620,7 +620,8 @@ Item {
         anchors.bottom: parent.bottom
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: fileTree
+        // Nothing to read without a folder (QFileSystemModel's top, the disks, would be).
+        model: sidebar.folder.toString() !== "" ? fileTree : null
         rootIndex: fileTree.rootIndex
         // The widest entry laid out so far: names are not cut, the tree scrolls sideways.
         property real widest: 0
