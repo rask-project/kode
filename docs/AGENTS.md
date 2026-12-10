@@ -131,7 +131,7 @@ Each ends with something usable and tested; none depends on a later one.
 | A11 — Following the agent: its tool calls' places | ✅ |
 | A12 — From the editor: Ask Agent, `@` files, files dropped | ✅ |
 | A13 — Review by change; a turn's edits undone | ✅ |
-| A14 — The page: queued prompts, a turn's end told, search, export | ⬜ |
+| A14 — The page: queued prompts, a turn's end told, search, export | 🚧 |
 | A15 — The registry: binary distributions, refreshed | ⬜ |
 | A16 — `MarkdownView`: one selection across text and drawings | ⬜ |
 | A17 — Tests, the guide, the release | ⬜ |
@@ -437,7 +437,7 @@ one undo step, a file the turn made to the Trash) while it is as the turn left
 it, the rest listed as not restored. A write or an undo into an open document
 with nothing unsaved saves it too: an agent's own tools read the file.
 
-### A14 — The page ⬜
+### A14 — The page 🚧
 
 Prompts sent while a turn runs wait in a queue above the composer (each
 editable, × removes it), sent in order as turns end; Stop keeps the queue.
@@ -450,6 +450,16 @@ prompts, messages, tool calls as their titles and output in fences, plans
 as lists), saved where the user chooses or opened as a new document.
 **Done when:** two queued prompts are sent in turn, a hidden page's end is
 notified, a word is found in a long conversation, one is exported.
+
+A turn's end told: done with SDK 1.15's `Workspace.notify(title, body, tag)`
+and `notificationActivated(tag)` — Kode posts it through `Rask.Application`'s
+`Notifications` (moved there from Konsoll's, for every app). A conversation
+is watched while in view in an active window (`Chat.watched`); whatever
+waits for the user while it is not — a turn's end (not stopped by the user),
+a permission, a write to review, the agent's question, a sign-in — puts its
+word in the status bars ("<agent> asks for permission: Edit main.cpp") until
+it is watched, and posts the system's notification, whose click brings the
+folder's window forward with the page on that session (`Chats.activate()`).
 
 ### A15 — The registry ⬜
 

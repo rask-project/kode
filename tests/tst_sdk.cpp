@@ -709,6 +709,21 @@ void TestSdk::reviewsThroughKode()
     QCOMPARE(completed.at(1).at(1).toString(), u"b\n"_s);
 }
 
+void TestSdk::notifiesThroughKode()
+{
+    kode::OpenDocuments documents;
+    kode::PluginHost host{documents};
+    const QSignalSpy requested{&host, &kode::PluginHost::notificationRequested};
+    const QSignalSpy activated{Workspace::shared(), &Workspace::notificationActivated};
+    Workspace::shared()->notify(u"Agent finished"_s, u"Session"_s, u"agents/s1"_s);
+    QCOMPARE(requested.count(), 1);
+    QCOMPARE(requested.at(0).at(0).toString(), u"Agent finished"_s);
+    QCOMPARE(requested.at(0).at(2).toString(), u"agents/s1"_s);
+    host.activateNotification(u"agents/s1"_s);
+    QCOMPARE(activated.count(), 1);
+    QCOMPARE(activated.at(0).at(0).toString(), u"agents/s1"_s);
+}
+
 void TestSdk::opensTextThroughKode()
 {
     kode::OpenDocuments documents;

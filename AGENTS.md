@@ -37,7 +37,8 @@ Guidance for AI agents working in this repository.
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
   (`Alert`, `TextPrompt` for ssh's prompts (`multiline`, `firstLineLimit`: the Git plugin's commit message), `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
-  `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `ContextMenus`:
+  `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `Notifications`
+  (the plugins' `Workspace.notify()`), `ContextMenus`:
   `systemItems` off in `Main.qml`, the context menus without macOS's AutoFill,
   Services and Writing Tools) and
   `Rask.Updater` (Sparkle: "Check for Updates…" in the app menu, started
@@ -625,7 +626,11 @@ Guidance for AI agents working in this repository.
   dropped a minute after the last find; the Agents plugin's `@`) — SDK 1.13;
   `Workspace.review()` (a comparison accepted or rejected change by change,
   `reviewCompleted()` with the text and the rejected changes: the Agents
-  plugin's review of a write) — SDK 1.14. Plugins see only these: nothing of the
+  plugin's review of a write) — SDK 1.14; `Workspace.notify()` (the system's
+  notification: `PluginHost::notificationRequested`, posted by `Main.qml`
+  through `Rask.Application`'s `Notifications`, whose `activated(tag)` goes
+  back as `PluginHost.activateNotification()` → `notificationActivated()`;
+  the Agents plugin's turn's end) — SDK 1.15. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

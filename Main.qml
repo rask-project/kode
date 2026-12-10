@@ -480,7 +480,20 @@ Item {
                 window.showDocument(document, null);
         }
 
+        function onNotificationRequested(title: string, body: string, tag: string) {
+            Notifications.post(title, body, tag);
+        }
+
         target: PluginHost
+    }
+    // A plugin's notification clicked: Kode is forward, the plugin is told.
+    Connections {
+        function onActivated(tag: string) {
+            app.lastActiveWindow?.raise();
+            PluginHost.activateNotification(tag);
+        }
+
+        target: Notifications
     }
 
     // The language servers follow Settings.

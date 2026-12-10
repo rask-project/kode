@@ -83,6 +83,12 @@ public:
     // the result under them, editable. Complete Merge gives the result back
     // (mergeCompleted()): writing it and marking it resolved is the plugin's.
     Q_INVOKABLE void merge(const QUrl &file, const QString &text);
+    // SDK 1.15: the system's notification (Notification Center), `title` over
+    // `body`, even while Kode is active (whether to post is the plugin's: when
+    // the user is elsewhere); `tag` names what it is about, a plugin's own
+    // (its id first): a click brings Kode forward and emits
+    // notificationActivated(tag). macOS asks the user the first time.
+    Q_INVOKABLE void notify(const QString &title, const QString &body, const QString &tag = {});
     // SDK 1.6: `folder` in a window's sidebar, with its session: the window
     // already on it brought forward, else a new one; `here`: the active
     // window takes it instead.
@@ -121,6 +127,8 @@ signals:
     // SDK 1.14: review()'s Done for `file`: `text` is `before` with the
     // changes accepted; `rejected`, the changes left out, by line.
     void reviewCompleted(const QUrl &file, const QString &text, const QList<kode::sdk::LineChange> &rejected);
+    // SDK 1.15: a notify() of `tag` clicked.
+    void notificationActivated(const QString &tag);
     // SDK 1.10: setBuildFolder() changed `folder`'s.
     void buildFolderChanged(const QUrl &folder);
 

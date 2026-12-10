@@ -702,6 +702,16 @@ void PluginHost::review(const QUrl &file, const QString &before, const QString &
     emit showRequested(document);
 }
 
+void PluginHost::notify(const QString &title, const QString &body, const QString &tag)
+{
+    emit notificationRequested(title, body, tag);
+}
+
+void PluginHost::activateNotification(const QString &tag)
+{
+    emit notificationActivated(tag);
+}
+
 void PluginHost::reviewed(const QUrl &file, const QString &text, const QList<format::LineChange> &rejected)
 {
     QList<sdk::LineChange> changes;

@@ -101,6 +101,9 @@ public:
     Q_INVOKABLE void finishFolderClose(const QUrl &folder, bool closed);
     void compare(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
     void review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles) override;
+    void notify(const QString &title, const QString &body, const QString &tag) override;
+    // A notification of `tag` clicked (Main.qml, from Rask's Notifications): its plugin's notificationActivated().
+    Q_INVOKABLE void activateNotification(const QString &tag);
     void openText(const QUrl &file, const QString &text, const QString &title) override;
     void merge(const QUrl &file, const QString &text) override;
     void watch(const QUrl &url) override;
@@ -149,6 +152,8 @@ signals:
     void folderMoved(const QUrl &from, const QUrl &to);
     // A comparison to show in the active window.
     void showRequested(kode::Document *document);
+    // A plugin's notify(): Main.qml posts it (Rask's Notifications).
+    void notificationRequested(const QString &title, const QString &body, const QString &tag);
     // showPage(): the active window shows the place.
     void pageRequested(const QString &place);
 

@@ -2,7 +2,7 @@
 # backing the QML module Kode.Sdk, embedded in Kode.app. Versioned on its
 # own: plugins load in any Kode with the same major and a later minor.
 set(KODE_SDK_VERSION_MAJOR 1)
-set(KODE_SDK_VERSION_MINOR 14)
+set(KODE_SDK_VERSION_MINOR 15)
 set(KODE_SDK_VERSION "${KODE_SDK_VERSION_MAJOR}.${KODE_SDK_VERSION_MINOR}.0")
 set(KODE_SDK_VERSION_MAJOR ${KODE_SDK_VERSION_MAJOR} PARENT_SCOPE)
 set(KODE_SDK_VERSION_MINOR ${KODE_SDK_VERSION_MINOR} PARENT_SCOPE)

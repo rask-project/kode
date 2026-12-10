@@ -76,6 +76,7 @@ Workspace::Workspace(Host &host) : d{std::make_unique<WorkspacePrivate>(host)}
     connect(&host, &Host::folderClosed, this, &Workspace::folderClosed);
     connect(&host, &Host::mergeCompleted, this, &Workspace::mergeCompleted);
     connect(&host, &Host::reviewCompleted, this, &Workspace::reviewCompleted);
+    connect(&host, &Host::notificationActivated, this, &Workspace::notificationActivated);
     connect(&host, &Host::buildFolderChanged, this, &Workspace::buildFolderChanged);
 }
 
@@ -178,6 +179,11 @@ void Workspace::compare(const QUrl &file, const QString &before, const QString &
 void Workspace::review(const QUrl &file, const QString &before, const QString &after, const QStringList &titles)
 {
     d->host->review(file, before, after, titles);
+}
+
+void Workspace::notify(const QString &title, const QString &body, const QString &tag)
+{
+    d->host->notify(title, body, tag);
 }
 
 void Workspace::openText(const QUrl &file, const QString &text, const QString &title)

@@ -115,6 +115,14 @@ public:
         compare(file, before, after, titles);
     }
     virtual void openText(const QUrl &file, const QString &text, const QString &title) = 0;
+    // The system's notification; notificationActivated(tag) on a click (Workspace's, SDK 1.15). A host
+    // without them shows none.
+    virtual void notify(const QString &title, const QString &body, const QString &tag)
+    {
+        (void) title;
+        (void) body;
+        (void) tag;
+    }
     // `file`'s `text`, with conflict markers, in the merge editor of the active window; mergeCompleted() then.
     virtual void merge(const QUrl &file, const QString &text) = 0;
     // `folder` in its window, or a new one; `here`: in the active window (Workspace's, SDK 1.6).
@@ -187,6 +195,7 @@ signals:
     void documentOpened(quint64 id);
     void mergeCompleted(const QUrl &file, const QString &text);
     void reviewCompleted(const QUrl &file, const QString &text, const QList<kode::sdk::LineChange> &rejected);
+    void notificationActivated(const QString &tag);
     void buildFolderChanged(const QUrl &folder);
     void documentClosed(quint64 id);
     // Its text changed (an edit, a reload).
