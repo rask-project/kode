@@ -193,6 +193,17 @@ QStringList activationOf(const plugins::Manifest &manifest)
     return events;
 }
 
+// The version of the plugin in `folder`, as its manifest says; empty: unreadable.
+QString installedVersion(const QString &folder)
+{
+    QFile file{QDir{folder}.filePath(u"kode-plugin.json"_s)};
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    const auto manifest{plugins::readManifest(file.readAll(), SdkMajor, SdkMinor)};
+    return manifest ? manifest->version : QString{};
+}
+
 } // namespace
 
 PluginCommands::PluginCommands(QObject *parent) : QAbstractListModel{parent} {}
@@ -421,7 +432,9 @@ bool Plugins::remove(const QString &id)
         removed.append(id);
         settings.setValue(removedKey, removed);
         entry->flags |= Entry::Removed;
+        entry->pending.clear();
         changed(id);
+        emit restartNeededChanged();
         return true;
     }
     if (!QDir{entry->folder}.removeRecursively()) {
@@ -534,7 +547,11 @@ void Plugins::archiveFinished(const QString &id, const QString &error)
     // A loaded one stays (its library, its objects), as one being made does.
     if (old != m_plugins.end() && (old->has(Entry::Active) || old->has(Entry::Development))) {
         old->flags &= ~Entry::Removed;
+        if (!old->has(Entry::Development)) {
+            old->pending = installedVersion(QDir{m_installed}.filePath(id));
+        }
         changed(id);
+        emit restartNeededChanged();
         emit installed(old->manifest.name, true);
         return;
     }
@@ -905,11 +922,19 @@ QVariantMap Plugins::detailsOf(const QString &id) const
 QString Plugins::updateOf(const Entry &entry) const
 {
     const plugins::Listed *const plugin{listed(entry.manifest.id)};
+    const QString &current{entry.pending.isEmpty() ? entry.manifest.version : entry.pending};
     const bool newer{
         plugin != nullptr && entry.error.isEmpty() && !entry.has(Entry::Development) && !entry.has(Entry::Removed) &&
-        plugins::newer(plugin->release.version, entry.manifest.version)
+        plugins::newer(plugin->release.version, current)
     };
     return newer ? plugin->release.version : QString{};
+}
+
+bool Plugins::restartNeeded() const
+{
+    return std::ranges::any_of(m_plugins, [](const Entry &entry) {
+        return !entry.pending.isEmpty() || entry.has(Entry::Removed);
+    });
 }
 
 QStringList Plugins::updates() const
@@ -1084,6 +1109,8 @@ QVariant Plugins::data(const QModelIndex &index, qint32 role) const
         return updateOf(entry);
     case RemovedRole:
         return entry.has(Entry::Removed);
+    case PendingRole:
+        return entry.pending;
     case UnmetRole:
         return entry.unmet;
     case ConflictsRole: {
@@ -1121,6 +1148,7 @@ QHash<qint32, QByteArray> Plugins::roleNames() const
         {UpdateRole, "update"},
         {RemovedRole, "removed"},
         {UnmetRole, "unmet"},
+        {PendingRole, "pending"},
     };
 }
 

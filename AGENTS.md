@@ -64,7 +64,9 @@ Guidance for AI agents working in this repository.
   opened in a window replaces its documents, unsaved ones asked about, and
   its splits by one: `replaceFolder()`; a folder never opened starts on
   the start page; launched without a folder, one window without one on the start
-  page, nothing restored; New Window starts on a new document), the quit review (`QuitGuard`) and the
+  page, nothing restored; New Window starts on a new document), the quit review (`QuitGuard`; `restart()`, Settings >
+  Plugins' Restart Now: the same review, then `Session.relaunch()` with the windows' folders, which the
+  new instance reopens, `takeRelaunch()`) and the
   app-wide Settings and About windows (Settings made when shown, gone
   when closed: `settingsLoader`).
 - `EditorWindow.qml` — a window without a title (its splits at least 240
@@ -683,7 +685,8 @@ Guidance for AI agents working in this repository.
   a plugin's page in Settings > Plugins (a sub-page: back and forward in the title), its row's chevron;
   `detailsOf()` heads that page: loaded or not, what loads it, what it adds, its repository and folder;
   `updates`, the index's newer versions — read by `Main.qml` at launch and daily while Sparkle's automatic
-  checks are on, shown in the status bars until Settings > Plugins shows: `dismissUpdates()`),
+  checks are on, shown in the status bars until Settings > Plugins shows: `dismissUpdates()`;
+  `restartNeeded`, a loaded plugin updated — its row's `pending` version — or removed: Restart Now),
   `PluginProcess` (a plugin's `Process`: a `QProcess` here, the program
   found in `LanguageServers::searchPath()` — started before the login
   shell's PATH is read, a `WaitingRun` keeps its input until then; a `RemoteProcess` on an ssh://

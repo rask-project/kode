@@ -28,6 +28,7 @@ private slots:
     void refusesDownloads_data();
     void refusesDownloads();
     void removesAPlugin();
+    void updatesALoadedPlugin();
     void showsCommandsWithoutLoading();
     void activatesOnACommand();
     void activatesForASyntax();

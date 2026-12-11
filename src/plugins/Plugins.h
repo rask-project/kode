@@ -115,6 +115,8 @@ class Plugins : public QAbstractListModel
     Q_PROPERTY(QString indexError READ indexError NOTIFY indexChanged)
     // The installed plugins the index has a newer version of, each "Name version", but those dismissUpdates() saw.
     Q_PROPERTY(QStringList updates READ updates NOTIFY updatesChanged)
+    // A loaded plugin was updated or removed: what changed applies once Kode opens again.
+    Q_PROPERTY(bool restartNeeded READ restartNeeded NOTIFY restartNeededChanged)
 public:
     enum Role : quint16 {
         IdRole = Qt::UserRole + 1,
@@ -139,6 +141,8 @@ public:
         RemovedRole,
         // Why it stays off for now: a plugin it depends on is missing or off; empty: none.
         UnmetRole,
+        // The version installed over it while loaded, applied the next time Kode opens; empty: none.
+        PendingRole,
     };
     Q_ENUM(Role)
 
@@ -177,6 +181,7 @@ public:
     [[nodiscard]] bool readingIndex() const noexcept { return m_indexReply != nullptr || m_signatureReply != nullptr; }
     [[nodiscard]] QString indexError() const { return m_indexError; }
     [[nodiscard]] QStringList updates() const;
+    [[nodiscard]] bool restartNeeded() const;
     // The updates there are now told: updates leaves them out until newer ones come.
     Q_INVOKABLE void dismissUpdates();
     [[nodiscard]] qint32 rowCount(const QModelIndex &parent = {}) const override;
@@ -254,6 +259,7 @@ signals:
     void installingChanged();
     void indexChanged();
     void updatesChanged();
+    void restartNeededChanged();
     // Each only when it changed: making a page activates its plugin, which must not change the pages.
     void panelPagesChanged();
     void sidebarPagesChanged();
@@ -284,6 +290,8 @@ private:
         QString error;
         // A plugin of its manifest's depends is missing or off: why.
         QString unmet;
+        // Installed over it while loaded (archiveFinished()).
+        QString pending;
         std::unique_ptr<QObject, DeleteLater> service;
         quint64 flags{0};
 

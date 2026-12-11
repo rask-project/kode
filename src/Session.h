@@ -22,6 +22,15 @@ public:
     // Empty when the folder was never open.
     Q_INVOKABLE [[nodiscard]] static QVariantMap folderState(const QUrl &folder);
     Q_INVOKABLE static void saveFolder(const QUrl &folder, const QVariantMap &state);
+
+    // Kode opened again once it quits (Restart Now), on `folders`.
+    Q_INVOKABLE static void relaunch(const QList<QUrl> &folders);
+    // The folders a relaunch reopens, once.
+    Q_INVOKABLE [[nodiscard]] static QList<QUrl> takeRelaunch();
+
+private:
+    // On quit: Kode started again when relaunch() asked.
+    static void startAgain();
 };
 
 } // namespace kode

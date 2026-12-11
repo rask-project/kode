@@ -250,16 +250,27 @@ Item {
 
     // Reviews every unsaved document in the last active window, then quits.
     function quit() {
-        const window = app.lastActiveWindow ?? app.windows[0];
-        if (!window) {
-            QuitGuard.quit();
-            return;
-        }
-        window.review(OpenDocuments.modifiedDocuments(), () => {
+        app.leave(false);
+    }
+
+    // As quit(), then Kode opens again on the windows' folders (Settings > Plugins' Restart Now).
+    function restart() {
+        app.leave(true);
+    }
+
+    function leave(relaunch: bool) {
+        const finish = () => {
             for (const open of app.windows)
                 app.saveFolder(open);
+            if (relaunch)
+                Session.relaunch(app.windows.map(open => open.folder).filter(folder => folder.toString() !== ""));
             QuitGuard.quit();
-        });
+        };
+        const window = app.lastActiveWindow ?? app.windows[0];
+        if (window)
+            window.review(OpenDocuments.modifiedDocuments(), finish);
+        else
+            finish();
     }
 
     function showSettings() {
@@ -303,6 +314,7 @@ Item {
         sourceComponent: SettingsWindow {
             onAboutRequested: app.showAbout()
             onAboutQtRequested: app.showAboutQt()
+            onRestartRequested: app.restart()
             onClosing: Qt.callLater(() => settingsLoader.active = false)
         }
     }
@@ -623,6 +635,9 @@ Item {
     }
 
     Component.onCompleted: {
+        // Restart Now: the folders open when Kode quit.
+        for (const folder of Session.takeRelaunch())
+            app.openFolder(folder, null);
         if (app.initialFile.toString() !== "")
             app.openFiles([app.initialFile], null);
         else

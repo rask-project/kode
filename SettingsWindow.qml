@@ -38,6 +38,7 @@ Window {
 
     signal aboutRequested
     signal aboutQtRequested
+    signal restartRequested
 
     // Settings > Plugins (the status bar's updates).
     function showPlugins() {
@@ -1531,8 +1532,16 @@ Window {
 
                 FormRow {
                     label: Plugins.count > 0 ? qsTr("Plugins") : qsTr("No plugins installed")
-                    detail: Plugins.safeMode ? qsTr("Safe mode: none is loaded until Kode opens normally") : pluginsPage.outcome !== "" ? pluginsPage.outcome : qsTr("A plugin turned off is unloaded the next time Kode opens")
+                    detail: Plugins.safeMode ? qsTr("Safe mode: none is loaded until Kode opens normally") : Plugins.restartNeeded ? qsTr("Restart Kode to apply the changes: your folders and documents open again") : pluginsPage.outcome !== "" ? pluginsPage.outcome : qsTr("A plugin turned off is unloaded the next time Kode opens")
                     showSeparator: false
+
+                    Button {
+                        visible: Plugins.restartNeeded
+                        focusPolicy: Qt.TabFocus
+                        text: qsTr("Restart Now")
+                        enabled: !Plugins.installing
+                        onClicked: root.restartRequested()
+                    }
                 }
 
                 Repeater {
@@ -1554,10 +1563,11 @@ Window {
                         required property var settings
                         required property string update
                         required property bool removed
+                        required property string pending
                         readonly property bool openable: pluginRow.error === "" && !pluginRow.removed
 
                         label: pluginRow.development ? qsTr("%1 %2 — being made").arg(pluginRow.name).arg(pluginRow.version) : qsTr("%1 %2").arg(pluginRow.name).arg(pluginRow.version)
-                        detail: Plugins.installingId === pluginRow.pluginId ? qsTr("Updating to %1…").arg(pluginRow.update) : pluginRow.removed ? qsTr("Removed: it goes the next time Kode opens") : pluginRow.error !== "" ? pluginRow.error : pluginRow.on && pluginRow.unmet !== "" ? pluginRow.unmet : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
+                        detail: Plugins.installingId === pluginRow.pluginId ? qsTr("Updating to %1…").arg(pluginRow.update) : pluginRow.removed ? qsTr("Removed: it goes when Kode restarts") : pluginRow.pending !== "" ? qsTr("Updated to %1: it applies when Kode restarts").arg(pluginRow.pending) : pluginRow.error !== "" ? pluginRow.error : pluginRow.on && pluginRow.unmet !== "" ? pluginRow.unmet : pluginRow.conflicts.length > 0 ? qsTr("%1 Kode keeps its shortcut for: %2.").arg(pluginRow.description).arg(pluginRow.conflicts.join(", ")) : pluginRow.description
                         selectable: pluginRow.openable
                         onClicked: pluginsPage.open(pluginRow.pluginId, pluginRow.name)
                         leading: IconImage {

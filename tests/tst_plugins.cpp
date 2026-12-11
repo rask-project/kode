@@ -638,6 +638,32 @@ void TestPlugins::refusesDownloads()
     QVERIFY(QDir{installed}.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).isEmpty());
 }
 
+void TestPlugins::updatesALoadedPlugin()
+{
+    const QString installed{m_files.filePath(u"updated"_s)};
+    QCOMPARE(QProcess::execute(u"/usr/bin/ditto"_s, {helloFolder, installed + u"/hello"_s}), 0);
+    QCOMPARE(QProcess::execute(u"/usr/bin/ditto"_s, {helloFolder, m_files.filePath(u"newer/hello"_s)}), 0);
+    QFile manifest{m_files.filePath(u"newer/hello/kode-plugin.json"_s)};
+    QVERIFY(manifest.open(QIODevice::ReadOnly));
+    const QByteArray json{manifest.readAll().replace("\"1.0.0\"", "\"1.0.1\"")};
+    manifest.close();
+    QVERIFY(manifest.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    manifest.write(json);
+    manifest.close();
+
+    const Kode kode{installed, {}};
+    kode::Plugins &plugins{kode.plugins()};
+    QVERIFY(plugins.activate(u"hello"_s));
+    QVERIFY(!plugins.restartNeeded());
+    QSignalSpy spy{&plugins, &kode::Plugins::installed};
+    plugins.install(zip(m_files, u"newer/hello"_s, u"hello.zip"_s));
+    QVERIFY(spy.wait());
+    QVERIFY(spy.at(0).at(1).toBool());
+    QCOMPARE(roleOf(plugins, u"hello"_s, kode::Plugins::VersionRole).toString(), u"1.0.0"_s);
+    QCOMPARE(roleOf(plugins, u"hello"_s, kode::Plugins::PendingRole).toString(), u"1.0.1"_s);
+    QVERIFY(plugins.restartNeeded());
+}
+
 void TestPlugins::removesAPlugin()
 {
     const QString installed{m_files.filePath(u"removed"_s)};
