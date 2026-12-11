@@ -6,6 +6,29 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.17</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.17</link>
+      <sparkle:version>1.5.0.117</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.17</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 18:45:28 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Plugins updated while Kode runs apply with one click.
+
+## Plugins
+
+- Settings > Plugins: a plugin in use that was updated says so ("Updated to
+  x: it applies when Kode restarts") and is no longer offered again; one
+  removed says it goes when Kode restarts.
+- Restart Now: asks about unsaved documents as quitting does, then opens
+  Kode again on the folders that were open, each with its documents and
+  splits.
+- Agents 0.3.1: the prompt takes the focus when a conversation opens; the
+  attach button always enabled and readable; the session's settings larger.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.17/Kode-1.5.0-beta.17-arm64.zip" length="46691342" type="application/octet-stream" sparkle:edSignature="atG9MvfwtIT0Rm63ETBDZNOwNbHBPA1ioTtlL/xBNvjIXRYYuqHlS1q33wbiGdaSi4MWmvSW6rO5FEDheUieCg=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.16</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.16</link>
       <sparkle:version>1.5.0.116</sparkle:version>
