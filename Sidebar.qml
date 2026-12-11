@@ -48,6 +48,14 @@ Item {
     // The entry being renamed in place; a new file opens once named.
     property url renaming
     property bool openAfterRename: false
+    // A file dragged over the tree: the folder it would go into (the entry
+    // under it, else the root), as the Finder's.
+    property url dropTarget: ""
+    // The entry being dragged within the tree (its drag is active).
+    property url internalDrag: ""
+    // Where the drag rests: opening a folder re-hovers that place.
+    property real dragX: 0
+    property real dragY: 0
     // What the file operations act on: the selection, else the folder.
     readonly property url target: selectedFile.toString() !== "" ? selectedFile : folder
     readonly property bool targetIsRoot: selectedFile.toString() === ""
@@ -116,6 +124,104 @@ Item {
 
     function refreshPaste() {
         entryMenu.pasteAvailable = fileTree.canPaste();
+    }
+
+    // A drag over the tree (`x`, `y` in the sidebar's coordinates): the entry
+    // under it becomes the drop target (a file's folder, else the root);
+    // resting on a closed folder opens it, as the Finder's. False when the
+    // tree is not shown, so the window takes the drag elsewhere.
+    // The folder under (`x`, `y` in the sidebar's coordinates): the entry's
+    // own folder when it is one, else the one holding it; the root over
+    // empty space.
+    function folderUnder(x: real, y: real): url {
+        const inContent = tree.contentItem.mapFromItem(sidebar, x, y);
+        const cell = tree.cellAtPosition(inContent, false);
+        if (cell.y < 0) {
+            return sidebar.folder;
+        }
+        const url = fileTree.data(tree.index(cell.y, 0), FileTree.FileUrlRole);
+        return fileTree.isFolder(url) ? url : fileTree.folderFor(url);
+    }
+
+    function dragOver(x: real, y: real): bool {
+        if (!tree.visible) {
+            sidebar.dragEnded();
+            return false;
+        }
+        sidebar.dragX = x;
+        sidebar.dragY = y;
+        const target = sidebar.folderUnder(x, y);
+        sidebar.dropTarget = target;
+        dragDwell.stop();
+        if (!fileTree.isFolder(target) || target.toString() === sidebar.folder.toString()) {
+            return;
+        }
+        const row = tree.rowAtIndex(fileTree.indexOf(target));
+        if (row < 0 || tree.isExpanded(row)) {
+            return;
+        }
+        dragDwell.row = row;
+        dragDwell.restart();
+        return true;
+    }
+
+    function dragEnded() {
+        sidebar.dropTarget = "";
+        dragDwell.stop();
+    }
+
+    // The folder opened by resting on it: what moved under the pointer is
+    // hovered again, so folders open down to where the file is dropped.
+    function reevaluateDrag() {
+        if (sidebar.dropTarget.toString() !== "") {
+            sidebar.dragOver(sidebar.dragX, sidebar.dragY);
+        }
+    }
+
+    // A file dropped on the tree (`x`, `y` in the sidebar's coordinates): one
+    // dragged within it asks move or copy, as the Finder's; one from outside
+    // is copied into the folder under it. False when the tree is not shown or
+    // the point is outside the sidebar, and the window opens the files instead.
+    function dropFiles(urls, x: real, y: real): bool {
+        if (!tree.visible || x < 0 || x >= sidebar.width || y < 0 || y >= sidebar.height) {
+            sidebar.dragEnded();
+            return false;
+        }
+        // The folder under the drop, computed here: what the drag hovered
+        // may be stale (a folder opened under it, the pointer not moved).
+        const target = sidebar.folderUnder(x, y);
+        sidebar.dragEnded();
+        let nowhere = 0;
+        for (let i = 0; i < urls.length; ++i) {
+            if (urls[i].toString() === sidebar.internalDrag.toString()) {
+                if (target.toString() === fileTree.folderFor(sidebar.internalDrag).toString()) {
+                    sidebar.alreadyThere(sidebar.internalDrag);
+                    return true;
+                }
+                moveCopyMenu.source = sidebar.internalDrag;
+                moveCopyMenu.targetFolder = target;
+                moveCopyMenu.popup(sidebar, x, y);
+                return true;
+            }
+        }
+        for (let i = 0; i < urls.length; ++i) {
+            // Already in the folder: nothing to do, as the Finder's.
+            if (urls[i].toString() === sidebar.folder.toString() || fileTree.folderFor(urls[i]).toString() === target.toString()) {
+                ++nowhere;
+                continue;
+            }
+            fileTree.copyInto(urls[i], target);
+        }
+        if (nowhere === urls.length) {
+            sidebar.alreadyThere(urls[0]);
+        }
+        return true;
+    }
+
+    // A file dropped where it already is: told, so the drop is not silent.
+    function alreadyThere(url: url) {
+        dropAlert.text = qsTr("“%1” is already in this folder.").arg(decodeURIComponent(url.toString().split("/").pop()));
+        dropAlert.open();
     }
 
     onTreeFocusedChanged: {
@@ -280,6 +386,14 @@ Item {
     }
 
     Alert {
+        id: dropAlert
+
+        window: sidebar.Window.window
+        style: Alert.Informational
+        text: ""
+    }
+
+    Alert {
         id: trashAlert
 
         property url target
@@ -381,6 +495,51 @@ Item {
                 (object as PluginMenuItem).added();
             }
             onObjectRemoved: (index, object) => entryMenu.removeItem(object)
+        }
+    }
+
+    // An entry dropped within the tree: move or copy into the folder under it.
+    Menu {
+        id: moveCopyMenu
+
+        property url source
+        property url targetFolder
+
+        popupType: Popup.Native
+
+        MenuItem {
+            text: qsTr("Move Here")
+            onTriggered: {
+                const moved = fileTree.moveInto(moveCopyMenu.source, moveCopyMenu.targetFolder);
+                if (moved.toString() !== "" && moved.toString() !== moveCopyMenu.source.toString()) {
+                    sidebar.selectedFile = moved;
+                    sidebar.show(moved);
+                }
+            }
+        }
+        MenuItem {
+            text: qsTr("Copy Here")
+            onTriggered: {
+                const copied = fileTree.copyInto(moveCopyMenu.source, moveCopyMenu.targetFolder);
+                if (copied.toString() !== "") {
+                    sidebar.selectedFile = copied;
+                    sidebar.show(copied);
+                }
+            }
+        }
+    }
+
+    // Resting a drag on a closed folder opens it, as the Finder's.
+    Timer {
+        id: dragDwell
+
+        property int row: -1
+
+        interval: 800
+        onTriggered: {
+            tree.expand(dragDwell.row);
+            tree.forceLayout();
+            Qt.callLater(sidebar.reevaluateDrag);
         }
     }
 
@@ -671,6 +830,7 @@ Item {
             // A plugin's (git's status): {letter, color, dimmed, folder}.
             readonly property var decoration: FileDecorations.revision >= 0 ? FileDecorations.at(entry.fileUrl) : ({})
             readonly property bool decorated: entry.decoration.color !== undefined
+            readonly property bool dropTarget: sidebar.dropTarget.toString() !== "" && entry.fileUrl.toString() === sidebar.dropTarget.toString()
 
             implicitWidth: nameLabel.x + nameLabel.implicitWidth + decorationLabel.implicitWidth + 24
             implicitHeight: sidebar.rowHeight
@@ -682,8 +842,9 @@ Item {
                 anchors.leftMargin: 6
                 anchors.rightMargin: 6
                 radius: 5
-                // The accent color, as the editor's selection: the selection, then (lighter) the file in view.
-                color: entry.selected ? Qt.alpha(SystemColors.controlAccent, entry.Window.active ? 0.4 : 0.2) : (entry.current ? Qt.alpha(SystemColors.controlAccent, 0.14) : (hover.hovered ? Qt.alpha(SystemColors.label, 0.06) : "transparent"))
+                // The accent color, as the editor's selection: the selection, then (lighter) the file in view,
+                // then the drop target of a drag over the tree.
+                color: entry.selected ? Qt.alpha(SystemColors.controlAccent, entry.Window.active ? 0.4 : 0.2) : (entry.dropTarget ? Qt.alpha(SystemColors.controlAccent, entry.Window.active ? 0.3 : 0.15) : (entry.current ? Qt.alpha(SystemColors.controlAccent, 0.14) : (hover.hovered ? Qt.alpha(SystemColors.label, 0.06) : "transparent")))
             }
 
             IconImage {
@@ -809,6 +970,7 @@ Item {
 
                 enabled: !entry.renaming
                 target: null
+                onActiveChanged: sidebar.internalDrag = dragger.active ? entry.fileUrl : ""
             }
 
             HoverHandler {

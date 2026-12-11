@@ -251,6 +251,46 @@ QUrl FileTree::duplicate(const QUrl &url)
     });
 }
 
+QUrl FileTree::copyInto(const QUrl &url, const QUrl &folder)
+{
+    if (remote()) {
+        if (remote::ssh::destinationOf(url) != remote::ssh::destinationOf(m_folder)) {
+            emit errorOccurred(tr("“%1” is not on this host: it can only be dropped where it is.").arg(url.fileName()));
+            return {};
+        }
+        return remoteCopy(url, folder.path(), false);
+    }
+    if (!url.isLocalFile()) {
+        return {};
+    }
+    const QString path{url.toLocalFile()};
+    return urlOf(files::copyInto(path, folder.toLocalFile()), [this](const QString &error) {
+        emit errorOccurred(error);
+    });
+}
+
+QUrl FileTree::moveInto(const QUrl &url, const QUrl &folder)
+{
+    if (remote()) {
+        if (remote::ssh::destinationOf(url) != remote::ssh::destinationOf(m_folder)) {
+            emit errorOccurred(tr("“%1” is not on this host: it can only be dropped where it is.").arg(url.fileName()));
+            return {};
+        }
+        return remoteCopy(url, folder.path(), true);
+    }
+    if (!url.isLocalFile()) {
+        return {};
+    }
+    const QString path{url.toLocalFile()};
+    const QUrl made{urlOf(files::moveInto(path, folder.toLocalFile()), [this](const QString &error) {
+        emit errorOccurred(error);
+    })};
+    if (!made.isEmpty() && made != url) {
+        emit moved(url, made);
+    }
+    return made;
+}
+
 bool FileTree::moveToTrash(const QUrl &url)
 {
     if (remote()) {

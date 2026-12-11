@@ -2064,15 +2064,28 @@ ApplicationWindow {
         onActivated: root.activeView.switchDocuments(-1)
     }
 
-    // Files dropped on the window open in the split they were dropped on.
+    // Files dropped on the sidebar's tree go into it (copied, or asked about
+    // when dragged within); elsewhere they open in the split they were dropped on.
     DropArea {
         id: dropArea
 
         anchors.fill: parent
         keys: ["text/uri-list"]
+
+        onPositionChanged: pos => {
+            const p = sidebar.mapFromItem(dropArea, pos.x, pos.y);
+            if (!sidebar.dragOver(p.x, p.y))
+                sidebar.dragEnded();
+        }
+        onExited: sidebar.dragEnded()
         onDropped: drop => {
             if (!drop.hasUrls)
                 return;
+            const p = sidebar.mapFromItem(dropArea, drop.x, drop.y);
+            if (sidebar.dropFiles(drop.urls, p.x, p.y)) {
+                drop.acceptProposedAction();
+                return;
+            }
             const target = windowSplits.views.find(view => {
                 const pane = view as EditorPane;
                 return pane.contains(pane.mapFromItem(dropArea, drop.x, drop.y));

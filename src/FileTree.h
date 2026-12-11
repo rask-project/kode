@@ -79,6 +79,11 @@ public:
     Q_INVOKABLE QUrl rename(const QUrl &url, const QString &name);
     Q_INVOKABLE QUrl duplicate(const QUrl &url);
     Q_INVOKABLE bool moveToTrash(const QUrl &url);
+    // A drop from a drag into the tree: `url` copied or moved into `folder`.
+    // Each returns the new entry (or `url` when it stays), or an empty URL
+    // (and errorOccurred()).
+    Q_INVOKABLE QUrl copyInto(const QUrl &url, const QUrl &folder);
+    Q_INVOKABLE QUrl moveInto(const QUrl &url, const QUrl &folder);
     // Puts `url` on the clipboard as a file (the Finder pastes it too); a cut
     // one moves when pasted here.
     Q_INVOKABLE void copy(const QUrl &url, bool cut);
