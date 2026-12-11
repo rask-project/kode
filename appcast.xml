@@ -6,6 +6,33 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.18</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.18</link>
+      <sparkle:version>1.5.0.118</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.18</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 23:12:53 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Select several files in the sidebar, as in the Finder.
+
+## Sidebar
+
+- ⌘-click adds or removes a file from the selection, ⇧-click selects the
+  rows from the last one clicked, and a drag from the empty space under the
+  rows selects the rows it covers.
+- Duplicate, Move to Trash, Cut, Copy, Copy Path and dragging act on every
+  file selected; selected rows next to each other show as one block.
+- Fixed: Kode no longer crashes when files are moved back out of an
+  expanded folder.
+
+## Windows
+
+- ⌘Q closes only the active window while other windows are open; with one
+  window it quits as before. Quit in the Dock still quits Kode.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.18/Kode-1.5.0-beta.18-arm64.zip" length="46710112" type="application/octet-stream" sparkle:edSignature="0vfqZFhogwillJ2QP43y4jinIigGYUDLG1vJWIA6VbkK9ShzBC6J5wMVQnwMTdSdELspsQe1KuwXWc0RtH7vBg=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.17</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.17</link>
       <sparkle:version>1.5.0.117</sparkle:version>
