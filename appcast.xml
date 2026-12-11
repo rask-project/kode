@@ -6,6 +6,34 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.16</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.16</link>
+      <sparkle:version>1.5.0.116</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.16</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 17:15:59 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Files and folders can be dragged into the sidebar and within it.
+
+## Sidebar
+
+- Files and folders dropped from the Finder (or any app) are copied into the
+  folder under the drag; resting on a closed folder opens it, as the
+  Finder's. A drop where the file already is says so.
+- An entry dragged within the tree asks whether to move or copy it there.
+- The same for a folder on a host (ssh://).
+
+## Plugins
+
+- Images 0.3.0: an SVG editor over the preview — choosing several shapes,
+  moving, resizing and turning them, drawing shapes and text, a path's
+  points, booleans, an inspector, a right-click menu, the canvas, export
+  and optimizing.
+- Agents 0.2.1 and Konsoll 0.2.1: their tabs alike, on a glass surface.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.16/Kode-1.5.0-beta.16-arm64.zip" length="46688030" type="application/octet-stream" sparkle:edSignature="crcPQnKJJUHIGTtxtxbyPoUqfHBIw58p7lZ3bfAWHEwKXKcLg5qMvO2v6P65QJ8STbJSWsNfxmW/3pKz/jMWBg=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.15</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.15</link>
       <sparkle:version>1.5.0.115</sparkle:version>
