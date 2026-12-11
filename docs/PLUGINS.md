@@ -4,7 +4,7 @@ A way to extend Kode from outside its core: each plugin a repository of its
 own under `rask-project/`, released as a zip that Kode installs, and loaded
 only when something it offers is used.
 
-Status: P0–P10 **done** (P10's Agents 0.1.0 in the index); P11 (a terminal, `kode-konsoll`) in progress. Stages are marked ✅ done · 🟡 in part · ⬜ not
+Status: P0–P11 **done** (P11's Konsoll 0.1.0, a terminal, in the index). Stages are marked ✅ done · 🟡 in part · ⬜ not
 started (section 12).
 
 ---
@@ -685,7 +685,7 @@ Each ends with something usable and tested; none depends on a later one.
 | P8 — Inline completion; Sufflør                                      | ✅     |
 | P9 — Building; CMake                                                 | ✅     |
 | P10 — Agents (ACP)                                                  | ✅     |
-| P11 — A terminal; Konsoll                                            | 🟡     |
+| P11 — A terminal; Konsoll                                            | ✅     |
 
 ### P0 — The SDK library and the host ✅
 
@@ -970,7 +970,7 @@ distributions downloaded here and on a host, the registry refreshed daily;
 one selection across a message's text and drawings, copied as Markdown;
 released (Agents 0.1.0, Markdown 0.5.0) and in the index.
 
-### P11 — A terminal; Konsoll 🟡
+### P11 — A terminal; Konsoll ✅
 
 The Konsoll plugin (section 11): Konsoll's embeddable terminal in a panel
 page. Kode's side, SDK 1.17: `Workspace.shellCommand()` (a login shell on
@@ -989,9 +989,9 @@ editor's shortcuts reach the shell, and the plugin is in the index.
 (Konsoll 3.8.1 beta 2's `terminal/`): the Terminal page, its tabs, the
 three commands, the keys, file links, notifications, settings; tests:
 `tst_shellstart`, `tst_tabs` (real shells), `tst_page` (the page loaded as
-Kode loads it). ⬜ Tried in Kode by hand, here and on a host; its repository
-on GitHub, released with a Kode that ships SDK 1.17, and its line in
-`kode-plugins`' `sources.json`.
+Kode loads it; skipped with a released SDK, whose Rask modules are types
+only). ✅ Tried in Kode by hand; released as 0.1.0 with Kode 1.5.0 beta 14
+(SDK 1.17), in `kode-plugins`' index.
 
 ---
 
