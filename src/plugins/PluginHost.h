@@ -101,6 +101,7 @@ public:
     void setBuildFolder(const QUrl &folder, const QUrl &build) override;
     [[nodiscard]] QUrl buildFolder(const QUrl &folder) const override;
     [[nodiscard]] QString shellCommand(const QUrl &folder) const override;
+    bool runCommand(const QString &command, const QUrl &target) override;
     [[nodiscard]] QString editorFontFamily() const override { return m_fontFamily; }
     void setEditorFontFamily(const QString &family);
     [[nodiscard]] qint32 editorFontSize() const override { return static_cast<qint32>(m_fontSize); }

@@ -141,6 +141,13 @@ public:
     // The build folder of `folder`'s project; empty: Kode's choice (Workspace's, SDK 1.10).
     virtual void setBuildFolder(const QUrl &folder, const QUrl &build) = 0;
     [[nodiscard]] virtual QUrl buildFolder(const QUrl &folder) const = 0;
+    // A plugin's command run on `target`; false: no plugin has it (Workspace's runCommand(), SDK 1.18).
+    virtual bool runCommand(const QString &command, const QUrl &target)
+    {
+        (void) command;
+        (void) target;
+        return false;
+    }
     // A login shell in `folder` on its host, for sh (Workspace's shellCommand(), SDK 1.17); empty: none.
     [[nodiscard]] virtual QString shellCommand(const QUrl &folder) const
     {

@@ -1150,15 +1150,18 @@ PluginCommands *Plugins::commandsIn(const QString &menu) const
     return m_commands.value(menu).data();
 }
 
-void Plugins::run(const QString &command, const QUrl &target)
+bool Plugins::run(const QString &command, const QUrl &target)
 {
     const QString id{owner(command)};
     if (id.isEmpty() || !activate(id)) {
-        return;
+        return false;
     }
-    if (sdk::Command *const handler{m_handlers.value(command).data()}; handler != nullptr) {
-        handler->triggerOn(target);
+    sdk::Command *const handler{m_handlers.value(command).data()};
+    if (handler == nullptr) {
+        return false;
     }
+    handler->triggerOn(target);
+    return true;
 }
 
 void Plugins::reserveShortcuts(QObject *window)

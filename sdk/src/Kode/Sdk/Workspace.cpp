@@ -139,6 +139,11 @@ QString Workspace::shellCommand(const QUrl &folder) const
     return d->host->shellCommand(folder);
 }
 
+bool Workspace::runCommand(const QString &command, const QUrl &target)
+{
+    return d->host->runCommand(command, target);
+}
+
 DocumentRef *Workspace::document(const QUrl &file) const
 {
     const auto found{std::ranges::find_if(d->documents, [&file](const QPointer<DocumentRef> &document) {

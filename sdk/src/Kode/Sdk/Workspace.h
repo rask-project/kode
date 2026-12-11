@@ -124,6 +124,11 @@ public:
     // terminal's for an ssh:// folder. Empty for a folder of this Mac (the
     // shell starts there) or a host Kode does not know.
     Q_INVOKABLE [[nodiscard]] QString shellCommand(const QUrl &folder) const;
+    // SDK 1.18: another plugin's command (a manifest's, its activation's
+    // too) run on `target`, the plugin activated first; false when no plugin
+    // installed and on has it (the Agents' sign-in in Konsoll's terminal,
+    // else in Terminal).
+    Q_INVOKABLE bool runCommand(const QString &command, const QUrl &target = {});
 
 signals:
     void documentsChanged();

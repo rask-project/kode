@@ -815,7 +815,7 @@ void TestPlugins::activatesOnACommand()
 {
     Kode kode;
     QCOMPARE(kode.service(), nullptr);
-    kode.plugins().run(u"hello.greet"_s);
+    QVERIFY(kode.host.runCommand(u"hello.greet"_s, {}));
     QVERIFY(kode.plugins().isActive(u"hello"_s));
     QVERIFY2(
         kode.service() != nullptr,
@@ -828,7 +828,7 @@ void TestPlugins::activatesOnACommand()
     kode.plugins().run(u"hello.greet"_s);
     QCOMPARE(kode.service()->property("greeted").toInt(), 2);
     // Not a plugin's command: nothing.
-    kode.plugins().run(u"other.command"_s);
+    QVERIFY(!kode.plugins().run(u"other.command"_s));
 }
 
 void TestPlugins::activatesForASyntax()

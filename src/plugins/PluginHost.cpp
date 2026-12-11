@@ -752,6 +752,11 @@ QString PluginHost::shellCommand(const QUrl &folder) const
     return remote::Hosts::shared().loginShellCommand(folder);
 }
 
+bool PluginHost::runCommand(const QString &command, const QUrl &target)
+{
+    return m_plugins->run(command, target);
+}
+
 void PluginHost::setEditorFontFamily(const QString &family)
 {
     if (m_fontFamily == family) {

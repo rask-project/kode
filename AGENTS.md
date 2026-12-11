@@ -643,7 +643,9 @@ Guidance for AI agents working in this repository.
   menu, `PluginMenuItem.target` → `Plugins::run(command, target)` → `Command.target`; the Konsoll
   plugin's terminal), `Plugin.hidePage(page, folder)` (`PluginHost::pageHideRequested`,
   `EditorWindow.hidePage()` in the windows on that folder: the terminal's last tab closed) —
-  SDK 1.17. Plugins see only these: nothing of the
+  SDK 1.17; `Workspace.runCommand()` (another plugin's command run on a target, activating
+  it; false when none has it: `Host::runCommand()` → `Plugins::run()`; the Agents' sign-in in
+  the Konsoll plugin's tab) — SDK 1.18. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

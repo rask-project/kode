@@ -270,11 +270,12 @@ title there.
 
 Client `auth.terminal` declared. An auth method of type `terminal` (its
 `args`, `env`): the agent's program run with them in a terminal the user
-types in — Konsoll when installed, else Terminal.app (`open`; on a host,
-`ssh -t` to it through Kode's master connection) — and, once the user says
-it is done, the session asked again; never passed to `authenticate`. For
-now Terminal.app alone: Konsoll has no way yet to run a command another
-app gives it. The method's older form (`_meta.type`, Qwen Code's) read too.
+types in — a tab of the Konsoll plugin's terminal in Kode when it is
+installed and on (Agents 0.2.0: `Workspace.runCommand("konsoll.run",
+script)`, SDK 1.18), else Terminal.app (`open`); on a host, `ssh -t` to it
+through Kode's master connection; a failure waits for Return, as the tab
+closes with its script — and, once the user says it is done, the session
+asked again; never passed to `authenticate`. The method's older form (`_meta.type`, Qwen Code's) read too.
 The state, the ways and Sign Out are in the agent's screen (the picker's,
 A5).
 Where `auth.status`: `auth/status` when the page opens on the agent and
