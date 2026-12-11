@@ -6,6 +6,52 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.14</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.14</link>
+      <sparkle:version>1.5.0.114</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.14</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Fri, 11 Dec 2026 00:13:55 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[The plugin SDK reaches 1.17: what the new Konsoll plugin needs — a terminal
+in Kode's bottom panel, Konsoll's own — and the panels and their shortcuts
+put in order.
+
+## Plugins
+
+- **Updates in the status bar**: Kode looks for newer plugins at launch and
+  daily (with Sparkle's automatic checks) and says so in the status bar
+  until Settings > Plugins shows them.
+- **A plugin's page in Settings** is headed by its details: loaded or not,
+  what loads it, what it adds, its repository and folder.
+- **The sidebar's right-click menu** takes plugins' commands
+  (`sidebar/context`), run on the file or folder it was opened on.
+- **A panel page without a title** above it (`"titled": false`), for a page
+  that heads itself.
+
+## SDK 1.17
+
+- `Workspace.shellCommand()`: a login shell in an `ssh://` folder on its
+  host, through Kode's own connection (no second sign-in).
+- `Workspace.editorFontFamily`/`editorFontSize`: the editor's font.
+- `Command.target`: the sidebar entry a command was run on.
+- `Plugin.hidePage()`: one of its pages hidden in its folder's windows.
+
+## Panels
+
+- **Escape twice** in the editor, with nothing left to dismiss (completions,
+  a suggestion, extra carets), hides the panels, as in Qt Creator.
+- **Shortcuts by place**: ⌘1… the bottom panel's pages, ⌥⌘1… the right
+  panel's, ⌃⌘1… the sidebar's (View > Bottom Panel Pages, Right Panel
+  Pages, Sidebar Pages).
+
+## Fixes
+
+- A crash showing the sidebar of a window without a folder.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.14/Kode-1.5.0-beta.14-arm64.zip" length="46679465" type="application/octet-stream" sparkle:edSignature="3huGxfLkowJCIh7DotjSXqflE+eTIo4TdapsNTQ+PTjOzft5zH8ASQrK4J8lR/S6E8RDHfYRLSsyZxd7hVnIAg=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.13</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.13</link>
       <sparkle:version>1.5.0.113</sparkle:version>
