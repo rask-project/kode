@@ -20,6 +20,9 @@ private slots:
     void copiesAndDuplicates();
     void movesButNotIntoItself();
     void pastesACutFileByMovingIt();
+    // A click, ⌘-click, ⇧-click and a drag from the empty space, over a real TreeView's rows.
+    void selectsSeveralEntries();
+    void addsAfterAnExpandedFolderAtTheEnd();
     void knowsCodeFilesByExtensionOrName();
     // ⌘K's matching: a name starting with the query first, then holding it,
     // then its letters in order, word starts preferred.

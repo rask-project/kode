@@ -15,8 +15,10 @@ import Kode
 // window buttons and the sidebar button sit over its top) the window's
 // folder as a tree, as VS Code's explorer, with the system's icons; the
 // file in view is revealed (its folders opened, scrolled to) while syncing
-// with the editor, as Qt Creator's. A click selects; a double click opens a
-// file or opens or closes a folder, as its arrow does. As Neovim's file
+// with the editor, as Qt Creator's. A click selects (⌘-click adds or removes
+// an entry, ⇧-click the rows to it, a drag from the empty space the rows it
+// covers: FileTree's selection); a double click opens a file or opens or
+// closes a folder, as its arrow does. As Neovim's file
 // trees, the root can go up a folder or move to a folder in the tree. A
 // right click offers what a file tree needs (new, rename in place,
 // duplicate, trash, cut/copy/paste, copy path, reveal in Finder). The
@@ -37,8 +39,8 @@ Item {
     // The title bar's height: the tree starts below it.
     property real topInset: 0
     property NativeWindow nativeWindow: null
-    // The entry clicked last.
-    property url selectedFile
+    // The entry chosen last: what one-entry actions (open, rename) act on.
+    readonly property url selectedFile: fileTree.selected
     // The file in view is not listed yet: reveal() runs again as entries arrive.
     property bool revealPending: false
     // An entry show() could not reach yet (a new one in a folder not read):
@@ -58,6 +60,12 @@ Item {
     property real dragY: 0
     // What the file operations act on: the selection, else the folder.
     readonly property url target: selectedFile.toString() !== "" ? selectedFile : folder
+    // What the operations on several entries (cut, copy, duplicate, trash, copy path) act on.
+    readonly property var targets: fileTree.selection.length > 0 ? fileTree.selection : [folder]
+    // A drag from the empty space: where it started and where it is (the tree's coordinates).
+    property point bandStart
+    property point bandEnd
+    property bool banding: false
     readonly property bool targetIsRoot: selectedFile.toString() === ""
     readonly property bool targetIsFolder: targetIsRoot || fileTree.isFolder(selectedFile)
     // Keys go to the tree (not to a name being typed): its shortcuts apply.
@@ -83,8 +91,25 @@ Item {
     signal openFolderRequested
     // The tree's root moves to `folder` (the window's folder).
     signal folderChosen(url folder)
-    // Move `url` to the Trash once the documents of it are closed (see trash()).
-    signal trashRequested(url url)
+    // Move `urls` to the Trash once their documents are closed (see trash()).
+    signal trashRequested(var urls)
+
+    // The row at `point` (the tree's coordinates); -1: none.
+    function rowAt(point: point): int {
+        return tree.cellAtPosition(tree.contentItem.mapFromItem(tree, point), false).y;
+    }
+
+    // A band's end as a row: past the last one under the rows, the first above them.
+    function bandRow(point: point): int {
+        const inContent = tree.contentItem.mapFromItem(tree, point);
+        const row = tree.cellAtPosition(inContent, false).y;
+        return row >= 0 ? row : (inContent.y < 0 ? 0 : tree.rows);
+    }
+
+    // A drag from the empty space: the rows between its ends.
+    function selectBand() {
+        fileTree.selectRows(tree, sidebar.bandRow(sidebar.bandStart), sidebar.bandRow(sidebar.bandEnd));
+    }
 
     // Return on the selection, as a double click: opens a file, opens or closes a folder.
     function openSelected() {
@@ -97,20 +122,20 @@ Item {
                 tree.toggleExpanded(row);
             return;
         }
-        sidebar.selectedFile = "";
+        fileTree.select("");
         sidebar.fileChosen(url);
     }
 
-    // Asks first; the window then closes the documents of it (trashRequested).
-    function confirmTrash(url: url) {
-        if (url.toString() === "")
+    // Asks first; the window then closes their documents (trashRequested).
+    function confirmTrash(urls: var) {
+        if (sidebar.targetIsRoot)
             return;
-        trashAlert.target = url;
+        trashAlert.targets = urls;
         trashAlert.open();
     }
 
     function cutSelected(cut: bool) {
-        fileTree.copy(sidebar.target, cut);
+        fileTree.copy(sidebar.targets, cut);
         sidebar.refreshPaste();
     }
 
@@ -118,7 +143,7 @@ Item {
         const pasted = fileTree.paste(fileTree.folderFor(sidebar.target));
         if (pasted.toString() === "")
             return;
-        sidebar.selectedFile = pasted;
+        fileTree.select(pasted);
         sidebar.show(pasted);
     }
 
@@ -192,17 +217,16 @@ Item {
         const target = sidebar.folderUnder(x, y);
         sidebar.dragEnded();
         let nowhere = 0;
-        for (let i = 0; i < urls.length; ++i) {
-            if (urls[i].toString() === sidebar.internalDrag.toString()) {
-                if (target.toString() === fileTree.folderFor(sidebar.internalDrag).toString()) {
-                    sidebar.alreadyThere(sidebar.internalDrag);
-                    return true;
-                }
-                moveCopyMenu.source = sidebar.internalDrag;
-                moveCopyMenu.targetFolder = target;
-                moveCopyMenu.popup(sidebar, x, y);
+        // Dragged within the tree (with the rest of the selection, when selected).
+        if (urls.some(url => url.toString() === sidebar.internalDrag.toString())) {
+            if (target.toString() === fileTree.folderFor(sidebar.internalDrag).toString()) {
+                sidebar.alreadyThere(sidebar.internalDrag);
                 return true;
             }
+            moveCopyMenu.sources = urls;
+            moveCopyMenu.targetFolder = target;
+            moveCopyMenu.popup(sidebar, x, y);
+            return true;
         }
         for (let i = 0; i < urls.length; ++i) {
             // Already in the folder: nothing to do, as the Finder's.
@@ -236,13 +260,9 @@ Item {
         sidebar.renaming = sidebar.selectedFile;
     }
 
-    // Moves `url` to the Trash; true when it went.
-    function trash(url: url): bool {
-        if (url.toString() === "")
-            return false;
-        if (sidebar.selectedFile.toString() === url.toString())
-            sidebar.selectedFile = "";
-        return fileTree.moveToTrash(url);
+    // Moves `urls` to the Trash; true when any went.
+    function trash(urls: var): bool {
+        return fileTree.trashAll(urls);
     }
 
     // Closes every folder, for a cleaner view; revealing a file opens its own again.
@@ -259,7 +279,7 @@ Item {
 
     // For the editor's menu too: any file, in the folder or not.
     function copyPath(url: url) {
-        fileTree.copyPath(url);
+        fileTree.copyPath([url]);
     }
 
     function revealInFinder(url: url) {
@@ -302,7 +322,7 @@ Item {
         const made = folder ? fileTree.createFolder(target) : fileTree.createFile(target);
         if (made.toString() === "")
             return;
-        sidebar.selectedFile = made;
+        fileTree.select(made);
         sidebar.renaming = made;
         sidebar.openAfterRename = !folder;
         sidebar.show(made);
@@ -319,12 +339,12 @@ Item {
         const renamed = name === original ? url : fileTree.rename(url, name);
         if (renamed.toString() === "")
             return;
-        sidebar.selectedFile = renamed;
+        fileTree.select(renamed);
         // Typed as a path, it may be folders down.
         sidebar.show(renamed);
         if (sidebar.openAfterRename) {
             sidebar.openAfterRename = false;
-            sidebar.selectedFile = "";
+            fileTree.select("");
             sidebar.fileChosen(renamed);
         }
     }
@@ -396,16 +416,16 @@ Item {
     Alert {
         id: trashAlert
 
-        property url target
+        property var targets: []
 
         window: sidebar.Window.window
         style: Alert.Warning
-        text: qsTr("Move “%1” to the Trash?").arg(decodeURIComponent(target.toString().split("/").pop()))
-        informativeText: qsTr("You can restore it from the Trash.")
+        text: trashAlert.targets.length === 1 ? qsTr("Move “%1” to the Trash?").arg(decodeURIComponent(trashAlert.targets[0].toString().split("/").pop())) : qsTr("Move %1 items to the Trash?").arg(trashAlert.targets.length)
+        informativeText: trashAlert.targets.length === 1 ? qsTr("You can restore it from the Trash.") : qsTr("You can restore them from the Trash.")
         buttons: [qsTr("Move to Trash"), qsTr("Cancel")]
         onFinished: button => {
             if (button === 0)
-                sidebar.trashRequested(trashAlert.target);
+                sidebar.trashRequested(trashAlert.targets);
         }
     }
 
@@ -442,9 +462,9 @@ Item {
             text: qsTr("Duplicate")
             enabled: !sidebar.targetIsRoot
             onTriggered: {
-                const copy = fileTree.duplicate(sidebar.target);
+                const copy = fileTree.duplicateAll(sidebar.targets);
                 if (copy.toString() !== "") {
-                    sidebar.selectedFile = copy;
+                    fileTree.select(copy);
                     sidebar.show(copy);
                 }
             }
@@ -502,7 +522,7 @@ Item {
     Menu {
         id: moveCopyMenu
 
-        property url source
+        property var sources: []
         property url targetFolder
 
         popupType: Popup.Native
@@ -510,9 +530,9 @@ Item {
         MenuItem {
             text: qsTr("Move Here")
             onTriggered: {
-                const moved = fileTree.moveInto(moveCopyMenu.source, moveCopyMenu.targetFolder);
-                if (moved.toString() !== "" && moved.toString() !== moveCopyMenu.source.toString()) {
-                    sidebar.selectedFile = moved;
+                const moved = fileTree.moveAllInto(moveCopyMenu.sources, moveCopyMenu.targetFolder);
+                if (moved.toString() !== "") {
+                    fileTree.select(moved);
                     sidebar.show(moved);
                 }
             }
@@ -520,9 +540,9 @@ Item {
         MenuItem {
             text: qsTr("Copy Here")
             onTriggered: {
-                const copied = fileTree.copyInto(moveCopyMenu.source, moveCopyMenu.targetFolder);
+                const copied = fileTree.copyAllInto(moveCopyMenu.sources, moveCopyMenu.targetFolder);
                 if (copied.toString() !== "") {
-                    sidebar.selectedFile = copied;
+                    fileTree.select(copied);
                     sidebar.show(copied);
                 }
             }
@@ -567,7 +587,7 @@ Item {
         text: qsTr("Move to Trash")
         shortcut: "Ctrl+Backspace"
         enabled: sidebar.treeFocused && !sidebar.targetIsRoot
-        onTriggered: sidebar.confirmTrash(sidebar.target)
+        onTriggered: sidebar.confirmTrash(sidebar.targets)
     }
     Action {
         id: copyPathAction
@@ -575,7 +595,7 @@ Item {
         text: qsTr("Copy Path")
         shortcut: "Ctrl+Alt+C"
         enabled: sidebar.treeFocused
-        onTriggered: fileTree.copyPath(sidebar.target)
+        onTriggered: fileTree.copyPath(sidebar.targets)
     }
     Action {
         id: revealAction
@@ -697,7 +717,7 @@ Item {
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: {
-                sidebar.selectedFile = "";
+                fileTree.select("");
                 sidebar.focusTree();
                 entryMenu.show();
             }
@@ -796,13 +816,48 @@ Item {
             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && plain)
                 sidebar.openSelected();
             else if ((event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete) && plain)
-                sidebar.confirmTrash(sidebar.selectedFile);
+                sidebar.confirmTrash(sidebar.targets);
             else
                 event.accepted = false;
         }
 
         ScrollBar.vertical: OverlayScrollBar {}
         ScrollBar.horizontal: OverlayScrollBar {}
+
+        // A drag from the empty space under the rows selects those it covers, as the Finder's;
+        // one from an entry is the entry's (dragged out or within the tree).
+        DragHandler {
+            id: band
+
+            target: null
+            enabled: sidebar.renaming.toString() === ""
+            onActiveChanged: {
+                sidebar.banding = band.active && sidebar.rowAt(band.centroid.pressPosition) < 0;
+                if (!sidebar.banding)
+                    return;
+                sidebar.bandStart = band.centroid.pressPosition;
+                sidebar.bandEnd = band.centroid.position;
+                sidebar.focusTree();
+                sidebar.selectBand();
+            }
+            onCentroidChanged: {
+                if (!sidebar.banding)
+                    return;
+                sidebar.bandEnd = band.centroid.position;
+                sidebar.selectBand();
+            }
+        }
+
+        Rectangle {
+            visible: sidebar.banding
+            z: 10
+            x: Math.min(sidebar.bandStart.x, sidebar.bandEnd.x)
+            y: Math.min(sidebar.bandStart.y, sidebar.bandEnd.y)
+            width: Math.abs(sidebar.bandEnd.x - sidebar.bandStart.x)
+            height: Math.abs(sidebar.bandEnd.y - sidebar.bandStart.y)
+            color: Qt.alpha(SystemColors.controlAccent, 0.15)
+            border.color: Qt.alpha(SystemColors.controlAccent, 0.6)
+        }
 
         Connections {
             target: sidebar
@@ -823,9 +878,13 @@ Item {
             required property url fileUrl
             required property string iconSource
             required property bool isFolder
+            required property bool isSelected
 
             readonly property bool current: entry.fileUrl.toString() === sidebar.currentFile.toString()
-            readonly property bool selected: entry.fileUrl.toString() === sidebar.selectedFile.toString()
+            readonly property bool selected: entry.isSelected
+            // Selected rows next to each other make one block, as the Finder's: rounded at its ends, a line between.
+            readonly property bool joinedAbove: entry.isSelected && fileTree.selection.length > 1 && entry.row > 0 && fileTree.isSelectedAt(tree.index(entry.row - 1, 0))
+            readonly property bool joinedBelow: entry.isSelected && fileTree.selection.length > 1 && entry.row + 1 < tree.rows && fileTree.isSelectedAt(tree.index(entry.row + 1, 0))
             readonly property bool renaming: entry.fileUrl.toString() === sidebar.renaming.toString()
             // A plugin's (git's status): {letter, color, dimmed, folder}.
             readonly property var decoration: FileDecorations.revision >= 0 ? FileDecorations.at(entry.fileUrl) : ({})
@@ -841,10 +900,20 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: 6
                 anchors.rightMargin: 6
-                radius: 5
+                topLeftRadius: entry.joinedAbove ? 0 : 5
+                topRightRadius: entry.joinedAbove ? 0 : 5
+                bottomLeftRadius: entry.joinedBelow ? 0 : 5
+                bottomRightRadius: entry.joinedBelow ? 0 : 5
                 // The accent color, as the editor's selection: the selection, then (lighter) the file in view,
                 // then the drop target of a drag over the tree.
                 color: entry.selected ? Qt.alpha(SystemColors.controlAccent, entry.Window.active ? 0.4 : 0.2) : (entry.dropTarget ? Qt.alpha(SystemColors.controlAccent, entry.Window.active ? 0.3 : 0.15) : (entry.current ? Qt.alpha(SystemColors.controlAccent, 0.14) : (hover.hovered ? Qt.alpha(SystemColors.label, 0.06) : "transparent")))
+
+                Rectangle {
+                    visible: entry.joinedAbove
+                    width: parent.width
+                    height: 1
+                    color: Qt.rgba(1, 1, 1, 0.18)
+                }
             }
 
             IconImage {
@@ -959,10 +1028,13 @@ Item {
             // Dragged out as the Finder's files are (their URLs): to the Finder, Terminal, a plugin's page.
             Drag.dragType: Drag.Automatic
             Drag.supportedActions: Qt.CopyAction
+            // A selected one takes the rest of the selection along.
             Drag.mimeData: ({
-                    "text/uri-list": entry.fileUrl.toString()
+                    "text/uri-list": entry.isSelected ? fileTree.selection.map(url => url.toString()).join("\r\n") : entry.fileUrl.toString()
                 })
             Drag.imageSource: entry.iconSource
+            // Qt's Cocoa drag of several URLs puts the image at the hot spot in the window's coordinates.
+            Drag.hotSpot: entry.isSelected && fileTree.selection.length > 1 ? entry.mapToItem(null, dragger.centroid.position) : Qt.point(0, 0)
             Drag.active: dragger.active
 
             DragHandler {
@@ -981,24 +1053,34 @@ Item {
                 enabled: !entry.renaming
                 acceptedButtons: Qt.RightButton
                 onTapped: {
-                    sidebar.selectedFile = entry.fileUrl;
+                    // On the selection, the menu acts on all of it, as the Finder's.
+                    if (!entry.isSelected)
+                        fileTree.select(entry.fileUrl);
                     sidebar.focusTree();
                     entryMenu.show();
                 }
             }
 
             TapHandler {
+                id: tapper
+
                 enabled: !entry.renaming
                 onTapped: {
-                    sidebar.selectedFile = entry.fileUrl;
+                    // ⌘ is Qt's Control on macOS.
+                    if (tapper.point.modifiers & Qt.ShiftModifier)
+                        fileTree.selectThrough(tree, entry.fileUrl);
+                    else if (tapper.point.modifiers & Qt.ControlModifier)
+                        fileTree.toggleSelected(entry.fileUrl);
+                    else
+                        fileTree.select(entry.fileUrl);
                     sidebar.focusTree();
                 }
                 // On a folder TreeView itself opens or closes it.
                 onDoubleTapped: {
-                    if (entry.isFolder)
+                    if (entry.isFolder || tapper.point.modifiers !== Qt.NoModifier)
                         return;
                     // Once open it shows as the file in view, not selected.
-                    sidebar.selectedFile = "";
+                    fileTree.select("");
                     sidebar.fileChosen(entry.fileUrl);
                 }
             }
@@ -1030,13 +1112,15 @@ Item {
         }
     }
 
-    // A click where no entry is ends a rename.
+    // A click where no entry is ends a rename and clears the selection, as the Finder's.
     TapHandler {
-        enabled: tree.visible && sidebar.renaming.toString() !== ""
+        enabled: tree.visible
         onTapped: eventPoint => {
-            const inContent = tree.contentItem.mapFromItem(sidebar, eventPoint.position);
-            if (tree.cellAtPosition(inContent, false).y < 0)
-                sidebar.focusTree();
+            const inTree = tree.mapFromItem(sidebar, eventPoint.position);
+            if (inTree.y < 0 || sidebar.rowAt(inTree) >= 0)
+                return;
+            fileTree.select("");
+            sidebar.focusTree();
         }
     }
 
@@ -1051,7 +1135,7 @@ Item {
             const inContent = tree.contentItem.mapFromItem(sidebar, eventPoint.position);
             if (tree.cellAtPosition(inContent, false).y >= 0)
                 return;
-            sidebar.selectedFile = "";
+            fileTree.select("");
             sidebar.focusTree();
             entryMenu.show();
         }

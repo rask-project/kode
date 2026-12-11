@@ -185,7 +185,7 @@ Item {
     function closeFolder(given: url) {
         const folder = OpenDocuments.cleanFolder(given);
         const owners = app.windows.filter(candidate => candidate.folder.toString() === folder.toString());
-        const documents = OpenDocuments.documentsIn(folder);
+        const documents = OpenDocuments.documentsIn([folder]);
         const reviewer = owners[0] ?? app.lastActiveWindow;
         if (!reviewer) {
             PluginHost.finishFolderClose(given, true);
@@ -251,6 +251,14 @@ Item {
     // Reviews every unsaved document in the last active window, then quits.
     function quit() {
         app.leave(false);
+    }
+
+    // ⌘Q: the window alone while others are open (its unsaved documents asked about as it closes), else quit().
+    function quitWindow(window: EditorWindow) {
+        if (app.windows.length > 1)
+            window.close();
+        else
+            app.quit();
     }
 
     // As quit(), then Kode opens again on the windows' folders (Settings > Plugins' Restart Now).

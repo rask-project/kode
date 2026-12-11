@@ -8,6 +8,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -225,17 +227,105 @@ void TestFileTree::pastesACutFileByMovingIt()
     kode::FileTree tree;
     tree.setFolder(QUrl::fromLocalFile(dir.path()));
     const QSignalSpy moved{&tree, &kode::FileTree::moved};
-    tree.copy(file, false);
+    tree.copy({file}, false);
     QVERIFY(kode::FileTree::canPaste());
     const QUrl copied{tree.paste(QUrl::fromLocalFile(root.filePath(QStringLiteral("to"))))};
     QVERIFY(QFileInfo::exists(copied.toLocalFile()));
     QVERIFY(QFileInfo::exists(file.toLocalFile()));
     QCOMPARE(moved.count(), 0);
-    tree.copy(file, true);
+    tree.copy({file}, true);
     const QUrl pasted{tree.paste(QUrl::fromLocalFile(root.filePath(QStringLiteral("to"))))};
     QCOMPARE(pasted.fileName(), QStringLiteral("untitled 2"));
     QVERIFY(!QFileInfo::exists(file.toLocalFile()));
     QCOMPARE(moved.count(), 1);
+}
+
+void TestFileTree::selectsSeveralEntries()
+{
+    kode::FileTree tree;
+    tree.setFolder(QUrl::fromLocalFile(m_dir.path()));
+    QQmlEngine engine;
+    QQmlComponent component{&engine};
+    component.setData(
+        "import QtQuick\nWindow { property alias tree: tree; visible: true; width: 200; height: 400\n"
+        "TreeView { id: tree; anchors.fill: parent; delegate: Item { implicitWidth: 100; implicitHeight: 20 } } }",
+        {}
+    );
+    const std::unique_ptr<QObject> window{component.create()};
+    QVERIFY2(window != nullptr, qPrintable(component.errorString()));
+    QObject *const view{window->property("tree").value<QObject *>()};
+    view->setProperty("model", QVariant::fromValue(&tree));
+    view->setProperty("rootIndex", tree.rootIndex());
+    QTRY_COMPARE(view->property("rows").toInt(), 5);
+    const auto url{[this](const QString &name) { return QUrl::fromLocalFile(m_dir.filePath(name)); }};
+    const QUrl assets{url(u"Assets"_s)};
+    const QUrl src{url(u"src"_s)};
+    const QUrl file9{url(u"file9.txt"_s)};
+    const QUrl file10{url(u"file10.txt"_s)};
+    const QUrl readme{url(u"README.md"_s)};
+    const QSignalSpy changed{&tree, &kode::FileTree::selectionChanged};
+
+    tree.select(src);
+    QCOMPARE(tree.selection(), (QList<QUrl>{src}));
+    QVERIFY(tree.indexOf(src).data(kode::FileTree::SelectedRole).toBool());
+    QVERIFY(!tree.indexOf(assets).data(kode::FileTree::SelectedRole).toBool());
+
+    tree.selectThrough(view, file10);
+    QCOMPARE(tree.selection(), (QList<QUrl>{src, file9, file10}));
+    QCOMPARE(tree.selected(), file10);
+
+    tree.toggleSelected(file9);
+    QCOMPARE(tree.selection(), (QList<QUrl>{src, file10}));
+    tree.toggleSelected(readme);
+    QCOMPARE(tree.selected(), readme);
+    QVERIFY(tree.indexOf(readme).data(kode::FileTree::SelectedRole).toBool());
+
+    // From below the rows up to the second: the second down to the last.
+    tree.selectRows(view, 5, 1);
+    QCOMPARE(tree.selection(), (QList<QUrl>{src, file9, file10, readme}));
+    tree.selectRows(view, 5, 5);
+    QVERIFY(tree.selection().isEmpty());
+    QVERIFY(!tree.indexOf(src).data(kode::FileTree::SelectedRole).toBool());
+    QCOMPARE(changed.count(), 6);
+}
+
+void TestFileTree::addsAfterAnExpandedFolderAtTheEnd()
+{
+    QTemporaryDir dir;
+    QVERIFY(QDir{dir.path()}.mkpath(u"a/sub"_s));
+    QVERIFY(QDir{dir.path()}.mkdir(u"b"_s));
+    QFile inside{dir.filePath(u"a/sub/inside.txt"_s)};
+    QVERIFY(inside.open(QIODevice::WriteOnly));
+    kode::FileTree tree;
+    QQmlEngine engine;
+    QQmlComponent component{&engine};
+    component.setData(
+        "import QtQuick\nWindow { property alias tree: tree; visible: true; width: 200; height: 400\n"
+        "TreeView { id: tree; anchors.fill: parent; delegate: Item { implicitWidth: 100; implicitHeight: 20 } } }",
+        {}
+    );
+    const std::unique_ptr<QObject> window{component.create()};
+    QVERIFY2(window != nullptr, qPrintable(component.errorString()));
+    QObject *const view{window->property("tree").value<QObject *>()};
+    view->setProperty("model", QVariant::fromValue(&tree));
+    // The folder above first, then its "a" (Make Root): "b" stays listed beside it.
+    tree.setFolder(QUrl::fromLocalFile(dir.path()));
+    view->setProperty("rootIndex", tree.rootIndex());
+    QTRY_COMPARE(view->property("rows").toInt(), 2);
+    tree.setFolder(QUrl::fromLocalFile(dir.filePath(u"a"_s)));
+    view->setProperty("rootIndex", tree.rootIndex());
+    QTRY_COMPARE(view->property("rows").toInt(), 1);
+    QMetaObject::invokeMethod(view, "expand", Q_ARG(int, 0));
+    QTRY_COMPARE(view->property("rows").toInt(), 2);
+
+    // A file after the expanded folder, at the end: the TreeView's rows stay whole.
+    QFile added{dir.filePath(u"a/z.txt"_s)};
+    QVERIFY(added.open(QIODevice::WriteOnly));
+    added.close();
+    QTRY_COMPARE(view->property("rows").toInt(), 3);
+    QModelIndex last;
+    QMetaObject::invokeMethod(view, "index", qReturnArg(last), 2, 0);
+    QCOMPARE(last.data().toString(), u"z.txt"_s);
 }
 
 void TestFileTree::knowsCodeFilesByExtensionOrName()

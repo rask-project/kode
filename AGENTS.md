@@ -64,7 +64,8 @@ Guidance for AI agents working in this repository.
   opened in a window replaces its documents, unsaved ones asked about, and
   its splits by one: `replaceFolder()`; a folder never opened starts on
   the start page; launched without a folder, one window without one on the start
-  page, nothing restored; New Window starts on a new document), the quit review (`QuitGuard`; `restart()`, Settings >
+  page, nothing restored; New Window starts on a new document), ⌘Q (`quitWindow()`, the menus' "Quit Kode", which Qt moves into the app
+  menu): the active window alone while others are open, else the quit review (`QuitGuard`, the Dock's Quit too; `restart()`, Settings >
   Plugins' Restart Now: the same review, then `Session.relaunch()` with the windows' folders, which the
   new instance reopens, `takeRelaunch()`) and the
   app-wide Settings and About windows (Settings made when shown, gone
@@ -139,8 +140,11 @@ Guidance for AI agents working in this repository.
   The bars' buttons are `Rask.Controls`' `BarButton` (flat, an SF Symbol).
 - `Sidebar.qml` — the window's sidebar, as Xcode's navigator: under the
   title bar, the folder as a `TreeView` over `FileTree`, as VS Code's
-  explorer (a click selects; a double click opens a folder in place, as its
-  arrow does, or a file in the active split),
+  explorer (a click selects, ⌘-click adds or removes an entry, ⇧-click the
+  rows from the last one clicked, a drag from the empty space under the rows
+  the rows it covers, a click there none — `FileTree`'s selection; a double
+  click opens a folder in place, as its arrow does, or a file in the active
+  split),
   the system's icons, the file in view revealed while syncing with the
   editor (`FileTree::indexOf()`, `expandToIndex()`, again as entries
   arrive); beside the folder's name, as Qt Creator's, Enclosing Folder,
@@ -148,7 +152,8 @@ Guidance for AI agents working in this repository.
   right-click menu makes it the root, as Neovim's file trees (both change
   the window's folder); Collapse All (View, ⌥⌘-, and the right-click menus
   of a folder and of the folder's name); the right-click menu's file
-  operations on the selection, else the folder (New File/Folder, named in
+  operations on the selection (Duplicate, Move to Trash, Cut/Copy, Copy Path and a drag on all of
+  it; Open and Rename on the one chosen last), else the folder (New File/Folder, named in
   place — the folder opened first, the name field keeping the focus the
   TreeView takes as entries arrive; a name may be a path, its folders made
   as mkdir -p, a trailing '/' a folder —, Open ⌘↓, Rename in place F2, Duplicate, Move to Trash ⌘Delete or
@@ -173,9 +178,13 @@ Guidance for AI agents working in this repository.
   (numeric), hidden files on request, a package a plugin's viewer shows
   (`packages`, from `Plugins.viewedExtensions`: an .icon) as a file, as the
   Finder; `rootIndex` for the view and the
-  roles `iconSource`, `isFolder`, `fileUrl`, `parentFolder`; the folder is
-  kept without a trailing slash (the Finder sends one); `indexOf()` reads the folders
-  down to a file (TreeView reads a folder only while it has no entries).
+  roles `iconSource`, `isFolder`, `fileUrl`, `isSelected`, `parentFolder`; the selection
+  (`selection`, `selected`: `select()`, `toggleSelected()`, `selectThrough()`/`selectRows()` over the
+  TreeView's rows by its QML methods) and its operations on several entries (`duplicateAll()`,
+  `trashAll()`, `copyAllInto()`/`moveAllInto()`, `copy()`, `copyPath()`); the folder is
+  kept without a trailing slash (the Finder sends one); `indexOf()` finds a file among the rows listed, reading
+  its folders in the background (TreeView reads a folder only while it has no entries;
+  `QFileSystemModel::index(path)` would add rows in the middle of a drop and the TreeView's go astray).
 - `src/FileOperations.{h,cpp}` — `kode::files`: creating, renaming,
   copying (folders entry by entry, `QDirIterator`), moving and trashing
   files as the Finder does (a taken name gets " 2", a duplicate " copy"),

@@ -1779,7 +1779,7 @@ ApplicationWindow {
             }
         }
         // English on purpose: Qt moves these into the app menu by matching
-        // "Settings" and "About".
+        // "Settings", "About" and "Quit".
         Menu {
             title: qsTr("Help")
 
@@ -1797,6 +1797,14 @@ ApplicationWindow {
             MenuItem {
                 text: "About Qt"
                 onTriggered: root.app.showAboutQt()
+            }
+            // ⌘Q closes this window alone while others are open; the Dock's Quit still quits.
+            MenuItem {
+                action: Action {
+                    text: "Quit Kode"
+                    shortcut: StandardKey.Quit
+                    onTriggered: root.app.quitWindow(root)
+                }
             }
         }
     }
@@ -1835,11 +1843,11 @@ ApplicationWindow {
                 onFileChosen: file => root.app.openFiles([file], root)
                 onOpenFolderRequested: folderDialog.open()
                 onFolderChosen: folder => root.app.openFolder(folder, root)
-                // Its documents close first (unsaved ones asked about); Cancel keeps it all.
-                onTrashRequested: url => {
-                    const documents = OpenDocuments.documentsIn(url);
+                // Their documents close first (unsaved ones asked about); Cancel keeps it all.
+                onTrashRequested: urls => {
+                    const documents = OpenDocuments.documentsIn(urls);
                     root.review(documents, () => {
-                        if (!sidebar.trash(url))
+                        if (!sidebar.trash(urls))
                             return;
                         for (const document of documents)
                             OpenDocuments.close(document as Document);

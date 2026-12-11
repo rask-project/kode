@@ -70,7 +70,7 @@ Window {
                 }
             }
         }
-        // English on purpose: Qt moves these into the app menu by matching "About".
+        // English on purpose: Qt moves these into the app menu by matching "About" and "Quit".
         Menu {
             title: qsTr("Help")
 
@@ -81,6 +81,14 @@ Window {
             MenuItem {
                 text: "About Qt"
                 onTriggered: root.aboutQtRequested()
+            }
+            // ⌘Q closes Settings alone, as an editor window's closes that window.
+            MenuItem {
+                action: Action {
+                    text: "Quit Kode"
+                    shortcut: StandardKey.Quit
+                    onTriggered: root.close()
+                }
             }
         }
     }

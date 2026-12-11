@@ -5,10 +5,15 @@
 #include "remote/Hosts.h"
 #include "remote/Ssh.h"
 
+#include <algorithm>
+#include <iterator>
+#include <ranges>
+
 #include <QClipboard>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QMetaObject>
 #include <QMimeData>
 #include <QPointer>
 #include <QProcess>
@@ -76,6 +81,9 @@ void FileTree::setFolder(const QUrl &url)
         return;
     }
     m_folder = folder;
+    m_selected.clear();
+    m_anchor.clear();
+    emit selectionChanged();
     if (remote()) {
         m_files.setRootPath({});
         m_remote.setShowHidden(showHidden());
@@ -88,7 +96,13 @@ void FileTree::setFolder(const QUrl &url)
         if (sourceModel() != &m_files) {
             setSourceModel(&m_files);
         }
+        beginFilterChange();
         m_files.setRootPath(folder.toLocalFile());
+        m_chain.clear();
+        for (QModelIndex index{m_files.index(folder.toLocalFile())}; index.isValid(); index = index.parent()) {
+            m_chain.emplace_back(index);
+        }
+        endFilterChange(Direction::Rows);
     }
     emit folderChanged();
     emit rootIndexChanged();
@@ -161,19 +175,140 @@ bool FileTree::contains(const QUrl &file) const
 
 QModelIndex FileTree::indexOf(const QUrl &file)
 {
-    if (!contains(file)) {
+    return listedIndex(file, true);
+}
+
+QModelIndex FileTree::listedIndex(const QUrl &url, bool read)
+{
+    if (!contains(url)) {
         return {};
     }
     if (remote()) {
-        return mapFromSource(m_remote.indexOf(file.path()));
+        return mapFromSource(m_remote.indexOf(url.path()));
     }
-    const QString folder{m_folder.toLocalFile()};
-    const QString path{file.toLocalFile()};
-    for (qsizetype slash{path.indexOf(QLatin1Char('/'), folder.size() + 1)}; slash >= 0;
-         slash = path.indexOf(QLatin1Char('/'), slash + 1)) {
-        m_files.fetchMore(m_files.index(path.left(slash)));
+    // Down the rows listed, never QFileSystemModel::index(path): it shows what it has not listed at once, in the
+    // middle of whatever the view is doing (a drop), and the TreeView's rows go astray. A folder not read yet is read
+    // in the background, its entries arriving as rows (FileTree::folderLoaded).
+    QModelIndex index{m_files.index(m_folder.toLocalFile())};
+    const QString relative{QDir{m_folder.toLocalFile()}.relativeFilePath(url.toLocalFile())};
+    for (const QString &name : relative.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
+        if (read && m_files.canFetchMore(index)) {
+            m_files.fetchMore(index);
+        }
+        const auto rows{std::views::iota(0, m_files.rowCount(index))};
+        const auto row{std::ranges::find_if(rows, [&](qint32 row) {
+            return m_files.fileName(m_files.index(row, 0, index)) == name;
+        })};
+        if (row == rows.end()) {
+            return {};
+        }
+        index = m_files.index(*row, 0, index);
     }
-    return mapFromSource(m_files.index(path));
+    return mapFromSource(index);
+}
+
+void FileTree::setSelection(QList<QUrl> urls)
+{
+    QList<QUrl> changed;
+    std::ranges::copy_if(m_selected, std::back_inserter(changed), [&urls](const QUrl &url) {
+        return !urls.contains(url);
+    });
+    std::ranges::copy_if(urls, std::back_inserter(changed), [this](const QUrl &url) {
+        return !m_selected.contains(url);
+    });
+    const QUrl last{selected()};
+    m_selected = std::move(urls);
+    for (const QUrl &url : std::as_const(changed)) {
+        if (const QModelIndex index{listedIndex(url, false)}; index.isValid()) {
+            emit dataChanged(index, index, {SelectedRole});
+        }
+    }
+    if (!changed.isEmpty() || last != selected()) {
+        emit selectionChanged();
+    }
+}
+
+bool FileTree::isSelectedAt(const QModelIndex &index) const
+{
+    return index.isValid() && m_selected.contains(urlAt(mapToSource(index)));
+}
+
+void FileTree::select(const QUrl &url)
+{
+    m_anchor = url;
+    setSelection(url.isEmpty() ? QList<QUrl>{} : QList<QUrl>{url});
+}
+
+void FileTree::toggleSelected(const QUrl &url)
+{
+    m_anchor = url;
+    QList<QUrl> urls{m_selected};
+    if (urls.removeAll(url) == 0) {
+        urls.append(url);
+    }
+    setSelection(std::move(urls));
+}
+
+namespace
+{
+
+// The TreeView's row of `index`, by its QML methods (TreeView has no public C++ API); -1: not shown.
+qint32 rowOf(QObject *view, const QModelIndex &index)
+{
+    qint32 row{-1};
+    if (index.isValid()) {
+        QMetaObject::invokeMethod(view, "rowAtIndex", Q_RETURN_ARG(qint32, row), Q_ARG(QModelIndex, index));
+    }
+    return row;
+}
+
+QUrl urlOfRow(QObject *view, qint32 row)
+{
+    QModelIndex index;
+    QMetaObject::invokeMethod(view, "index", Q_RETURN_ARG(QModelIndex, index), Q_ARG(qint32, row), Q_ARG(qint32, 0));
+    return index.data(FileTree::FileUrlRole).toUrl();
+}
+
+QList<QUrl> urlsOfRows(QObject *view, qint32 first, qint32 last)
+{
+    QList<QUrl> urls;
+    for (qint32 row{std::min(first, last)}; row <= std::max(first, last); ++row) {
+        if (QUrl url{urlOfRow(view, row)}; !url.isEmpty()) {
+            urls.emplace_back(std::move(url));
+        }
+    }
+    return urls;
+}
+
+} // namespace
+
+void FileTree::selectThrough(QObject *view, const QUrl &url)
+{
+    const qint32 from{rowOf(view, listedIndex(m_anchor, false))};
+    const qint32 to{rowOf(view, listedIndex(url, false))};
+    if (view == nullptr || from < 0 || to < 0) {
+        select(url);
+        return;
+    }
+    QList<QUrl> urls{urlsOfRows(view, from, to)};
+    // The one clicked is the one chosen last.
+    urls.removeAll(url);
+    urls.append(url);
+    setSelection(std::move(urls));
+}
+
+void FileTree::selectRows(QObject *view, qint32 first, qint32 last)
+{
+    const qint32 rows{view == nullptr ? 0 : view->property("rows").value<qint32>()};
+    const qint32 low{std::max(std::min(first, last), 0)};
+    const qint32 high{std::min(std::max(first, last), rows - 1)};
+    if (low > high) {
+        select({});
+        return;
+    }
+    QList<QUrl> urls{urlsOfRows(view, low, high)};
+    m_anchor = urls.constFirst();
+    setSelection(std::move(urls));
 }
 
 bool FileTree::isFolder(const QUrl &url) const
@@ -306,14 +441,63 @@ bool FileTree::moveToTrash(const QUrl &url)
     return true;
 }
 
-void FileTree::copy(const QUrl &url, bool cut)
+QUrl FileTree::duplicateAll(const QList<QUrl> &urls)
 {
+    QUrl last;
+    for (const QUrl &url : urls) {
+        const QUrl made{duplicate(url)};
+        last = made.isEmpty() ? last : made;
+    }
+    return last;
+}
+
+bool FileTree::trashAll(const QList<QUrl> &urls)
+{
+    QList<QUrl> kept{m_selected};
+    bool any{false};
+    for (const QUrl &url : urls) {
+        if (moveToTrash(url)) {
+            any = true;
+            kept.removeAll(url);
+        }
+    }
+    setSelection(std::move(kept));
+    return any;
+}
+
+QUrl FileTree::copyAllInto(const QList<QUrl> &urls, const QUrl &folder)
+{
+    QUrl last;
+    for (const QUrl &url : urls) {
+        const QUrl made{copyInto(url, folder)};
+        last = made.isEmpty() ? last : made;
+    }
+    return last;
+}
+
+QUrl FileTree::moveAllInto(const QList<QUrl> &urls, const QUrl &folder)
+{
+    QUrl last;
+    for (const QUrl &url : urls) {
+        const QUrl made{moveInto(url, folder)};
+        last = made.isEmpty() ? last : made;
+    }
+    return last;
+}
+
+void FileTree::copy(const QList<QUrl> &urls, bool cut)
+{
+    QStringList texts;
+    texts.reserve(urls.size());
+    std::ranges::transform(urls, std::back_inserter(texts), [](const QUrl &url) {
+        return url.isLocalFile() ? url.toLocalFile() : url.toString();
+    });
     auto mime{std::make_unique<QMimeData>()};
-    mime->setUrls({url});
-    mime->setText(url.isLocalFile() ? url.toLocalFile() : url.toString());
+    mime->setUrls(urls);
+    mime->setText(texts.join(u'\n'));
     // The clipboard owns the data.
     QGuiApplication::clipboard()->setMimeData(mime.release());
-    m_cut = cut ? QList<QUrl>{url} : QList<QUrl>{};
+    m_cut = cut ? urls : QList<QUrl>{};
 }
 
 bool FileTree::canPaste()
@@ -368,10 +552,14 @@ QUrl FileTree::paste(const QUrl &folder)
     return last;
 }
 
-void FileTree::copyPath(const QUrl &url)
+void FileTree::copyPath(const QList<QUrl> &urls)
 {
-    // A host's file: its path there.
-    QGuiApplication::clipboard()->setText(url.isLocalFile() ? url.toLocalFile() : url.path());
+    QStringList paths;
+    paths.reserve(urls.size());
+    std::ranges::transform(urls, std::back_inserter(paths), [](const QUrl &url) {
+        return url.isLocalFile() ? url.toLocalFile() : url.path();
+    });
+    QGuiApplication::clipboard()->setText(paths.join(u'\n'));
 }
 
 void FileTree::revealInFinder(const QUrl &url)
@@ -436,6 +624,8 @@ QVariant FileTree::data(const QModelIndex &index, qint32 role) const
         return nameAt(mapToSource(index));
     case FileUrlRole:
         return urlAt(mapToSource(index));
+    case SelectedRole:
+        return !m_selected.isEmpty() && m_selected.contains(urlAt(mapToSource(index)));
     default:
         return QSortFilterProxyModel::data(index, role);
     }
@@ -619,6 +809,8 @@ QHash<qint32, QByteArray> FileTree::roleNames() const
     names.insert(IconSourceRole, QByteArrayLiteral("iconSource"));
     names.insert(IsFolderRole, QByteArrayLiteral("isFolder"));
     names.insert(FileUrlRole, QByteArrayLiteral("fileUrl"));
+    // Not "selected": TreeView sets a delegate's required `selected` from its selection model.
+    names.insert(SelectedRole, QByteArrayLiteral("isSelected"));
     return names;
 }
 
@@ -629,6 +821,21 @@ bool FileTree::lessThan(const QModelIndex &left, const QModelIndex &right) const
         return leftFolder;
     }
     return m_collator.compare(nameAt(left), nameAt(right)) < 0;
+}
+
+// Above the folder, only the folders down to it: the TreeView looks for the next sibling of a folder above its root
+// when rows are added after an expanded folder at the end (QQmlTreeModelToTableModel::lastChildIndex()), and one
+// there (the folder before Make Root, a folder beside it) has no row: the rows go in at -1 and its list is corrupt.
+bool FileTree::filterAcceptsRow(qint32 sourceRow, const QModelIndex &sourceParent) const
+{
+    const auto inChain{[this](const QModelIndex &index) {
+        return std::ranges::any_of(m_chain, [&index](const QPersistentModelIndex &link) { return link == index; });
+    }};
+    if (sourceModel() != &m_files ||
+        (sourceParent.isValid() && (!inChain(sourceParent) || m_chain.first() == sourceParent))) {
+        return true;
+    }
+    return inChain(m_files.index(sourceRow, 0, sourceParent));
 }
 
 bool FileTree::filterAcceptsColumn(qint32 column, const QModelIndex &parent) const

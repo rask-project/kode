@@ -484,18 +484,21 @@ Document *OpenDocuments::other(const Document *document) const
     return found != m_documents.end() ? found->get() : nullptr;
 }
 
-QVariantList OpenDocuments::documentsIn(const QUrl &url) const
+QVariantList OpenDocuments::documentsIn(const QList<QUrl> &urls) const
 {
     // By path on the same machine (this Mac, or one host).
-    const QString root{url.path()};
+    const auto in{[](const QUrl &file, const QUrl &url) {
+        const QString root{url.path()};
+        if (root.isEmpty() || file.isEmpty() || file.scheme() != url.scheme() || file.authority() != url.authority()) {
+            return false;
+        }
+        const QString path{file.path()};
+        return path == root || path.startsWith(root + QLatin1Char('/'));
+    }};
     std::vector<Document *> found;
     for (const Pointer &document : m_documents) {
         const QUrl file{document->fileUrl()};
-        if (root.isEmpty() || file.isEmpty() || file.scheme() != url.scheme() || file.authority() != url.authority()) {
-            continue;
-        }
-        const QString path{file.path()};
-        if (path == root || path.startsWith(root + QLatin1Char('/'))) {
+        if (std::ranges::any_of(urls, [&](const QUrl &url) { return in(file, url); })) {
             found.emplace_back(document.get());
         }
     }
