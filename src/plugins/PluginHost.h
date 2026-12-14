@@ -99,6 +99,7 @@ public:
     void closeFolder(const QUrl &folder) override;
     void followMove(const QUrl &from, const QUrl &to) override;
     void setBuildFolder(const QUrl &folder, const QUrl &build) override;
+    void setToolCommand(const QUrl &folder, const QStringList &prefix) override;
     [[nodiscard]] QUrl buildFolder(const QUrl &folder) const override;
     [[nodiscard]] QString shellCommand(const QUrl &folder) const override;
     bool runCommand(const QString &command, const QUrl &target) override;

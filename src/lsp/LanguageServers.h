@@ -17,6 +17,7 @@
 #include <QtQmlIntegration/qqmlintegration.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -188,6 +189,11 @@ public:
     // The path, on its machine, of the build folder set for the project at
     // `root` (a folder set at it, above it or under it; the deepest); empty: none.
     [[nodiscard]] QString buildFolderFor(const QUrl &root) const;
+    // What the servers of the project in `folder` (here) run through, a
+    // plugin's (Workspace.setToolCommand(): its container); a server found
+    // there (`command -v`, asked once) runs through it, else here. Their
+    // servers started again; empty: none.
+    void setToolCommand(const QUrl &folder, const QStringList &prefix);
 
 signals:
     void settingsChanged();
@@ -269,9 +275,6 @@ private:
     void remoteBuildFound(const RemoteLaunch &launch, const QList<remote::files::Entry> &entries);
     // `beside`: the database beside the root or in root/build, found by clangd itself.
     void launchWithBuild(const RemoteLaunch &launch, const QString &build, bool beside);
-    // The servers reading a build folder (clangd, qmlls) of projects related
-    // to `folder` stopped, their documents opened again.
-    void restartBuildServers(const QUrl &folder);
     void launchRemote(
         const Document *document,
         const QString &program,
@@ -296,8 +299,28 @@ private:
         const QStringList &arguments,
         const QJsonObject &options,
         const QUrl &root,
-        remote::Host *host = nullptr
+        remote::Host *host = nullptr,
+        const QStringList &launcher = {}
     );
+    // A folder's tool command and the programs looked up through it.
+    struct ToolCommand {
+        QStringList prefix;
+        // By name, the path there; empty: not there (run here).
+        QHash<QString, QString> found;
+        // Names to look up; those of the lookup running.
+        QStringList wanted;
+        QStringList asked;
+        std::unique_ptr<QProcess> lookup;
+    };
+    // How a server of `program` for `root` runs: `launched` its path in the
+    // tool command, the command returned (empty: here). None: being looked
+    // up (the documents are bound again when it is known).
+    [[nodiscard]] std::optional<QStringList> launcherFor(const QUrl &root, const QString &program, QString &launched);
+    void lookUpTools(const QString &folder);
+    void toolsLookedUp(const QString &folder);
+    // The servers of projects related to `folder` stopped, their documents opened again (`all`: not
+    // only those reading a build folder).
+    void restartServers(const QUrl &folder, bool all);
     // The server `server` points to, to talk to it.
     [[nodiscard]] LanguageServer *find(const LanguageServer *server) const;
     void readShellPath();
@@ -331,6 +354,8 @@ private:
     QHash<qint32, Asking> m_asking;
     // setBuildFolder()'s, by folder.
     QHash<QUrl, QUrl> m_buildFolders;
+    // setToolCommand()'s, by folder (its URL's text).
+    std::map<QString, ToolCommand> m_toolCommands;
     QSet<const Document *> m_toBind;
     QProcess m_shell;
     QTimer m_bindTimer;

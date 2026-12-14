@@ -70,6 +70,34 @@ signals:
     void devicesChanged();
 };
 
+// What a build environment runs a command for (SDK 1.19): the project's folder
+// (file:// or ssh://), its path and the build folder's where the project is,
+// the preset's `container` (the environment's own settings) and environment.
+struct EnvironmentRun {
+    QUrl folder;
+    QString root;
+    QString build;
+    QVariantMap settings;
+    QVariantMap environment;
+};
+
+// Where a build's commands run other than the project's machine: a container
+// (SDK 1.19). A configuration names it by id (Kode's vendor map's
+// `container.type`); the build plugin runs every command of that
+// configuration through wrap(). Given to BuildExtensions::addEnvironment().
+class KODE_SDK_EXPORT BuildEnvironment : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+
+    // "docker".
+    [[nodiscard]] virtual QString id() const = 0;
+    // `command` (a program and its arguments) run inside it, as a program and
+    // its arguments where the project is; empty: `run.settings` refused.
+    [[nodiscard]] virtual QStringList wrap(const EnvironmentRun &run, const QStringList &command) const = 0;
+};
+
 // A build plugin's project, as an extension's sheet gets it (`project`).
 class KODE_SDK_EXPORT BuildProject : public QObject
 {
@@ -135,6 +163,14 @@ public:
     // Borrowed while it lives.
     Q_INVOKABLE void add(kode::sdk::BuildExtension *extension);
     Q_INVOKABLE void remove(kode::sdk::BuildExtension *extension);
+    // SDK 1.19: the environments given, borrowed while each lives. Here, not in
+    // BuildExtension: a virtual added there would not be in the vtables of
+    // plugins built against an older SDK.
+    void addEnvironment(BuildEnvironment *environment);
+    void removeEnvironment(BuildEnvironment *environment);
+    [[nodiscard]] QList<BuildEnvironment *> environments() const;
+    // The one with `id`; none: nullptr.
+    [[nodiscard]] BuildEnvironment *environment(const QString &id) const;
 
 signals:
     // Added, removed, or one changed (its title, its sheet).
@@ -146,6 +182,7 @@ private:
     BuildExtensions() = default;
 
     QList<QPointer<BuildExtension>> m_extensions;
+    QList<QPointer<BuildEnvironment>> m_environments;
 };
 
 } // namespace kode::sdk

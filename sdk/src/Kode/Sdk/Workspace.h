@@ -129,6 +129,12 @@ public:
     // installed and on has it (the Agents' sign-in in Konsoll's terminal,
     // else in Terminal).
     Q_INVOKABLE bool runCommand(const QString &command, const QUrl &target = {});
+    // SDK 1.19: what the editor's tools (language servers) for the project in
+    // `folder` run through: `prefix`, a program and its arguments, the tool's
+    // own appended (a build environment's wrap(): a container). A tool found
+    // there (`command -v`) runs through it, else as before. Empty: none.
+    // Kept while Kode runs.
+    Q_INVOKABLE void setToolCommand(const QUrl &folder, const QStringList &prefix);
 
 signals:
     void documentsChanged();

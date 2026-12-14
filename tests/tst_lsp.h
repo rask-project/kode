@@ -17,6 +17,7 @@ private slots:
     // With clangd installed: an error in a file shows as a diagnostic, and
     // goes once fixed.
     void clangdReportsAnError();
+    void clangdRunsThroughAToolCommand();
     // With clangd installed: completions after "s." list the struct's member.
     void clangdCompletesAMember();
     // clangd's legend: a variable's scope, virtual, static, a constructor and mixins.

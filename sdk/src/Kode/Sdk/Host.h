@@ -148,6 +148,12 @@ public:
         (void) target;
         return false;
     }
+    // What `folder`'s tools run through (Workspace's setToolCommand(), SDK 1.19).
+    virtual void setToolCommand(const QUrl &folder, const QStringList &prefix)
+    {
+        (void) folder;
+        (void) prefix;
+    }
     // A login shell in `folder` on its host, for sh (Workspace's shellCommand(), SDK 1.17); empty: none.
     [[nodiscard]] virtual QString shellCommand(const QUrl &folder) const
     {

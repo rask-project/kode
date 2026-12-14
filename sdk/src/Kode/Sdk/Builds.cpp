@@ -79,6 +79,48 @@ QList<Platform *> BuildExtensions::platforms() const
     return list;
 }
 
+void BuildExtensions::addEnvironment(BuildEnvironment *environment)
+{
+    if (environment == nullptr || m_environments.contains(environment)) {
+        return;
+    }
+    m_environments.append(environment);
+    connect(environment, &QObject::destroyed, this, [this] {
+        m_environments.removeAll(nullptr);
+        emit changed();
+    });
+    emit changed();
+}
+
+void BuildExtensions::removeEnvironment(BuildEnvironment *environment)
+{
+    if (environment == nullptr || m_environments.removeAll(environment) == 0) {
+        return;
+    }
+    disconnect(environment, nullptr, this, nullptr);
+    emit changed();
+}
+
+QList<BuildEnvironment *> BuildExtensions::environments() const
+{
+    QList<BuildEnvironment *> list;
+    std::ranges::for_each(m_environments, [&list](const QPointer<BuildEnvironment> &environment) {
+        if (environment != nullptr) {
+            list.append(environment.get());
+        }
+    });
+    return list;
+}
+
+BuildEnvironment *BuildExtensions::environment(const QString &id) const
+{
+    const QList<BuildEnvironment *> list{environments()};
+    const auto found{std::ranges::find_if(list, [&id](const BuildEnvironment *environment) {
+        return environment->id() == id;
+    })};
+    return found != list.end() ? *found : nullptr;
+}
+
 void BuildExtensions::add(BuildExtension *extension)
 {
     if (extension == nullptr || m_extensions.contains(extension)) {

@@ -89,10 +89,12 @@ LanguageServer::LanguageServer(
     const QStringList &arguments,
     const QJsonObject &options,
     const QString &path,
-    const QUrl &root
+    const QUrl &root,
+    const QStringList &launcher
 )
     : m_program{program}
     , m_arguments{arguments}
+    , m_launcher{launcher}
     , m_root{root}
 {
     QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
@@ -100,8 +102,24 @@ LanguageServer::LanguageServer(
     m_process.setProcessEnvironment(environment);
     m_process.setWorkingDirectory(root.toLocalFile());
     m_process.setStandardErrorFile(QProcess::nullDevice());
-    m_process.setProgram(program);
-    m_process.setArguments(arguments);
+    if (launcher.isEmpty()) {
+        m_process.setProgram(program);
+        m_process.setArguments(arguments);
+    } else {
+        // Its stderr dropped where it runs: a launcher may join it to stdout, the protocol's.
+        m_process.setProgram(launcher.first());
+        m_process.setArguments(
+            launcher.sliced(1) +
+            QStringList{
+                QStringLiteral("sh"),
+                QStringLiteral("-c"),
+                QStringLiteral("exec \"$@\" 2>/dev/null"),
+                QStringLiteral("sh"),
+                program
+            } +
+            arguments
+        );
+    }
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &LanguageServer::readOutput);
     connect(&m_process, &QProcess::finished, this, &LanguageServer::finished);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {

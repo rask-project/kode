@@ -57,6 +57,9 @@ Creator's: `qt.io/QtCreator/1.0`). Kode's, in a configure preset:
 }
 ```
 
+- `container` (SDK 1.19, `docs/DOCKER.md`): the configuration's commands
+  run in a build extension's environment, by its `type` (the Docker
+  plugin's `"docker"`).
 - Inherited as the plugin resolves a preset's fields: a child's keys over its
   parents'. The presets' macros expanded (`${sourceDir}`, `${presetName}`,
   `$env{…}`…).

@@ -1026,12 +1026,15 @@ qint32 LanguageServers::requestAt(
     }
     const QUrl root{rootFor(places.first().file.toLocalFile())};
     const QString chosen{buildFolderFor(root)};
-    Program program{.path = choice->path, .arguments = choice->arguments};
+    QString launched;
+    // Not looked up yet: here.
+    const QStringList launcher{launcherFor(root, choice->path, launched).value_or(QStringList{})};
+    Program program{.path = launcher.isEmpty() ? choice->path : launched, .arguments = choice->arguments};
     if (QFileInfo{program.path}.fileName() == u"qmlls"_s && !program.arguments.contains(u"-b"_s)) {
         program.arguments << qmllsArguments(root.toLocalFile(), chosen);
     }
     LanguageServer *const server{
-        this->server(program.path, program.arguments, serverOptions(program, root, chosen), root)
+        this->server(program.path, program.arguments, serverOptions(program, root, chosen), root, nullptr, launcher)
     };
     QSet<QUrl> open;
     for (const Entry &entry : std::as_const(m_entries)) {
@@ -1467,7 +1470,7 @@ void LanguageServers::setBuildFolder(const QUrl &folder, const QUrl &build)
         m_buildFolders.insert(key, build.adjusted(QUrl::StripTrailingSlash));
     }
     emit buildFolderChanged(key);
-    restartBuildServers(key);
+    restartServers(key, false);
 }
 
 QUrl LanguageServers::buildFolder(const QUrl &folder) const
@@ -1491,14 +1494,128 @@ QString LanguageServers::buildFolderFor(const QUrl &root) const
     return build.path(QUrl::FullyDecoded);
 }
 
-void LanguageServers::restartBuildServers(const QUrl &folder)
+void LanguageServers::setToolCommand(const QUrl &folder, const QStringList &prefix)
 {
-    const auto affected{[&folder](const std::unique_ptr<LanguageServer> &server) {
+    const QUrl key{folder.adjusted(QUrl::StripTrailingSlash)};
+    if (!key.isLocalFile()) {
+        return;
+    }
+    const QString name{key.toString()};
+    const auto found{m_toolCommands.find(name)};
+    if (found == m_toolCommands.end() ? prefix.isEmpty() : found->second.prefix == prefix) {
+        return;
+    }
+    if (found != m_toolCommands.end()) {
+        m_toolCommands.erase(found);
+    }
+    if (!prefix.isEmpty()) {
+        m_toolCommands[name].prefix = prefix;
+    }
+    restartServers(key, true);
+}
+
+std::optional<QStringList> LanguageServers::launcherFor(const QUrl &root, const QString &program, QString &launched)
+{
+    const QUrl clean{root.adjusted(QUrl::StripTrailingSlash)};
+    ToolCommand *chosen{nullptr};
+    QString folder;
+    for (auto &[key, command] : m_toolCommands) {
+        if (related(QUrl{key}, clean) && (chosen == nullptr || key.size() > folder.size())) {
+            chosen = &command;
+            folder = key;
+        }
+    }
+    if (chosen == nullptr) {
+        return QStringList{};
+    }
+    const QString name{QFileInfo{program}.fileName()};
+    if (const auto known{chosen->found.constFind(name)}; known != chosen->found.cend()) {
+        launched = *known;
+        return known->isEmpty() ? QStringList{} : chosen->prefix;
+    }
+    if (!chosen->wanted.contains(name)) {
+        chosen->wanted.append(name);
+    }
+    lookUpTools(folder);
+    return std::nullopt;
+}
+
+void LanguageServers::lookUpTools(const QString &folder)
+{
+    const auto found{m_toolCommands.find(folder)};
+    if (found == m_toolCommands.end()) {
+        return;
+    }
+    ToolCommand &command{found->second};
+    if (command.wanted.isEmpty() || (command.lookup != nullptr && command.lookup->state() != QProcess::NotRunning)) {
+        return;
+    }
+    command.asked = std::exchange(command.wanted, {});
+    command.lookup = std::make_unique<QProcess>();
+    QProcessEnvironment environment{QProcessEnvironment::systemEnvironment()};
+    environment.insert(u"PATH"_s, searchPath().join(u':'));
+    command.lookup->setProcessEnvironment(environment);
+    command.lookup->setWorkingDirectory(QUrl{folder}.toLocalFile());
+    command.lookup->setStandardErrorFile(QProcess::nullDevice());
+    command.lookup->setProgram(command.prefix.first());
+    command.lookup->setArguments(
+        command.prefix.sliced(1) +
+        QStringList{
+            u"sh"_s,
+            u"-c"_s,
+            u"for p; do printf '%s\\t%s\\n' \"$p\" \"$(command -v \"$p\")\"; done"_s,
+            u"sh"_s
+        } +
+        command.asked
+    );
+    connect(command.lookup.get(), &QProcess::finished, this, [this, folder] { toolsLookedUp(folder); });
+    command.lookup->start();
+}
+
+void LanguageServers::toolsLookedUp(const QString &folder)
+{
+    const auto found{m_toolCommands.find(folder)};
+    if (found == m_toolCommands.end()) {
+        return;
+    }
+    ToolCommand &command{found->second};
+    // Each asked once: one not told (the container failed) runs here.
+    std::ranges::for_each(command.asked, [&command](const QString &name) { command.found.insert(name, QString{}); });
+    const QString output{QString::fromUtf8(command.lookup->readAllStandardOutput())};
+    for (const QStringView line : QStringView{output}.split(u'\n', Qt::SkipEmptyParts)) {
+        const qsizetype tab{line.indexOf(u'\t')};
+        const QString name{line.first(std::max(tab, qsizetype{0})).toString()};
+        if (tab > 0 && command.asked.contains(name) && line.sliced(tab + 1).startsWith(u'/')) {
+            command.found.insert(name, line.sliced(tab + 1).trimmed().toString());
+        }
+    }
+    command.asked.clear();
+    command.lookup.release()->deleteLater();
+    lookUpTools(folder);
+    // The documents waiting for it.
+    const QUrl key{folder};
+    QList<const Document *> waiting;
+    for (auto entry{m_entries.cbegin()}; entry != m_entries.cend(); ++entry) {
+        if (entry->server == nullptr && entry->document != nullptr && entry->document->fileUrl().isLocalFile() &&
+            related(key, rootFor(entry->document->fileUrl().toLocalFile()))) {
+            waiting.append(entry.key());
+        }
+    }
+    std::ranges::for_each(waiting, [this](const Document *document) {
+        if (const auto entry{m_entries.find(document)}; entry != m_entries.end()) {
+            bind(*entry);
+        }
+    });
+}
+
+void LanguageServers::restartServers(const QUrl &folder, bool all)
+{
+    const auto affected{[&folder, &all](const std::unique_ptr<LanguageServer> &server) {
         const QUrl root{
             server->destination().isEmpty() ? server->root()
                                             : remote::ssh::fileUrl(server->destination(), server->root().path())
         };
-        return readsBuild(server->program()) && related(folder, root.adjusted(QUrl::StripTrailingSlash));
+        return (all || readsBuild(server->program())) && related(folder, root.adjusted(QUrl::StripTrailingSlash));
     }};
     QSet<const LanguageServer *> stopped;
     std::ranges::for_each(m_servers, [&](const std::unique_ptr<LanguageServer> &server) {
@@ -1645,13 +1762,18 @@ void LanguageServers::bind(Entry &entry)
     }
     const QString file{document->fileUrl().toLocalFile()};
     const QUrl root{rootFor(file)};
+    QString launched;
+    const std::optional<QStringList> launcher{launcherFor(root, choice->path, launched)};
+    if (!launcher.has_value()) {
+        return;
+    }
     const QString chosen{buildFolderFor(root)};
-    Program program{.path = choice->path, .arguments = choice->arguments};
+    Program program{.path = launcher->isEmpty() ? choice->path : launched, .arguments = choice->arguments};
     if (QFileInfo{program.path}.fileName() == u"qmlls"_s && !program.arguments.contains(u"-b"_s)) {
         program.arguments << qmllsArguments(root.toLocalFile(), chosen);
     }
     LanguageServer *const server{
-        this->server(program.path, program.arguments, serverOptions(program, root, chosen), root)
+        this->server(program.path, program.arguments, serverOptions(program, root, chosen), root, nullptr, *launcher)
     };
     entry.server = server;
     entry.uri = QUrl::fromLocalFile(file);
@@ -2182,20 +2304,22 @@ LanguageServer *LanguageServers::server(
     const QStringList &arguments,
     const QJsonObject &options,
     const QUrl &root,
-    remote::Host *host
+    remote::Host *host,
+    const QStringList &launcher
 )
 {
     const QString destination{host != nullptr ? host->destination() : QString{}};
     const auto found{std::ranges::find_if(m_servers, [&](const std::unique_ptr<LanguageServer> &server) {
         return server->program() == program && server->arguments() == arguments && server->root() == root &&
-               server->destination() == destination;
+               server->destination() == destination && server->launcher() == launcher;
     })};
     if (found != m_servers.cend()) {
         return found->get();
     }
     auto started{
-        host != nullptr ? std::make_unique<LanguageServer>(*host, program, arguments, options, root)
-                        : std::make_unique<LanguageServer>(program, arguments, options, searchPath().join(u':'), root)
+        host != nullptr
+            ? std::make_unique<LanguageServer>(*host, program, arguments, options, root)
+            : std::make_unique<LanguageServer>(program, arguments, options, searchPath().join(u':'), root, launcher)
     };
     const LanguageServer *const key{started.get()};
     connect(

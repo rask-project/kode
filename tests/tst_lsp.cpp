@@ -140,6 +140,47 @@ void TestLsp::clangdReportsAnError()
     servers.remove(&document);
 }
 
+void TestLsp::clangdRunsThroughAToolCommand()
+{
+    const QStringList folders{
+        qEnvironmentVariable("PATH").split(u':') +
+        QStringList{QStringLiteral("/opt/homebrew/bin"), QStringLiteral("/usr/local/bin")}
+    };
+    if (QStandardPaths::findExecutable(QStringLiteral("clangd"), folders).isEmpty()) {
+        QSKIP("clangd is not on the PATH");
+    }
+    const QTemporaryDir folder;
+    const QString path{folder.filePath(QStringLiteral("main.cpp"))};
+    QFile file{path};
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("int main() { return undefinedName; }\n");
+    file.close();
+    // A stand-in container: what runs through it logged, then run here.
+    const QString log{folder.filePath(QStringLiteral("launched.log"))};
+    const QStringList prefix{
+        QStringLiteral("sh"),
+        QStringLiteral("-c"),
+        QStringLiteral("printf '%s\\n' \"$*\" >> '") + log + QStringLiteral("'; exec \"$@\""),
+        QStringLiteral("sh"),
+    };
+
+    kode::Document document;
+    QVERIFY(document.load(QUrl::fromLocalFile(path)));
+    kode::lsp::LanguageServers servers;
+    servers.setToolCommand(QUrl::fromLocalFile(folder.path()), prefix);
+    servers.add(&document);
+    QTRY_VERIFY_WITH_TIMEOUT(document.textDocument()->errorCount() == 1, 30000);
+    QFile launched{log};
+    QVERIFY(launched.open(QIODevice::ReadOnly));
+    const QStringList lines{QString::fromUtf8(launched.readAll()).split(u'\n', Qt::SkipEmptyParts)};
+    // Looked up there, then run there by the path found, its stderr dropped.
+    QCOMPARE(lines.size(), 2);
+    QVERIFY(lines.first().contains(QStringLiteral("command -v")));
+    QVERIFY2(lines.last().startsWith(QStringLiteral("sh -c exec \"$@\" 2>/dev/null sh /")), qPrintable(lines.last()));
+    QVERIFY(lines.last().contains(QStringLiteral("clangd")));
+    servers.remove(&document);
+}
+
 void TestLsp::clangdCompletesAMember()
 {
     const QStringList folders{

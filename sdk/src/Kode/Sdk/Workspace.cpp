@@ -187,6 +187,11 @@ void Workspace::setBuildFolder(const QUrl &folder, const QUrl &build)
     d->host->setBuildFolder(folder, build);
 }
 
+void Workspace::setToolCommand(const QUrl &folder, const QStringList &prefix)
+{
+    d->host->setToolCommand(folder, prefix);
+}
+
 QUrl Workspace::buildFolder(const QUrl &folder) const
 {
     return d->host->buildFolder(folder);

@@ -656,7 +656,13 @@ Guidance for AI agents working in this repository.
   `EditorWindow.hidePage()` in the windows on that folder: the terminal's last tab closed) —
   SDK 1.17; `Workspace.runCommand()` (another plugin's command run on a target, activating
   it; false when none has it: `Host::runCommand()` → `Plugins::run()`; the Agents' sign-in in
-  the Konsoll plugin's tab) — SDK 1.18. Plugins see only these: nothing of the
+  the Konsoll plugin's tab) — SDK 1.18; `BuildEnvironment` (`Builds.h`: a
+  configuration's commands run in a container through `wrap()`, given to
+  `BuildExtensions::addEnvironment()`; the Docker plugin's, `docs/DOCKER.md`),
+  `Workspace.setToolCommand()` (what a folder's language servers run through:
+  `LanguageServers::setToolCommand()`, each server's program looked up there
+  with `command -v` once, else run here; `LanguageServer`'s `launcher`, its
+  stderr dropped there; the CMake plugin's container) — SDK 1.19. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by
@@ -1064,7 +1070,7 @@ Guidance for AI agents working in this repository.
   the plan, its stages marked as done), `PLUGINS.md` (plugins: the SDK,
   what they access and contribute, packaging, the stages), `GIT.md` (the
   Git plugin: what editors do, blame first, the stages), `CMAKE.md` (the CMake
-  plugin's running, deploying and testing: devices, presets' `vendor` maps, the stages), `AGENTS.md` (the Agents plugin over the ACP: the stages, how Qt Creator lists its agents), `RELEASE.md` (releasing; the bundle; Developer
+  plugin's running, deploying and testing: devices, presets' `vendor` maps, the stages), `AGENTS.md` (the Agents plugin over the ACP: the stages, how Qt Creator lists its agents), `DOCKER.md` (the Docker plugin: a CMake configuration built, tested and run in a container, here or on a host; SDK 1.19's `BuildEnvironment`; the stages), `RELEASE.md` (releasing; the bundle; Developer
   ID), `releases/` (each release's notes), `editor-bench.md`, `SCREENSHOTS.md` (how each
   image in `docs/images/` is taken; retake them when the UI they show
   changes).

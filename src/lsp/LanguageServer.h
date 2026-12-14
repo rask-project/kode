@@ -28,13 +28,15 @@ public:
     using Handler = std::function<void(const QJsonValue &result)>;
 
     // `program` with `arguments` (and `path` as PATH) for the folder `root`;
-    // `options` are its initializationOptions.
+    // `options` are its initializationOptions. Through `launcher` when given
+    // (a folder's tool command: a container), its stderr dropped there.
     LanguageServer(
         const QString &program,
         const QStringList &arguments,
         const QJsonObject &options,
         const QString &path,
-        const QUrl &root
+        const QUrl &root,
+        const QStringList &launcher = {}
     );
     // The same, on a host (docs/REMOTE.md): `program` found there, `root`
     // its folder there as a file:// URL (what the server sees).
@@ -50,6 +52,8 @@ public:
 
     [[nodiscard]] QString program() const { return m_program; }
     [[nodiscard]] QStringList arguments() const { return m_arguments; }
+    // What it runs through; empty: nothing.
+    [[nodiscard]] QStringList launcher() const { return m_launcher; }
     // The host it runs on; empty on this Mac.
     [[nodiscard]] QString destination() const { return m_remote != nullptr ? m_remote->destination() : QString{}; }
     [[nodiscard]] QUrl root() const { return m_root; }
@@ -118,6 +122,7 @@ private:
     std::unique_ptr<remote::RemoteProcess> m_remote;
     QString m_program;
     QStringList m_arguments;
+    QStringList m_launcher;
     MessageReader m_reader;
     QHash<qint64, Handler> m_pending;
     // Held until the server is initialized.

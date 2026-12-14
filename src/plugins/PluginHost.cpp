@@ -678,6 +678,11 @@ void PluginHost::setBuildFolder(const QUrl &folder, const QUrl &build)
     m_open->languageServers()->setBuildFolder(folder, build);
 }
 
+void PluginHost::setToolCommand(const QUrl &folder, const QStringList &prefix)
+{
+    m_open->languageServers()->setToolCommand(folder, prefix);
+}
+
 QUrl PluginHost::buildFolder(const QUrl &folder) const
 {
     return m_open->languageServers()->buildFolder(folder);
