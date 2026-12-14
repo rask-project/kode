@@ -2074,10 +2074,13 @@ ApplicationWindow {
 
     // Files dropped on the sidebar's tree go into it (copied, or asked about
     // when dragged within); elsewhere they open in the split they were dropped on.
+    // Behind everything (z: -1): a drop target in front, as a plugin's page, takes
+    // the files first; the editors take only text.
     DropArea {
         id: dropArea
 
         anchors.fill: parent
+        z: -1
         keys: ["text/uri-list"]
 
         onPositionChanged: pos => {
