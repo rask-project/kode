@@ -6,6 +6,38 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.21</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.21</link>
+      <sparkle:version>1.5.0.121</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.21</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 15 Dec 2026 22:26:56 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[A fix for a crash in Markdown documents, and the Dock's menu.
+
+## Fixes
+
+- **Markdown**: deleting a selection in a Markdown document no longer makes
+  Kode quit (the lines' bullets, checkboxes and quote bars were drawn for
+  the text before the edit).
+
+## Windows
+
+- **New Window** (⇧⌘N) opens on the start page, without a new document.
+- **The Dock's menu**: New Window, then the folders of Open Recent on a host
+  (the system already lists the local ones there); one opens as Open Recent
+  opens it.
+
+## Plugins
+
+- **Markdown** 0.5.1: ⌘C in a view (the Agents' conversation) copies the text
+  as it reads — inline code without its backticks, a code block without its
+  fences —, its Markdown along for the apps that take it.
+- **Agents** 0.5.1: the guide tells the new ⌘C.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.21/Kode-1.5.0-beta.21-arm64.zip" length="46721154" type="application/octet-stream" sparkle:edSignature="I3tygDF+evgsz7VE+OrP20sL/R/ElHpcDu/rxKw7epn8cJEAncBXnCNJnknL/IsCKZ9qaDU5RfHYhMn2SbsaCw=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.20</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.20</link>
       <sparkle:version>1.5.0.120</sparkle:version>
@@ -1106,35 +1138,6 @@ JSON, HTML, CSS, Markdown, CMake, Dockerfile, Terraform and TOML.
   a string no longer pairs with the `(` of the code around it.
 ]]></description>
       <enclosure url="https://github.com/rask-project/kode/releases/download/v1.0.2/Kode-1.0.2-arm64.zip" length="40709374" type="application/octet-stream" sparkle:edSignature="NT/2glq/UfAvb/Dxb5kBwnMQYqoVWUX5xjcYt1Tq5w/YKwe1UdI8nbMbKF1wLyafxgvQNwHqq0vBR4w81AkJDg=="/>
-    </item>
-    <item>
-      <title>Kode 1.0.1</title>
-      <link>https://github.com/rask-project/kode/releases/tag/v1.0.1</link>
-      <sparkle:version>1.0.1.1000</sparkle:version>
-      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 27 Nov 2026 00:56:03 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[A fix release, and the first one that updates itself.
-
-## New
-
-- **Updates.** Kode looks for a new release once a day, downloads it in the
-  background and installs it when you quit. **Kode ▸ Check for Updates…**
-  checks right away; **Settings ▸ Updates** turns the automatic checks off
-  and picks the channel (stable, or stable and beta). 1.0.0 had no updater:
-  install this release by hand once, later ones arrive on their own.
-
-## Fixes
-
-- **Each folder has its own session.** The files a folder's window had open
-  are saved when it closes (and on quit) and reopen with that folder only; a
-  folder opened for the first time starts empty, and Kode launched without a
-  folder opens one empty window instead of every file from last time.
-- **Make Default** asks macOS for the common code types only, and skips those
-  Kode already opens, so it no longer asks for a hundred extensions one by
-  one.
-]]></description>
-      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.0.1/Kode-1.0.1-arm64.zip" length="40706190" type="application/octet-stream" sparkle:edSignature="zQzSZBzoJ1BTNpi5xWBx3lOMCcq/lHE2aP/FLcI8dwgnTde7ydDQHRW10SKWUxaSl0FnTKrtjqxWaRVwxJKACg=="/>
     </item>
   </channel>
 </rss>
