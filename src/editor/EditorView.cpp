@@ -2651,6 +2651,18 @@ QList<QTextLayout::FormatRange> withSemanticTokens(
     return result;
 }
 
+// A presenter's look may be of the line's text before an edit it has not
+// seen yet: what falls past the text is left out.
+void fitLook(sdk::LineLook &look, qsizetype length)
+{
+    const auto outside{[length](const auto &part) {
+        return part.start < 0 || part.length < 0 || part.start + part.length > length;
+    }};
+    look.marks.removeIf(outside);
+    look.spans.removeIf(outside);
+    look.images.removeIf(outside);
+}
+
 } // namespace
 
 EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
@@ -2666,6 +2678,7 @@ EditorView::Row EditorView::takeRow(qsizetype line, qsizetype cursorLine)
         variant |= raw ? RawLookVariant : PresentedVariant;
     }
     QString text{displayText(line)};
+    fitLook(look, text.size());
     // The suggestion, after the caret, in its line's layout: the line's
     // styles past it moved over.
     const qsizetype ghost{

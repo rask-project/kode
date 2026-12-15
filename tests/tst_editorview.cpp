@@ -70,12 +70,14 @@ public:
         kode::sdk::LineLook look;
         look.heading = headings.value(line);
         look.block = blocks.value(line);
+        look.marks = marks.value(line);
         asked.append(line);
         return look;
     }
 
     QHash<qsizetype, qint32> headings;
     QHash<qsizetype, quint32> blocks;
+    QHash<qsizetype, QList<kode::sdk::LineLook::Mark>> marks;
     QList<qsizetype> asked;
 };
 
@@ -1460,6 +1462,27 @@ void TestEditorView::joinedLinesShowTogether()
     editor.setCursorPosition(editor.text().size());
     QVERIFY(!window.grabWindow().isNull());
     QTRY_COMPARE(editor.contentHeight(), collapsed);
+}
+
+void TestEditorView::staleLookIsLeftOut()
+{
+    using Look = kode::sdk::LineLook;
+    QQuickWindow window;
+    kode::EditorView editor;
+    editor.setParentItem(window.contentItem());
+    editor.setSize({400.0, 300.0});
+    window.resize(400, 300);
+    window.show();
+    editor.setText(QStringLiteral("a\n- item\nb"));
+    StandInPresenter presenter;
+    // A bullet of the line before an edit took most of it: past its text.
+    presenter.marks.insert(1, {{.kind = Look::Mark::Bullet, .start = 40, .length = 1}});
+    presenter.marks.insert(2, {{.kind = Look::Mark::Task, .start = 0, .length = 3}});
+    editor.setPresenter(&presenter);
+    editor.setPresenting(true);
+    editor.setCursorPosition(0);
+    QTRY_VERIFY(!presenter.asked.isEmpty());
+    QVERIFY(!window.grabWindow().isNull());
 }
 
 void TestEditorView::decorationsFollowEdits()

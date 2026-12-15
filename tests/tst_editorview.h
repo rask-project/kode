@@ -76,6 +76,7 @@ private slots:
     void suggestionAskedOnlyOnceTypingPauses();
     void presentedLinesChangeAlone();
     void joinedLinesShowTogether();
+    void staleLookIsLeftOut();
     void decorationsFollowEdits();
     void labelShowsAfterTheCaretsLineOnly();
     void labelColumnWidensTheGutter();
