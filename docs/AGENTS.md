@@ -340,6 +340,21 @@ Qt's documentation server (`https://qt-docs-mcp.qt.io/mcp`), DeepWiki's and
 Context7's. claude-agent-acp takes http and sse, codex-acp http, Qwen Code
 both.
 
+Sign-in (OAuth, as the MCP's authorization): an http or sse server that
+asks for it (Atlassian's) is signed in by Kode once for every agent, since
+not all of them do it over the ACP (Qwen Code only signs in when
+interactive) and none can on a host (no browser there, its tokens on this
+Mac). Settings' Sign In…: the protected resource's metadata (the 401's
+`resource_metadata`, else the well-known paths), the authorization server's,
+a client registered (Kode, a redirect to a port on 127.0.0.1), the browser
+with PKCE, then the token, under `mcp/<server>/oauth` in the plugin's
+Keychain items (moved on a rename, gone with a new URL). Each session gets
+it as an `Authorization: Bearer` header (unless the server has its own),
+renewed first when it ends within five minutes (one renewal per server
+however many sessions wait: `McpTokens`); an agent on a host reaches the
+server with it. A session outliving the token loses the server until the
+next one.
+
 ### A10 — The stream's newer updates ✅
 
 Client `plan`, `session.notices`, `session.compaction` and `subagents`
