@@ -37,7 +37,7 @@ Guidance for AI agents working in this repository.
   and the sidebar's scroll bars, the Settings controls), `Rask.Dialogs`
   (`Alert`, `TextPrompt` for ssh's prompts (`multiline`, `firstLineLimit`: the Git plugin's commit message), `AboutDialog`, `AboutQtDialog`) and `Rask.Application`
   (`QuitGuard`, `FileOpenHandler` with the "Open in Kode" Service,
-  `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `Notifications`
+  `RecentDocuments`, `DefaultApplication`, `CommandLineTool`, `DockMenu` (the Dock's menu), `Notifications`
   (the plugins' `Workspace.notify()`), `ContextMenus`:
   `systemItems` off in `Main.qml`, the context menus without macOS's AutoFill,
   Services and Writing Tools) and
@@ -64,7 +64,7 @@ Guidance for AI agents working in this repository.
   opened in a window replaces its documents, unsaved ones asked about, and
   its splits by one: `replaceFolder()`; a folder never opened starts on
   the start page; launched without a folder, one window without one on the start
-  page, nothing restored; New Window starts on a new document), ⌘Q (`quitWindow()`, the menus' "Quit Kode", which Qt moves into the app
+  page, nothing restored; New Window, ⇧⌘N and the Dock's, starts on the start page), the Dock's menu (`DockMenu`: New Window, then Open Recent's folders on a host — the system lists the local ones), ⌘Q (`quitWindow()`, the menus' "Quit Kode", which Qt moves into the app
   menu): the active window alone while others are open, else the quit review (`QuitGuard`, the Dock's Quit too; `restart()`, Settings >
   Plugins' Restart Now: the same review, then `Session.relaunch()` with the windows' folders, which the
   new instance reopens, `takeRelaunch()`) and the

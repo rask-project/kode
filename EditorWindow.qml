@@ -805,7 +805,7 @@ ApplicationWindow {
                 action: Action {
                     text: qsTr("New Window")
                     shortcut: "Ctrl+Shift+N"
-                    onTriggered: root.app.openWindow(null, [])
+                    onTriggered: root.app.newWindow()
                 }
             }
             MenuItem {

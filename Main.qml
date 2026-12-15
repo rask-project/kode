@@ -22,6 +22,8 @@ Item {
     property list<EditorWindow> windows: []
     property EditorWindow lastActiveWindow: null
     readonly property SettingsWindow settingsWindow: settingsLoader.item as SettingsWindow
+    // Open Recent's folders on a host, for the Dock's menu.
+    readonly property list<url> remoteFolders: RecentDocuments.files.filter(file => OpenDocuments.isRemote(file) && OpenDocuments.isFolder(file))
 
     // A window with the folder and splits of `state` (see
     // EditorWindow.state()), else one split with a new document (none in a
@@ -66,6 +68,13 @@ Item {
         // Once a window's menu bar exists: it adds "Check for Updates…" to the app menu.
         Updater.start();
         return window;
+    }
+
+    // File > New Window and the Dock's: a window on the start page.
+    function newWindow() {
+        app.openWindow({
+            startPage: true
+        }, []);
     }
 
     // The splits showing `document`, in every window.
@@ -595,6 +604,23 @@ Item {
         target: Hosts
         property: "identities"
         value: Preferences.remoteIdentities
+    }
+
+    // The Dock's menu: New Window, then the hosts' folders of Open Recent (the system lists the local ones).
+    Binding {
+        target: DockMenu
+        property: "items"
+        value: [qsTr("New Window")].concat(app.remoteFolders.length > 0 ? [""] : [], app.remoteFolders.map(folder => OpenDocuments.recentName(folder)))
+    }
+    Connections {
+        target: DockMenu
+
+        function onTriggered(index: int) {
+            if (index === 0)
+                app.newWindow();
+            else
+                app.openFiles([app.remoteFolders[index - 2]], null);
+        }
     }
 
     Connections {
