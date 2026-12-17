@@ -6,6 +6,38 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.22</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.22</link>
+      <sparkle:version>1.5.0.122</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.22</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Thu, 17 Dec 2026 18:53:55 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Kode asks before quitting while a plugin is at work, and fixes in the Agents'
+conversation and the terminal.
+
+## Quitting
+
+- **Work in progress**: quitting (⌘Q, Quit in the Dock, Restart Now, or closing
+  the last window) while an agent is answering or a CMake task or program runs
+  asks first, listing what would stop.
+
+## Plugins
+
+- **SDK 1.20**: `Plugin.setActivity(key, text)` tells Kode of work quitting
+  would end.
+- **Markdown** 0.5.2: angle brackets that open no HTML (`Vec<T>`, `<int>`,
+  `a <b`) show as written, and the text after them no longer disappears; HTML
+  that closes (`<b>…</b>`, `<br>`, `<details>`) shows as HTML.
+- **Agents** 0.5.2: quitting while an agent is answering asks first.
+- **CMake** 0.3.1: quitting while configuring, building, testing, deploying or
+  running asks first.
+- **Konsoll** 0.2.2: a click on a terminal's tab puts the focus in it, ready to
+  type; closing a tab leaves it in the one shown.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.22/Kode-1.5.0-beta.22-arm64.zip" length="46726332" type="application/octet-stream" sparkle:edSignature="YJwhW9wUEodSMHGuByzECHN+GHdkmv2z8mWlCvXXqPscmd8y/fq+yiJlfkp4u5EVlUFhARGKXOOFq12Uic3mCQ=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.21</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.21</link>
       <sparkle:version>1.5.0.121</sparkle:version>
@@ -1116,28 +1148,6 @@ JSON, HTML, CSS, Markdown, CMake, Dockerfile, Terraform and TOML.
   Paste (⌘X, ⌘C, ⌘V) act on the selected file, as in the Finder.
 ]]></description>
       <enclosure url="https://github.com/rask-project/kode/releases/download/v1.0.3/Kode-1.0.3-arm64.zip" length="40718812" type="application/octet-stream" sparkle:edSignature="OB5n3XmvaJpq4scB740eYBPm6cueMwHgjJvVU7BW7QynUzLUgNbYpZYRdgkLT2cPeX+H2EDxq+hAa+X0198fDA=="/>
-    </item>
-    <item>
-      <title>Kode 1.0.2</title>
-      <link>https://github.com/rask-project/kode/releases/tag/v1.0.2</link>
-      <sparkle:version>1.0.2.1000</sparkle:version>
-      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 27 Nov 2026 01:36:47 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[A fix release.
-
-## Fixes
-
-- **Renaming in the sidebar** ends with Return (keeping the new name) or
-  Escape (keeping the old one), names with spaces included; Return no longer
-  goes on to open the file, and clicking elsewhere in the tree ends the
-  rename.
-- **Files that are not text** (images, archives, binaries) open in the app
-  macOS uses for them instead of in the editor.
-- **Bracket matching** skips brackets in comments and strings: a `)` inside
-  a string no longer pairs with the `(` of the code around it.
-]]></description>
-      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.0.2/Kode-1.0.2-arm64.zip" length="40709374" type="application/octet-stream" sparkle:edSignature="NT/2glq/UfAvb/Dxb5kBwnMQYqoVWUX5xjcYt1Tq5w/YKwe1UdI8nbMbKF1wLyafxgvQNwHqq0vBR4w81AkJDg=="/>
     </item>
   </channel>
 </rss>
