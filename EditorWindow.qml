@@ -423,15 +423,21 @@ ApplicationWindow {
     onClosing: close => {
         // Its documents close with it, unless another window has them.
         const unsaved = root.app.onlyHere(root, windowDocuments.modifiedDocuments());
-        if (root.closeApproved || QuitGuard.quitting || unsaved.length === 0) {
+        // The last one: Kode quits with it, ending the plugins' work in progress.
+        const working = root.app.windows.length === 1 && PluginHost.activities.length > 0;
+        if (root.closeApproved || QuitGuard.quitting || (unsaved.length === 0 && !working)) {
             root.app.windowClosed(root);
             return;
         }
         close.accepted = false;
-        root.review(unsaved, () => {
-            root.closeApproved = true;
-            root.close();
-        });
+        const review = () => root.review(unsaved, () => {
+                root.closeApproved = true;
+                root.close();
+            });
+        if (working)
+            root.app.askAboutActivities(review, false);
+        else
+            review();
     }
 
     // Shown or hidden, a panel slides.

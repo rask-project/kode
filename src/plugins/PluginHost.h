@@ -9,7 +9,9 @@
 
 #include <QFileSystemWatcher>
 #include <QHash>
+#include <QMap>
 #include <QPointer>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 
@@ -44,6 +46,8 @@ class PluginHost : public sdk::Host
     Q_PROPERTY(qint32 editorFontSize READ editorFontSize WRITE setEditorFontSize NOTIFY editorFontChanged)
     // What the status bars show of the plugins' notifications; null: none.
     Q_PROPERTY(kode::sdk::Notification *notification READ notification NOTIFY notificationChanged)
+    // What the plugins are doing that quitting would end (setActivity()), for Main.qml to ask about.
+    Q_PROPERTY(QStringList activities READ activities NOTIFY activitiesChanged)
 public:
     // `engine`: where plugins load; none, none can (a test).
     explicit PluginHost(OpenDocuments &documents, QQmlEngine *engine = nullptr, QObject *parent = nullptr);
@@ -150,6 +154,8 @@ public:
     void setContext(const QString &key, const QString &value) override;
     void showPage(const QString &place) override;
     void hidePage(const QString &place, const QUrl &folder) override;
+    void setActivity(const QString &key, const QString &text) override;
+    [[nodiscard]] QStringList activities() const { return m_activities.values(); }
     void registerCommand(sdk::Command &command) override;
     [[nodiscard]] std::unique_ptr<sdk::ProcessRun> startProcess(sdk::Process &process) override;
 
@@ -169,6 +175,7 @@ signals:
     // showPage(): the active window shows the place.
     void pageRequested(const QString &place);
     void pageHideRequested(const QString &place, const QUrl &folder);
+    void activitiesChanged();
 
 private:
     // A host's watched path changed: its URLs' fileChanged().
@@ -207,6 +214,8 @@ private:
     QHash<QUrl, qint64> m_watched;
     // The plugins' problems by source, then file: shown in a document as it opens or loads.
     QHash<QString, QHash<QUrl, QList<sdk::Problem>>> m_problems;
+    // The plugins' work in progress, by "plugin.key".
+    QMap<QString, QString> m_activities;
     QFileSystemWatcher m_watcher;
     QTimer m_findIdle;
     quint64 m_next{1};

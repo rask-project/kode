@@ -275,7 +275,24 @@ Item {
         app.leave(true);
     }
 
+    // Quitting ends the plugins' work in progress (an agent's turn, a build): asked about first.
+    function askAboutActivities(then, relaunch: bool) {
+        const activities = PluginHost.activities;
+        if (activities.length === 0) {
+            then();
+            return;
+        }
+        activityAlert.then = then;
+        activityAlert.relaunch = relaunch;
+        activityAlert.informativeText = activities.join("\n");
+        activityAlert.open();
+    }
+
     function leave(relaunch: bool) {
+        app.askAboutActivities(() => app.reviewAndLeave(relaunch), relaunch);
+    }
+
+    function reviewAndLeave(relaunch: bool) {
         const finish = () => {
             for (const open of app.windows)
                 app.saveFolder(open);
@@ -385,6 +402,24 @@ Item {
             sshPrompt.text = text.trim();
             sshPrompt.secure = kind === Hosts.Secret;
             sshPrompt.open();
+        }
+    }
+
+    Alert {
+        id: activityAlert
+
+        property var then: null
+        property bool relaunch: false
+
+        window: app.lastActiveWindow
+        style: Alert.Warning
+        text: activityAlert.relaunch ? qsTr("Restart Kode while work is in progress?") : qsTr("Quit Kode while work is in progress?")
+        buttons: [activityAlert.relaunch ? qsTr("Restart") : qsTr("Quit"), qsTr("Cancel")]
+        onFinished: button => {
+            const then = activityAlert.then;
+            activityAlert.then = null;
+            if (button === 0 && then)
+                then();
         }
     }
 

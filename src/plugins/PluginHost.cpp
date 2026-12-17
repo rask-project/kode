@@ -1099,6 +1099,17 @@ void PluginHost::hidePage(const QString &place, const QUrl &folder)
     emit pageHideRequested(place, folder);
 }
 
+void PluginHost::setActivity(const QString &key, const QString &text)
+{
+    if (text.isEmpty() ? m_activities.remove(key) == 0 : m_activities.value(key) == text) {
+        return;
+    }
+    if (!text.isEmpty()) {
+        m_activities.insert(key, text);
+    }
+    emit activitiesChanged();
+}
+
 void PluginHost::setBadge(const QString &place, const QUrl &folder, const QString &text)
 {
     m_plugins->setBadge(place, folder, text);

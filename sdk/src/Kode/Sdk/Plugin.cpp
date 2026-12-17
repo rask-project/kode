@@ -95,6 +95,13 @@ void PluginAttached::setContext(const QString &key, const QString &value)
     }
 }
 
+void PluginAttached::setActivity(const QString &key, const QString &text)
+{
+    if (d->host != nullptr && !d->info.id.isEmpty()) {
+        d->host->setActivity(d->info.id + u'.' + key, text);
+    }
+}
+
 void PluginAttached::showPage(const QString &page)
 {
     if (d->host != nullptr && !d->info.id.isEmpty()) {

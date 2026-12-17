@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE void hidePage(const QString &page, const QUrl &folder);
     // SDK 1.7: `key`'s value for its commands' `when` ("<id>.<key> == <value>"); empty: unset.
     Q_INVOKABLE void setContext(const QString &key, const QString &value);
+    // SDK 1.20: work in progress (`key`: its own name for it) that quitting Kode would end, told
+    // (`text`: what it is, "Claude is answering") when the user quits; empty: done.
+    Q_INVOKABLE void setActivity(const QString &key, const QString &text);
 
 signals:
     void settingChanged(const QString &key);

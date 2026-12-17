@@ -662,7 +662,9 @@ Guidance for AI agents working in this repository.
   `Workspace.setToolCommand()` (what a folder's language servers run through:
   `LanguageServers::setToolCommand()`, each server's program looked up there
   with `command -v` once, else run here; `LanguageServer`'s `launcher`, its
-  stderr dropped there; the CMake plugin's container) — SDK 1.19. Plugins see only these: nothing of the
+  stderr dropped there; the CMake plugin's container) — SDK 1.19; `Plugin.setActivity()` (work in progress
+  quitting would end: `PluginHost.activities`, asked about by `Main.askAboutActivities()` before
+  quitting, restarting or closing the last window) — SDK 1.20. Plugins see only these: nothing of the
   `Kode` module.
 - `src/plugins/` — Kode's side of plugins: `PluginArchive` (a plugin's zip
   installed: listed by `zipinfo`, one folder and no `..`, unpacked by

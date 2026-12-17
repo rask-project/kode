@@ -222,6 +222,12 @@ public:
         Q_UNUSED(place)
         Q_UNUSED(folder)
     }
+    // A plugin's work in progress ("plugin.key"), asked about before Kode quits; empty: done (Plugin's, SDK 1.20).
+    virtual void setActivity(const QString &key, const QString &text)
+    {
+        Q_UNUSED(key)
+        Q_UNUSED(text)
+    }
     // A command's handler, until it is destroyed.
     virtual void registerCommand(Command &command) = 0;
 
