@@ -6,6 +6,31 @@
     <description>Kode releases</description>
     <language>en</language>
     <item>
+      <title>Kode 1.5.0-beta.23</title>
+      <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.23</link>
+      <sparkle:version>1.5.0.123</sparkle:version>
+      <sparkle:shortVersionString>1.5.0-beta.23</sparkle:shortVersionString>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <pubDate>Sun, 20 Dec 2026 23:16:09 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[Kode opens folders in Google Drive and other cloud storage without waiting on
+their files, and the panels' page buttons show their shortcuts.
+
+## Folders
+
+- **Cloud folders**: a Google Drive or iCloud folder opens at once, its files
+  not downloaded to list them: the sidebar's icons come from each file's type,
+  not from the file. A file still in the cloud is downloaded as it opens, the
+  window free meanwhile; one that is not text goes to its app.
+
+## Panels
+
+- **Page numbers**: holding ⌘ shows the bottom panel's pages' numbers on their
+  buttons (⌘1…⌘9), ⌥⌘ the right panel's, ⌃⌘ the sidebar's.
+]]></description>
+      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.5.0-beta.23/Kode-1.5.0-beta.23-arm64.zip" length="46738254" type="application/octet-stream" sparkle:edSignature="4muHgTA5d+dzY3zD0WMSv5Ui9+reZSAhGNdVcI8kamzvb2XPwoFtsvQx9lkDriaoJ6exkTZrbosfIL9khm01Ag=="/>
+    </item>
+    <item>
       <title>Kode 1.5.0-beta.22</title>
       <link>https://github.com/rask-project/kode/releases/tag/v1.5.0-beta.22</link>
       <sparkle:version>1.5.0.122</sparkle:version>
@@ -1128,26 +1153,6 @@ JSON, HTML, CSS, Markdown, CMake, Dockerfile, Terraform and TOML.
   the root of the disk.
 ]]></description>
       <enclosure url="https://github.com/rask-project/kode/releases/download/v1.1.0/Kode-1.1.0-arm64.zip" length="41186111" type="application/octet-stream" sparkle:edSignature="a2W++s891tTUUURRfh1ENRJ5m4KeXM82aT4iziaONBl8jcpGxgjGQ4glZrk3yPN3CyuX1SpejEzYSsuep9enDA=="/>
-    </item>
-    <item>
-      <title>Kode 1.0.3</title>
-      <link>https://github.com/rask-project/kode/releases/tag/v1.0.3</link>
-      <sparkle:version>1.0.3.1000</sparkle:version>
-      <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 27 Nov 2026 02:05:29 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[A small release for the sidebar.
-
-## Changes
-
-- **Move to Trash asks first.** The sidebar confirms before moving a file or
-  folder to the Trash; Delete (or ⌘Delete) on the selection asks the same.
-- **Keyboard shortcuts in the sidebar**, shown in its right-click menu and
-  working while the file tree has the focus: Open (⌘↓), Rename (F2), Move to
-  Trash (⌘Delete), Copy Path (⌥⌘C) and Reveal in Finder (⌥⌘R). Cut, Copy and
-  Paste (⌘X, ⌘C, ⌘V) act on the selected file, as in the Finder.
-]]></description>
-      <enclosure url="https://github.com/rask-project/kode/releases/download/v1.0.3/Kode-1.0.3-arm64.zip" length="40718812" type="application/octet-stream" sparkle:edSignature="OB5n3XmvaJpq4scB740eYBPm6cueMwHgjJvVU7BW7QynUzLUgNbYpZYRdgkLT2cPeX+H2EDxq+hAa+X0198fDA=="/>
     </item>
   </channel>
 </rss>
