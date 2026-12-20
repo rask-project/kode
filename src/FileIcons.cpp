@@ -1,6 +1,7 @@
 #include "FileIcons.h"
 
 #include "FileKinds.h"
+#include "TypeIcons.h"
 
 #include <QAbstractFileIconProvider>
 #include <QFileInfo>
@@ -64,6 +65,14 @@ QImage FileIcons::requestImage(const QString &id, QSize *size, const QSize &requ
     // Called from the image loading threads: a provider of its own each time.
     const QAbstractFileIconProvider provider;
     const QStringView path{withoutVersion(id)};
+    // ":type/<extension>": a file's icon by its type, the file left alone.
+    if (path.startsWith(u":type/")) {
+        const QImage image{typeIcon(path.sliced(6).toString(), sideFor(requestedSize))};
+        if (size != nullptr) {
+            *size = image.size();
+        }
+        return image;
+    }
     // ":folder" and ":file" (no path has a bare ':'): an entry on a host, not on this Mac.
     const QIcon icon{
         path == u":folder" ? provider.icon(QAbstractFileIconProvider::Folder)

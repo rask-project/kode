@@ -2,6 +2,7 @@
 
 #include "remote/RemoteTree.h"
 
+#include <QAbstractFileIconProvider>
 #include <QCollator>
 #include <QFileSystemModel>
 #include <QJsonObject>
@@ -13,6 +14,18 @@
 
 namespace kode
 {
+
+// What QFileSystemModel asks of each entry it lists, on the GUI thread too (fileSystemChanged()): no
+// icon (the sidebar asks for them by type) and a type from what was read. Its default asks the system
+// for each file's icon and reads its first bytes for its MIME type: in a cloud folder (Google Drive's),
+// it downloads each file, and the window waits.
+class NoFileIcons : public QAbstractFileIconProvider
+{
+public:
+    [[nodiscard]] QIcon icon(IconType type) const override;
+    [[nodiscard]] QIcon icon(const QFileInfo &info) const override;
+    [[nodiscard]] QString type(const QFileInfo &info) const override;
+};
 
 // A folder's files for the sidebar's TreeView, as VS Code's explorer:
 // folders first, then files, by name as the Finder sorts them (numbers by
@@ -118,6 +131,8 @@ public:
     Q_INVOKABLE static void revealInFinder(const QUrl &url);
     // An entry's icon (IconSourceRole): a code file's, else the system's.
     [[nodiscard]] static QString iconSource(const QString &path, bool folder);
+    // A package's own icon (an app's): by its path.
+    [[nodiscard]] static QString packageIconSource(const QString &path);
 
     [[nodiscard]] QVariant data(const QModelIndex &index, qint32 role) const override;
     [[nodiscard]] bool hasChildren(const QModelIndex &parent) const override;
@@ -167,6 +182,8 @@ private:
     void remoteFileIntoFolder(const QString &file, const QString &folder, const QString &parent);
     QUrl remoteCopy(const QUrl &url, const QString &folder, bool move);
 
+    // Before m_files, which uses it.
+    NoFileIcons m_noIcons;
     QFileSystemModel m_files;
     remote::RemoteTree m_remote;
     QCollator m_collator;

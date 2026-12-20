@@ -13,6 +13,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QMetaObject>
 #include <QMimeData>
 #include <QPointer>
@@ -44,8 +45,27 @@ QUrl withPath(QUrl url, const QString &path)
 
 } // namespace
 
+QIcon NoFileIcons::icon(IconType type) const
+{
+    Q_UNUSED(type)
+    return {};
+}
+
+QIcon NoFileIcons::icon(const QFileInfo &info) const
+{
+    Q_UNUSED(info)
+    return {};
+}
+
+// Not empty: QFileSystemModel shows an entry once its information differs from what it had.
+QString NoFileIcons::type(const QFileInfo &info) const
+{
+    return info.isDir() ? QStringLiteral("Folder") : QStringLiteral("File");
+}
+
 FileTree::FileTree(QObject *parent) : QSortFilterProxyModel(parent)
 {
+    m_files.setIconProvider(&m_noIcons);
     m_collator.setNumericMode(true);
     m_collator.setCaseSensitivity(Qt::CaseInsensitive);
     m_files.setReadOnly(true);
@@ -569,11 +589,21 @@ void FileTree::revealInFinder(const QUrl &url)
 
 QString FileTree::iconSource(const QString &path, bool folder)
 {
-    if (!folder) {
-        if (const std::optional<FileKind> kind{fileKind(path.sliced(path.lastIndexOf(u'/') + 1))}) {
-            return QStringLiteral("image://codeicon/") + kind->key;
-        }
+    // By kind, never by the file: asking the system for a file's own icon reads it (a cloud folder's, slowly).
+    if (folder) {
+        return QStringLiteral("image://fileicon/:folder");
     }
+    const QString name{path.sliced(path.lastIndexOf(u'/') + 1)};
+    if (const std::optional<FileKind> kind{fileKind(name)}) {
+        return QStringLiteral("image://codeicon/") + kind->key;
+    }
+    const qsizetype dot{name.lastIndexOf(u'.')};
+    return QStringLiteral("image://fileicon/:type/") +
+           QString::fromLatin1(QUrl::toPercentEncoding(dot > 0 ? name.sliced(dot + 1).toLower() : QString{}));
+}
+
+QString FileTree::packageIconSource(const QString &path)
+{
     return QStringLiteral("image://fileicon") + QString::fromLatin1(QUrl::toPercentEncoding(path, "/"));
 }
 
@@ -609,14 +639,13 @@ QVariant FileTree::data(const QModelIndex &index, qint32 role) const
     case IconSourceRole: {
         const QModelIndex source{mapToSource(index)};
         if (!remote()) {
-            return iconSource(m_files.filePath(source), isFolderAt(source));
+            const bool folder{m_files.isDir(source)};
+            // A package (an app, an .icon) has an icon of its own.
+            return folder && !isFolderAt(source) ? packageIconSource(m_files.filePath(source))
+                                                 : iconSource(m_files.filePath(source), folder);
         }
-        // Not on this Mac: the system's folder or file icon, or a code file's.
-        if (m_remote.isFolder(source)) {
-            return QStringLiteral("image://fileicon/:folder");
-        }
-        const QString icon{iconSource(m_remote.name(source), false)};
-        return icon.startsWith(QLatin1String("image://codeicon/")) ? icon : QStringLiteral("image://fileicon/:file");
+        // Not on this Mac: by kind too.
+        return iconSource(m_remote.name(source), m_remote.isFolder(source));
     }
     case IsFolderRole:
         return isFolderAt(mapToSource(index));

@@ -84,6 +84,11 @@ public:
     // Each returns false and emits errorOccurred() when it fails (a large or
     // remote file: later, and loadFailed() too if nothing was read before).
     Q_INVOKABLE bool load(const QUrl &fileUrl);
+    // A file still in the cloud (Google Drive's, iCloud's, not downloaded yet): reading it downloads it.
+    [[nodiscard]] static bool isDataless(const QString &path);
+    // Not text: a NUL byte in its first 8000 bytes (as git tells), or a type the system knows as
+    // not text (PDF…) and bytes that are not UTF-8 (a TypeScript .ts is an MPEG stream to the system).
+    [[nodiscard]] static bool isBinaryFile(const QString &path);
     // Reads the file again as `encoding` (unsaved changes are lost).
     Q_INVOKABLE bool reopen(const QString &encoding);
     // Reads the file again (unsaved changes are lost), keeping the caret.
@@ -127,6 +132,8 @@ signals:
     void changedOnDisk();
     void loadingChanged();
     void loadFailed();
+    // A file in the cloud, read on a worker, was not text after all: the system's app opens it.
+    void notText();
     void saved();
     void saveFailed();
     // Its views with changes must save them.
@@ -141,11 +148,13 @@ private:
     static constexpr quint64 Read{1U << 3U};
     // The views keep their place when the worker's text arrives.
     static constexpr quint64 KeepPlace{1U << 4U};
+    // Loaded's: the file was not text, nothing read.
+    static constexpr quint64 NotText{1U << 5U};
 
     struct Loaded {
         TextBuffer buffer;
         codec::Format format;
-        // Crlf or nothing.
+        // Crlf, NotText or nothing.
         quint64 flags{0U};
     };
     using ReadResult = std::expected<Loaded, QString>;

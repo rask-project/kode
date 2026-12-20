@@ -1,6 +1,7 @@
 #include "Document.h"
 
 #include "../remote/protocol/Methods.h"
+#include "FileTypes.h"
 #include "remote/Host.h"
 #include "remote/Hosts.h"
 
@@ -13,6 +14,8 @@
 #include <QPromise>
 #include <QSaveFile>
 #include <QThreadPool>
+
+#include <sys/stat.h>
 
 namespace kode
 {
@@ -238,7 +241,9 @@ bool Document::read(const QUrl &fileUrl, const QString &encoding, bool keepPlace
     }
     const QString path{fileUrl.toLocalFile()};
     const quint64 generation{++m_generation};
-    if (QFileInfo{path}.size() < backgroundSize) {
+    // One still in the cloud on a worker: downloading it takes a while. Whether it is text, there too.
+    const bool dataless{isDataless(path)};
+    if (!dataless && QFileInfo{path}.size() < backgroundSize) {
         const bool read{finishRead(fileUrl, readFile(path, encoding), keepPlace)};
         setLoading(false);
         return read;
@@ -250,7 +255,10 @@ bool Document::read(const QUrl &fileUrl, const QString &encoding, bool keepPlace
     QFuture<ReadResult> future{promise.future()};
     QThreadPool::globalInstance()->start([promise = std::move(promise), path, encoding]() mutable {
         promise.start();
-        promise.addResult(readFile(path, encoding));
+        promise.addResult(
+            isDataless(path) && isBinaryFile(path) ? ReadResult{Loaded{.buffer = {}, .format = {}, .flags = NotText}}
+                                                   : readFile(path, encoding)
+        );
         promise.finish();
     });
     finishLater(std::move(future), fileUrl, generation);
@@ -342,6 +350,23 @@ void Document::remoteReadFailed(const QUrl &fileUrl, const remote::Error &error)
     }
 }
 
+bool Document::isDataless(const QString &path)
+{
+    struct stat info{};
+    return ::stat(QFile::encodeName(path).constData(), &info) == 0 && (info.st_flags & SF_DATALESS) != 0U;
+}
+
+bool Document::isBinaryFile(const QString &path)
+{
+    constexpr qint64 headSize{8000};
+    QFile file{path};
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QByteArray head{file.read(headSize)};
+    return codec::isBinary(head) || (isKnownNonTextType(path) && !codec::isUtf8Prefix(head));
+}
+
 Document::ReadResult Document::readFile(const QString &path, const QString &encoding)
 {
     QFile file{path};
@@ -372,6 +397,12 @@ bool Document::finishRead(const QUrl &fileUrl, ReadResult result, bool keepPlace
 {
     if (!result) {
         emit errorOccurred(result.error());
+        return false;
+    }
+    if ((result->flags & NotText) != 0U) {
+        if ((m_flags & Read) == 0U) {
+            emit notText();
+        }
         return false;
     }
     m_format = std::move(result->format);

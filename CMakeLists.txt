@@ -163,6 +163,8 @@ qt_add_qml_module(kode
         src/FileTree.cpp
         src/FileTypes.h
         src/FileTypes.mm
+        src/TypeIcons.h
+        src/TypeIcons.mm
         src/FontFamilies.h
         src/FontFamilies.mm
         src/Comparison.h
@@ -467,8 +469,9 @@ target_link_libraries(kode
         "-framework Foundation"
         "-framework UniformTypeIdentifiers"
         "-framework CoreText"
+        "-framework AppKit"
 )
-set_source_files_properties(src/FileTypes.mm src/FontFamilies.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+set_source_files_properties(src/FileTypes.mm src/TypeIcons.mm src/FontFamilies.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 # Before the bundle is signed below: its signature covers the libraries.
 rask_embed_libraries(kode LIBRARIES KF6::SyntaxHighlighting KodeSdk::Sdk Rask::Application Rask::Controls Rask::Platform Rask::Window Rask::Dialogs Rask::Updater)

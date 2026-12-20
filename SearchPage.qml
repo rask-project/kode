@@ -355,6 +355,7 @@ Item {
                 height: page.iconSize
                 sourceSize.width: page.iconSize * 2
                 sourceSize.height: page.iconSize * 2
+                asynchronous: true
                 source: entry.isFile ? entry.iconSource : ""
             }
 

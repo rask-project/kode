@@ -38,20 +38,6 @@ QUrl withoutSlash(const QUrl &url)
     return url.adjusted(QUrl::StripTrailingSlash);
 }
 
-// Not text: a NUL byte in its first 8000 bytes (as git tells), or a type the
-// system knows as not text (PDF…) and bytes that are not UTF-8 (a TypeScript
-// .ts is an MPEG stream to the system).
-bool isBinaryFile(const QString &path)
-{
-    constexpr qint64 headSize{8000};
-    QFile file{path};
-    if (!file.open(QIODevice::ReadOnly)) {
-        return false;
-    }
-    const QByteArray head{file.read(headSize)};
-    return codec::isBinary(head) || (isKnownNonTextType(path) && !codec::isUtf8Prefix(head));
-}
-
 QVariantList toList(const std::vector<Document *> &documents)
 {
     QVariantList list;
@@ -272,7 +258,9 @@ Document *OpenDocuments::open(const QUrl &file)
         return adopt(std::move(document));
     }
     // Not text: the system's app for it opens it, as a double click in the Finder.
-    if (preview.isEmpty() && local.isLocalFile() && isBinaryFile(local.toLocalFile())) {
+    // One still in the cloud is told on a worker as it is read: notText().
+    if (preview.isEmpty() && local.isLocalFile() && !Document::isDataless(local.toLocalFile()) &&
+        Document::isBinaryFile(local.toLocalFile())) {
         QDesktopServices::openUrl(local);
         return nullptr;
     }
@@ -421,6 +409,7 @@ Document *OpenDocuments::adopt(Pointer document)
     connect(adopted, &Document::modifiedChanged, this, &OpenDocuments::anyModifiedChanged);
     // A large file that could not be read after all: it was never open.
     connect(adopted, &Document::loadFailed, this, [this, adopted] { close(adopted); });
+    connect(adopted, &Document::notText, this, [adopted] { QDesktopServices::openUrl(adopted->fileUrl()); });
     // Saving an untitled document names it: the others are numbered again.
     connect(adopted, &Document::fileUrlChanged, this, [this] {
         numberUntitled();

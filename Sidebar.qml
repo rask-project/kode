@@ -945,9 +945,9 @@ Item {
                 height: sidebar.iconSize
                 sourceSize.width: sidebar.iconSize * 2
                 sourceSize.height: sidebar.iconSize * 2
-                // The system's icons on the GUI thread: AppKit tints folders with the accent color,
-                // and the loading thread draws with the old one after it changes. Code icons stay off it.
-                asynchronous: !entry.iconSource.startsWith("image://fileicon")
+                // The folder's icon (one, cached) on the GUI thread: AppKit tints it with the accent color,
+                // and the loading thread draws with the old one after it changes. The rest off it.
+                asynchronous: entry.iconSource !== "image://fileicon/:folder"
                 source: entry.iconSource + "?v=" + sidebar.iconVersion
             }
 

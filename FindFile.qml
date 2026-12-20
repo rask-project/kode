@@ -215,7 +215,7 @@ Popup {
                     height: 16
                     sourceSize.width: 32
                     sourceSize.height: 32
-                    asynchronous: !row.iconSource.startsWith("image://fileicon")
+                    asynchronous: row.iconSource !== "image://fileicon/:folder"
                     source: row.iconSource
                 }
 
