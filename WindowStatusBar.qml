@@ -221,6 +221,8 @@ Item {
         visible: bar.pagesShown
         segments: bar.pages
         icons: bar.pageIcons
+        // ⌘ held: ⌘1…⌘9.
+        numbered: Window.active && HeldModifiers.modifiers === Qt.ControlModifier
         currentIndex: bar.currentPage
         onActivated: index => bar.pageActivated(index)
 

@@ -99,6 +99,8 @@ Item {
             visible: !panel.atBottom && panel.pages.length > 1 && iconsWidth <= room
             segments: panel.pages.map(page => page.title)
             icons: panel.pages.map(page => page.icon)
+            // ⌥⌘ held: ⌥⌘1…⌥⌘9.
+            numbered: Window.active && HeldModifiers.modifiers === (Qt.ControlModifier | Qt.AltModifier)
             currentIndex: panel.pages.findIndex(page => page.key === panel.pageKey)
             onActivated: index => panel.pageChosen(panel.pages[index].key)
 

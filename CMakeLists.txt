@@ -191,6 +191,8 @@ qt_add_qml_module(kode
         src/Preferences.cpp
         src/Session.h
         src/Session.cpp
+        src/HeldModifiers.h
+        src/HeldModifiers.cpp
         src/Syntaxes.h
         src/Syntaxes.cpp
         src/OpenDocuments.h
