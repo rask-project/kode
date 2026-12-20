@@ -77,7 +77,9 @@ Guidance for AI agents working in this repository.
   window's `folder` (hidden without one; the sidebar button after the
   window buttons, ⌃⌘S; View > Bottom Panel Pages, ⌘1…⌘9, Right Panel
   Pages, ⌥⌘1…⌥⌘9, and Sidebar Pages, ⌃⌘1…⌃⌘9, each by its place's order: a page's shortcut shows
-  it, or hides the sidebar or its panel when it is the one shown), its splits reach the top
+  it, or hides the sidebar or its panel when it is the one shown; holding the modifiers alone for
+  500 ms, the page buttons show those numbers in place of their icons: `HeldModifiers`, a QML
+  singleton watching the app's key events, and `SegmentedControl`'s `numbered`), its splits reach the top
   (the bars of the splits there fill the title bar, the top-left one after
   the window buttons), Ctrl+Tab for the active split's switcher, its splits (`Splits` + `PaneLayout`), the menus
   (actions go to the active split; Cut, Copy, Paste and Select All to text
@@ -177,7 +179,10 @@ Guidance for AI agents working in this repository.
   followed): the name column, folders first, names by `QCollator`
   (numeric), hidden files on request, a package a plugin's viewer shows
   (`packages`, from `Plugins.viewedExtensions`: an .icon) as a file, as the
-  Finder; `rootIndex` for the view and the
+  Finder; no icon nor type asked of the system per entry (`NoFileIcons`, its icon provider: the
+  default reads each file, which a cloud folder's — Google Drive's — downloads, the window
+  waiting), each icon by kind (`iconSource()`: a folder, a code file's language, else its
+  extension's; a package's own, `packageIconSource()`); `rootIndex` for the view and the
   roles `iconSource`, `isFolder`, `fileUrl`, `isSelected`, `parentFolder`; the selection
   (`selection`, `selected`: `select()`, `toggleSelected()`, `selectThrough()`/`selectRows()` over the
   TreeView's rows by its QML methods) and its operations on several entries (`duplicateAll()`,
@@ -195,7 +200,9 @@ Guidance for AI agents working in this repository.
 - `src/FileIcons.{h,cpp}` — `FileIcons`, the `image://fileicon/<path>`
   provider (registered in `main.cpp`): the system's icon for a file or
   folder (`QAbstractFileIconProvider`, the platform theme's, i.e. the
-  Finder's); `CodeIcons`, `image://codeicon/<key>`: a code file's icon,
+  Finder's), `:folder`, `:file`, or `:type/<extension>`'s by type alone
+  (`src/TypeIcons.mm`, `typeIcon()`: `UTType` and `NSWorkspace`, the file
+  never read); `CodeIcons`, `image://codeicon/<key>`: a code file's icon,
   the system's document icon with a badge of its language's label and
   color (the system has none by language; one per language, cached by
   URL).
@@ -330,7 +337,9 @@ Guidance for AI agents working in this repository.
   name for the menu; one document per file; untitled ones numbered; a
   binary file (a NUL in its first 8000 bytes, as git tells, or a type the
   system knows as not text — `src/FileTypes.mm`, `UTType` — and not UTF-8)
-  goes to the system's app for it (`QDesktopServices`). A
+  goes to the system's app for it (`QDesktopServices`; one still in the
+  cloud, `Document::isDataless()`, told on the worker reading it:
+  `Document::notText()`). A
   file a plugin's viewer claims (`setViewers()`, `Plugins::viewerFor()`:
   by UTType or extension, here or on a host) opens as a viewed `Document`
   (`view()`: a `viewer`, no text; modified while one of its views says so,
@@ -723,7 +732,9 @@ Guidance for AI agents working in this repository.
   text (`textDocument`, a `TextDocument`), loads it (from 2 MB on, read,
   decoded and indexed into a `TextBuffer` on `QThreadPool::globalInstance()`
   through a `QPromise`, `loading` meanwhile, the result dropped if a later
-  read or the document's end came first; the view says "Opening…") and saves it back through `QSaveFile`, keeping its encoding,
+  read or the document's end came first; the view says "Opening…"; a file
+  still in the cloud, `SF_DATALESS`, there whatever its size: reading it
+  downloads it) and saves it back through `QSaveFile`, keeping its encoding,
   byte order mark and line ending (changing them marks it modified);
   `reopen()` reads it again in another encoding. A `QFileSystemWatcher` on
   the file and its folder (a file replaced by renaming comes back there)

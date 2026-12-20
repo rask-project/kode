@@ -236,6 +236,8 @@ so does the theme's version.
 | <kbd>⌘[</kbd> / <kbd>⌘]</kbd> / <kbd>⌃I</kbd>                 | Outdent / indent / re-indent                       |
 | <kbd>⌘+</kbd> / <kbd>⌘-</kbd> / <kbd>⌘0</kbd>                 | Bigger / smaller / actual size                     |
 
+Holding <kbd>⌘</kbd>, <kbd>⌥⌘</kbd> or <kbd>⌃⌘</kbd> for a moment shows each page's number on its button.
+
 ## Performance
 
 Kode's `EditorView` was measured against Qt Quick's `TextEdit` (Release
